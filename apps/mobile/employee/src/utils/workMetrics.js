@@ -3,7 +3,7 @@
  * 100% mathematical parity with apps/employee/src/pages/DashboardPage.jsx
  * Enforces:
  * 1. Asia/Kolkata timezone (IST)
- * 2. 18:00 IST regular shift end cap
+ * 2. 18:30 IST regular shift end cap
  * 3. 13:00 - 14:00 IST automatic lunch break deduction
  * 4. Interval union algorithm to merge overlapping breaks and prevent double-deduction
  * 5. 20:00 IST break lockout
@@ -108,7 +108,7 @@ export const calculateLiveWorkMetrics = (
     day: '2-digit',
   }).format(checkInDate);
 
-  const shiftEndLimit = new Date(`${checkInDateStr}T18:00:00.000+05:30`).getTime();
+  const shiftEndLimit = new Date(`${checkInDateStr}T18:30:00.000+05:30`).getTime();
   const now = Date.now();
 
   let endTime = checkOutTime ? new Date(checkOutTime).getTime() : now;

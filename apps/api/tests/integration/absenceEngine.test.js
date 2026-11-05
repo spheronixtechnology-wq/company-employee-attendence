@@ -153,7 +153,7 @@ describe('EOD absence engine, leave sync and daily-log reactivity', () => {
       await makeUser();
       await JobRunMarker.create({ job: ABSENT_JOB, date: '2026-10-26', completedAt: new Date() });
 
-      // Tue 2026-10-27 10:00 IST: before the 18:30 cutoff, so today is not processed
+      // Tue 2026-10-27 10:00 IST: before the 18:35 cutoff, so today is not processed
       const processed = await catchUpMissedAbsentRuns({
         referenceDate: new Date('2026-10-27T04:30:00Z'),
         lookbackDays: 7,
@@ -163,7 +163,7 @@ describe('EOD absence engine, leave sync and daily-log reactivity', () => {
       expect(processed).toEqual(['2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23']);
     });
 
-    it('includes today after 18:30 IST and respects ABSENT_MARKING_START_DATE', async () => {
+    it('includes today after 18:35 IST and respects ABSENT_MARKING_START_DATE', async () => {
       await makeUser();
       process.env.ABSENT_MARKING_START_DATE = '2026-10-26';
 

@@ -1624,9 +1624,9 @@ const submitOutOfBoundsReason = async (req, res) => {
     }
 
     const now = new Date();
-    const shiftEnd = new Date(`${today}T18:00:00.000+05:30`);
+    const shiftEnd = new Date(`${today}T18:30:00.000+05:30`);
     if (now >= shiftEnd) {
-      return badRequest(res, 'Reactivation requests are closed after 6:00 PM IST. The workday has concluded.');
+      return badRequest(res, 'Reactivation requests are closed after 6:30 PM IST. The workday has concluded.');
     }
 
     if (attendance.status === 'present' && !attendance.checkOutTime) {

@@ -6,7 +6,7 @@ const { isNonWorkingDay } = require('../config/holidays');
 const { getBusinessDateString, getBusinessEndOfDay } = require('../utils/dateUtils');
 
 const ABSENT_JOB = 'daily_absent_marking';
-const ABSENT_JOB_CUTOFF_IST = '18:30';
+const ABSENT_JOB_CUTOFF_IST = '18:35';
 
 /**
  * A 0.5-day leave is only possible on a single-day request; multi-day leave counts 1 per day.
@@ -109,7 +109,7 @@ const getIstTimeHHMM = (referenceDate) =>
 
 /**
  * Re-runs the absence job for recent working days that have no completion marker
- * (server asleep or down at 18:30), plus today if the cutoff has already passed.
+ * (server asleep or down at 18:35), plus today if the cutoff has already passed.
  * ABSENT_MARKING_START_DATE (YYYY-MM-DD) prevents back-filling dates before go-live.
  *
  * @param {{ referenceDate?: Date, lookbackDays?: number }} [options]

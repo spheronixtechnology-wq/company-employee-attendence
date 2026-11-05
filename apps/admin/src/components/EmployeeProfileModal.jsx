@@ -623,7 +623,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                             // Calculate dynamically and live if currently active session today (before or after reactivation)
                             if (isLiveActive) {
                               const checkIn = new Date(rec.checkInTime).getTime();
-                              const shiftEnd = new Date(`${rec.date}T18:00:00.000+05:30`).getTime();
+                              const shiftEnd = new Date(`${rec.date}T18:30:00.000+05:30`).getTime();
                               const endMs = Math.min(Date.now(), shiftEnd);
                               if (endMs > checkIn) {
                                 const totalElapsedSecs = Math.max(0, Math.floor((endMs - checkIn) / 1000));

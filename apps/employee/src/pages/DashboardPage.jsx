@@ -398,7 +398,7 @@ export const calculateLiveWorkMetrics = (checkInTime, checkOutTime, breaks = [],
     day: '2-digit',
   }).format(checkInDate);
   
-  const shiftEndLimit = new Date(`${checkInDateStr}T18:00:00.000+05:30`).getTime();
+  const shiftEndLimit = new Date(`${checkInDateStr}T18:30:00.000+05:30`).getTime();
   const now = Date.now();
   
   let endTime = checkOutTime ? new Date(checkOutTime).getTime() : now;
@@ -1753,7 +1753,7 @@ export default function EmployeeDashboard() {
 
   const isPastShiftEnd = useMemo(() => {
     const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-    const limit = new Date(`${todayStr}T18:00:00.000+05:30`).getTime();
+    const limit = new Date(`${todayStr}T18:30:00.000+05:30`).getTime();
     return nowTick > limit;
   }, [nowTick]);
 
@@ -2262,13 +2262,13 @@ export default function EmployeeDashboard() {
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-sm font-bold text-slate-800">Shift Ended at 6:00 PM IST</h4>
+                  <h4 className="text-sm font-bold text-slate-800">Shift Ended at 6:30 PM IST</h4>
                   <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-200 text-slate-700 border border-slate-300 shadow-2xs">
                     Workday Concluded
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 mt-1">
-                  All accounts are automatically checked out at 6:00 PM IST. Attendance sessions for today are closed.
+                  All accounts are automatically checked out at 6:30 PM IST. Attendance sessions for today are closed.
                 </p>
               </div>
             </div>

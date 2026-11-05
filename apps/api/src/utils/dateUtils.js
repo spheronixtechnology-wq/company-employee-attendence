@@ -133,7 +133,7 @@ const calcAttendanceMetrics = ({
     day: '2-digit',
   }).format(checkInDate);
 
-  const shiftEndLimit = new Date(`${checkInDateStr}T18:00:00.000+05:30`).getTime();
+  const shiftEndLimit = new Date(`${checkInDateStr}T18:30:00.000+05:30`).getTime();
   const refMs = referenceTime ? new Date(referenceTime).getTime() : Date.now();
 
   let effectiveEndTime = checkOutTime ? new Date(checkOutTime).getTime() : refMs;

@@ -708,12 +708,12 @@ function DashboardInner(props) {
     return () => clearInterval(pollInterval);
   }, [todayAtt?.reactivationStatus, fetchDashboard]);
 
-  // Past 18:00 IST calculation
+  // Past 18:30 IST calculation
   const isPastShiftEnd = useMemo(() => {
     const now = new Date();
     const h = now.getHours();
     const m = now.getMinutes();
-    return h > 18 || (h === 18 && m > 0);
+    return h > 18 || (h === 18 && m >= 30);
   }, [nowTick]);
 
   // Past 20:00 IST break lockout

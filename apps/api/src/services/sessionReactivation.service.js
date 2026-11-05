@@ -123,13 +123,13 @@ const approveSessionReactivation = async ({ attendanceId, reviewerUser, notes = 
   }
 
   const now = new Date();
-  const shiftEndLimit = new Date(`${attendance.date}T18:00:00.000+05:30`);
+  const shiftEndLimit = new Date(`${attendance.date}T18:30:00.000+05:30`);
   if (now.getTime() >= shiftEndLimit.getTime()) {
     return {
       success: false,
       statusCode: 400,
       code: 'SHIFT_ENDED',
-      message: 'Attendance sessions cannot be reactivated at or after 6:00 PM IST. The workday has concluded.',
+      message: 'Attendance sessions cannot be reactivated at or after 6:30 PM IST. The workday has concluded.',
     };
   }
 

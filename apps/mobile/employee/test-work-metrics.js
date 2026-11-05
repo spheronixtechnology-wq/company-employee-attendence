@@ -56,13 +56,13 @@ assert(m3.totalDurationMinutes === 360, 'Gross duration remains 360 min');
 assert(m3.totalBreakMinutes === 90, 'Interval union correctly calculates 90 min break, not 120 min');
 assert(m3.actualWorkMinutes === 270, 'Net work is 270 min (4h 30m)');
 
-// Test 5: Shift capped at 18:00 IST limit
+// Test 5: Shift capped at 18:30 IST limit
 // Check-In at 09:00 IST, Check-Out attempted at 21:00 IST (9:00 PM)
-// Must be capped at 18:00 IST (9 hours gross = 540 min, minus 60 min lunch = 480 min net work)
+// Must be capped at 18:30 IST (9.5 hours gross = 570 min, minus 60 min lunch = 510 min net work)
 const t2100 = `${dateStr}T21:00:00.000+05:30`;
 const m4 = calculateLiveWorkMetrics(t0900, t2100, [], null);
-assert(m4.totalDurationMinutes === 540, 'Gross duration capped at 18:00 IST (540 min / 9h)');
+assert(m4.totalDurationMinutes === 570, 'Gross duration capped at 18:30 IST (570 min / 9.5h)');
 assert(m4.totalBreakMinutes === 60, 'Lunch break deducted (60 min)');
-assert(m4.actualWorkMinutes === 480, 'Net work capped at 480 min (8h target)');
+assert(m4.actualWorkMinutes === 510, 'Net work capped at 510 min');
 
 console.log('--- ALL WORKDAY CALCULATION TESTS PASSED (0% DIVERGENCE) ---');

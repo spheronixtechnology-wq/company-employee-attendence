@@ -19,8 +19,8 @@ const { writeAuditLog } = require('../services/audit.service');
 const { emitToUser, emitToManagers, emitToTeam } = require('../socket');
 
 /**
- * Executes 6:00 PM IST automatic checkout for all active accounts.
- * - Enforces shift end limit at 18:00:00.000+05:30.
+ * Executes 6:30 PM IST automatic checkout for all active accounts.
+ * - Enforces shift end limit at 18:30:00.000+05:30.
  * - Finalizes checkout metrics via finalizeAttendanceCheckout.
  * - Marks status as present/half_day if daily log was submitted, or incomplete if log was omitted.
  * - Closes active breaks and sets autoCheckoutReason = 'SHIFT_END_AUTO_CHECKOUT'.
@@ -29,7 +29,7 @@ const { emitToUser, emitToManagers, emitToTeam } = require('../socket');
 const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
   try {
     const today = getTodayDateString('Asia/Kolkata');
-    const shiftEndLimit = new Date(`${today}T18:00:00.000+05:30`);
+    const shiftEndLimit = new Date(`${today}T18:30:00.000+05:30`);
 
     // Find all active attendance records for today (checked-in, no checkout yet)
     const activeSessions = await Attendance.find({
@@ -42,7 +42,7 @@ const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
       return { processedCount: 0, autoCheckedOutUsers: [] };
     }
 
-    console.log(`[CRON 6PM] Running automatic shift-end checkout for ${activeSessions.length} active sessions...`);
+    console.log(`[CRON 6:30PM] Running automatic shift-end checkout for ${activeSessions.length} active sessions...`);
     const autoCheckedOutUsers = [];
 
     for (const att of activeSessions) {
@@ -64,7 +64,7 @@ const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
       att.autoCheckedOut = true;
       att.autoCheckoutReason = 'SHIFT_END_AUTO_CHECKOUT';
       att.autoCheckoutAt = checkoutTimestamp;
-      att.reactivationStatus = null; // No reactivations allowed past 6 PM
+      att.reactivationStatus = null; // No reactivations allowed past 6:30 PM
 
       await att.save();
       autoCheckedOutUsers.push(user.email || user._id.toString());
@@ -117,24 +117,24 @@ const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
           },
         });
       } catch (auditErr) {
-        console.error('[CRON 6PM] Audit log failed:', auditErr.message);
+        console.error('[CRON 6:30PM] Audit log failed:', auditErr.message);
       }
     }
 
-    console.log(`[CRON 6PM] Completed 6:00 PM auto-checkout for ${autoCheckedOutUsers.length} users.`);
+    console.log(`[CRON 6:30PM] Completed 6:30 PM auto-checkout for ${autoCheckedOutUsers.length} users.`);
     return { processedCount: autoCheckedOutUsers.length, autoCheckedOutUsers };
   } catch (err) {
-    console.error('[CRON 6PM] Shift-end auto checkout failed:', err.message);
+    console.error('[CRON 6:30PM] Shift-end auto checkout failed:', err.message);
     return { processedCount: 0, autoCheckedOutUsers: [] };
   }
 };
 
 const startShiftEndAutoCheckoutJob = () => {
-  cron.schedule('0 18 * * *', async () => {
-    console.log('[CRON] 6:00 PM IST reached. Executing shift-end auto-checkout...');
+  cron.schedule('30 18 * * *', async () => {
+    console.log('[CRON] 6:30 PM IST reached. Executing shift-end auto-checkout...');
     await runShiftEndAutoCheckout();
   }, { timezone: 'Asia/Kolkata' });
-  console.log('✅ Shift-end auto-checkout job scheduled (daily at 6:00 PM IST)');
+  console.log('✅ Shift-end auto-checkout job scheduled (daily at 6:30 PM IST)');
 };
 
 /**
@@ -337,9 +337,15 @@ const startPresenceMonitoringJob = () => {
       const today = getTodayDateString('Asia/Kolkata');
       const now = new Date();
       const currentHourIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false }).format(now);
+      const currentIstTime = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(now);
       
-      // Strict 6:00 PM cutoff: At or past 18:00 IST, all active accounts are automatically checked out
-      if (parseInt(currentHourIst, 10) >= 18) {
+      // Strict 6:30 PM cutoff: At or past 18:30 IST, all active accounts are automatically checked out
+      if (currentIstTime >= '18:30') {
         await runShiftEndAutoCheckout(now);
         return;
       }
@@ -481,27 +487,27 @@ const startPresenceMonitoringJob = () => {
 
 /**
  * Job 5: EOD Absence Marking
- * Runs at 6:30 PM IST Mon-Fri (after the 6:00 PM shift-end auto-checkout).
+ * Runs at 6:35 PM IST Mon-Fri (after the 6:30 PM shift-end auto-checkout).
  * Writes `absent` / `leave` rows for employees with no attendance row so integration
  * feeds carry explicit absences. Holidays are skipped inside runDailyAbsentMarking.
  */
 const startDailyAbsentMarkingJob = () => {
-  cron.schedule('30 18 * * 1-5', async () => {
+  cron.schedule('35 18 * * 1-5', async () => {
     try {
       const today = getTodayDateString('Asia/Kolkata');
       const result = await runDailyAbsentMarking(today);
-      console.log('[CRON 6:30PM] Absence marking:', result);
+      console.log('[CRON 6:35PM] Absence marking:', result);
     } catch (err) {
-      console.error('[CRON 6:30PM] Absence marking failed:', err.message);
+      console.error('[CRON 6:35PM] Absence marking failed:', err.message);
     }
   }, { timezone: 'Asia/Kolkata' });
 
-  // Catch up recent working days whose run was missed (server asleep or down at 6:30 PM)
+  // Catch up recent working days whose run was missed (server asleep or down at 6:35 PM)
   catchUpMissedAbsentRuns()
     .then((dates) => dates.length && console.log('[startup] Absence marking caught up:', dates))
     .catch((err) => console.error('[startup] Absence catch-up error:', err.message));
 
-  console.log('✅ EOD absence marking job scheduled (Mon-Fri at 6:30 PM IST)');
+  console.log('✅ EOD absence marking job scheduled (Mon-Fri at 6:35 PM IST)');
 };
 
 /**

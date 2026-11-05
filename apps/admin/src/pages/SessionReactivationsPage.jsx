@@ -84,7 +84,7 @@ export default function SessionReactivationsPage() {
     if (date < todayStr) return true; // Past dates cannot be reactivated
     if (date > todayStr) return false;
     const now = new Date();
-    const shiftEnd = new Date(`${todayStr}T18:00:00.000+05:30`);
+    const shiftEnd = new Date(`${todayStr}T18:30:00.000+05:30`);
     return now.getTime() >= shiftEnd.getTime();
   }, [date]);
 
@@ -188,12 +188,12 @@ export default function SessionReactivationsPage() {
         </div>
       </div>
 
-      {/* 6:00 PM Cutoff Alert Banner */}
+      {/* 6:30 PM Cutoff Alert Banner */}
       {isPast6PmToday && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 flex items-center gap-3 text-amber-900 text-xs font-medium shadow-xs">
           <AlertTriangle size={18} className="text-amber-600 flex-shrink-0" />
           <div>
-            <strong className="font-bold">Shift Closed (6:00 PM IST):</strong> Attendance sessions cannot be reactivated after 6:00 PM IST. All accounts are automatically closed for today.
+            <strong className="font-bold">Shift Closed (6:30 PM IST):</strong> Attendance sessions cannot be reactivated after 6:30 PM IST. All accounts are automatically closed for today.
           </div>
         </div>
       )}
@@ -497,9 +497,9 @@ export default function SessionReactivationsPage() {
                               ? 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
                               : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer hover:shadow'
                           }`}
-                          title={isPast6PmToday ? 'Reactivations closed after 6:00 PM IST' : 'Reactivate session'}
+                          title={isPast6PmToday ? 'Reactivations closed after 6:30 PM IST' : 'Reactivate session'}
                         >
-                          <Check size={14} /> {isPast6PmToday ? 'Closed (6 PM)' : 'Reactivate'}
+                          <Check size={14} /> {isPast6PmToday ? 'Closed (6:30 PM)' : 'Reactivate'}
                         </button>
                         <button
                           onClick={() => handleOpenActionModal(record, 'reject')}
@@ -538,9 +538,9 @@ export default function SessionReactivationsPage() {
                                 ? 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
                                 : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer hover:shadow'
                             }`}
-                            title={isPast6PmToday ? 'Reactivations closed after 6:00 PM IST' : 'Reactivate session directly'}
+                            title={isPast6PmToday ? 'Reactivations closed after 6:30 PM IST' : 'Reactivate session directly'}
                           >
-                            <Check size={14} /> {isPast6PmToday ? 'Closed (6 PM)' : 'Reactivate'}
+                            <Check size={14} /> {isPast6PmToday ? 'Closed (6:30 PM)' : 'Reactivate'}
                           </button>
                           <button
                             onClick={() => handleOpenActionModal(record, 'reject')}

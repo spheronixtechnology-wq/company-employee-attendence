@@ -103,7 +103,7 @@ export default function SessionReactivationsScreen({ navigation }) {
     if (dateStr < todayStr) return true;
     if (dateStr > todayStr) return false;
     const now = new Date();
-    const shiftEnd = new Date(`${todayStr}T18:00:00.000+05:30`);
+    const shiftEnd = new Date(`${todayStr}T18:30:00.000+05:30`);
     return now.getTime() >= shiftEnd.getTime();
   }, [dateStr]);
 
@@ -260,11 +260,11 @@ export default function SessionReactivationsScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      {/* 6 PM Warning */}
+      {/* 6:30 PM Warning */}
       {isPast6PmToday && (
         <View style={styles.warningBanner}>
           <AlertTriangle size={20} color="#b45309" />
-          <Text style={styles.warningText}>Shift Closed (6:00 PM IST): Reactivations are disabled.</Text>
+          <Text style={styles.warningText}>Shift Closed (6:30 PM IST): Reactivations are disabled.</Text>
         </View>
       )}
 
