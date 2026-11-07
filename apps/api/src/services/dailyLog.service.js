@@ -293,10 +293,10 @@ const autoSubmitMissingDailyLog = async ({ user, attendance, logDate }) => {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 
-  // Update attendance cache and bump updatedAt for instant API key sync
+  // Update attendance cache for instant API key sync (Mongoose timestamps auto-updates updatedAt)
   await Attendance.updateOne(
     { userId: user._id, date: logDate },
-    { $set: { dailyLogSubmitted: true }, $currentDate: { updatedAt: true } }
+    { $set: { dailyLogSubmitted: true } }
   );
 
   return log;

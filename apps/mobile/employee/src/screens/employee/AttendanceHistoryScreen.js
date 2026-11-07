@@ -188,6 +188,14 @@ export default function AttendanceHistoryScreen({ onBack }) {
               const totalBreak =
                 rec.totalBreakMinutes ?? rec.completedBreakMinutes ?? 0;
 
+              // Check if session belongs to a concluded shift (past date or today after 6:30 PM IST)
+              const now = new Date();
+              const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+              const istHour = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(now), 10);
+              const istMin = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', minute: '2-digit', hour12: false }).format(now), 10);
+              const isPastShiftEndToday = istHour > 18 || (istHour === 18 && istMin >= 30);
+              const isConcludedShift = rec.date < todayStr || (rec.date === todayStr && isPastShiftEndToday);
+
               return (
                 <View key={rec._id} style={styles.recordCard}>
                   <TouchableOpacity
@@ -213,6 +221,8 @@ export default function AttendanceHistoryScreen({ onBack }) {
                         <Text style={styles.tagLabel}>Out: </Text>
                         {rec.checkOutTime ? (
                           formatTime(rec.checkOutTime)
+                        ) : isConcludedShift ? (
+                          <Text style={styles.timeTag}>6:30 pm</Text>
                         ) : (
                           <Text style={styles.inProgressText}>
                             ● Live in progress

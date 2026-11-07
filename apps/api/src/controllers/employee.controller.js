@@ -134,7 +134,28 @@ const getDashboard = async (req, res) => {
     const userId = req.user._id;
     const today = getTodayDateString();
     
-    const attendanceRecord = await Attendance.findOne({ userId, date: today });
+    let attendanceRecord = await Attendance.findOne({ userId, date: today });
+
+    // Just-in-Time Auto Checkout: If current time is past 18:30 IST and today's session is still open, auto-checkout immediately
+    if (attendanceRecord && attendanceRecord.checkInTime && !attendanceRecord.checkOutTime) {
+      const currentIstTime = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date());
+
+      if (currentIstTime >= '18:30') {
+        const shiftEndLimit = new Date(`${attendanceRecord.date}T18:30:00.000+05:30`);
+        finalizeAttendanceCheckout(attendanceRecord, shiftEndLimit);
+        attendanceRecord.status = 'present';
+        attendanceRecord.autoCheckedOut = true;
+        attendanceRecord.autoCheckoutReason = 'SHIFT_END_AUTO_CHECKOUT';
+        attendanceRecord.autoCheckoutAt = shiftEndLimit;
+        attendanceRecord.reactivationStatus = null;
+        await attendanceRecord.save();
+      }
+    }
     
     // Compute work minutes and duration metrics using unified interval union
     let totalWorkMinutes = 0;
@@ -1216,7 +1237,36 @@ const applyForLeave = async (req, res) => {
 const getMyAttendanceHistory = async (req, res) => {
   try {
     const userId = req.user._id;
+    const today = getTodayDateString('Asia/Kolkata');
+    const currentIstTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
     const records = await Attendance.find({ userId }).sort({ date: -1 }).lean();
+
+    // Just-in-Time Auto Checkout: If any record is past 18:30 IST on its date (or from a past date) but unclosed, close it immediately
+    for (let i = 0; i < records.length; i++) {
+      const rec = records[i];
+      if (rec.checkInTime && !rec.checkOutTime) {
+        if (rec.date < today || (rec.date === today && currentIstTime >= '18:30')) {
+          const shiftEndLimit = new Date(`${rec.date}T18:30:00.000+05:30`);
+          const attDoc = await Attendance.findById(rec._id);
+          if (attDoc && !attDoc.checkOutTime) {
+            finalizeAttendanceCheckout(attDoc, shiftEndLimit);
+            attDoc.status = 'present';
+            attDoc.autoCheckedOut = true;
+            attDoc.autoCheckoutReason = 'SHIFT_END_AUTO_CHECKOUT';
+            attDoc.autoCheckoutAt = shiftEndLimit;
+            attDoc.reactivationStatus = null;
+            await attDoc.save();
+            records[i] = attDoc.toObject();
+          }
+        }
+      }
+    }
 
     const normalized = records.map(rec => enrichAttendanceRecord(rec));
 

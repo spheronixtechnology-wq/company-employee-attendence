@@ -164,6 +164,13 @@ export default function AttendanceHistoryPage() {
             const totalWork = rec.actualWorkMinutes ?? rec.totalWorkMinutes ?? 0;
             const totalBreak = rec.totalBreakMinutes ?? rec.completedBreakMinutes ?? 0;
 
+            const now = new Date();
+            const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+            const istHour = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(now), 10);
+            const istMin = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', minute: '2-digit', hour12: false }).format(now), 10);
+            const isPastShiftEndToday = istHour > 18 || (istHour === 18 && istMin >= 30);
+            const isConcludedShift = rec.date < todayStr || (rec.date === todayStr && isPastShiftEndToday);
+
             return (
               <div
                 key={rec._id}
@@ -190,6 +197,8 @@ export default function AttendanceHistoryPage() {
                         <LogOut size={13} className="text-rose-400" />
                         {rec.checkOutTime ? (
                           formatTime(rec.checkOutTime)
+                        ) : isConcludedShift ? (
+                          '6:30 pm'
                         ) : (
                           <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />

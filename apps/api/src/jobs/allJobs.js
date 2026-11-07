@@ -46,78 +46,82 @@ const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
     const autoCheckedOutUsers = [];
 
     for (const att of activeSessions) {
-      const user = att.userId;
-      if (!user) continue;
+      try {
+        const user = att.userId;
+        if (!user) continue;
 
-      const checkoutTimestamp = shiftEndLimit;
+        const checkoutTimestamp = shiftEndLimit;
 
-      // 1. Auto-close any unended breaks & finalize metrics
-      const metrics = finalizeAttendanceCheckout(att, checkoutTimestamp);
+        // 1. Auto-close any unended breaks & finalize metrics
+        const metrics = finalizeAttendanceCheckout(att, checkoutTimestamp);
 
-      // 2. Check if daily log was submitted for today
-      const hasLog = await DailyLog.exists({ userId: user._id, logDate: today });
-      att.dailyLogSubmitted = !!hasLog;
+        // 2. Check if daily log was submitted for today
+        const hasLog = await DailyLog.exists({ userId: user._id, logDate: today });
+        att.dailyLogSubmitted = !!hasLog;
 
-      // 3. Status determination: User requested ALL auto-checkouts to just be 'present'
-      att.status = 'present';
+        // 3. Status determination: User requested ALL auto-checkouts to just be 'present'
+        att.status = 'present';
 
-      att.autoCheckedOut = true;
-      att.autoCheckoutReason = 'SHIFT_END_AUTO_CHECKOUT';
-      att.autoCheckoutAt = checkoutTimestamp;
-      att.reactivationStatus = null; // No reactivations allowed past 6:30 PM
+        att.autoCheckedOut = true;
+        att.autoCheckoutReason = 'SHIFT_END_AUTO_CHECKOUT';
+        att.autoCheckoutAt = checkoutTimestamp;
+        att.reactivationStatus = null; // No reactivations allowed past 6:30 PM
 
-      await att.save();
-      autoCheckedOutUsers.push(user.email || user._id.toString());
+        await att.save();
+        autoCheckedOutUsers.push(user.email || user._id.toString());
 
-      // 4. Real-time socket notification
-      emitToUser(user._id.toString(), 'attendance:checked_out', {
-        attendance: att,
-        summary: {
-          checkInTime: att.checkInTime,
-          checkOutTime: att.checkOutTime,
-          totalDurationMinutes: metrics.totalDurationMinutes,
-          totalBreakMinutes: metrics.totalBreakMinutes,
-          actualWorkMinutes: metrics.actualWorkMinutes,
-          status: att.status,
-          reason: 'SHIFT_END_AUTO_CHECKOUT',
-        },
-      });
+        // 4. Real-time socket notification
+        emitToUser(user._id.toString(), 'attendance:checked_out', {
+          attendance: att,
+          summary: {
+            checkInTime: att.checkInTime,
+            checkOutTime: att.checkOutTime,
+            totalDurationMinutes: metrics.totalDurationMinutes,
+            totalBreakMinutes: metrics.totalBreakMinutes,
+            actualWorkMinutes: metrics.actualWorkMinutes,
+            status: att.status,
+            reason: 'SHIFT_END_AUTO_CHECKOUT',
+          },
+        });
 
-      const teamId = user.teamId?._id || user.teamId;
-      if (teamId) {
-        emitToTeam(teamId, 'attendance:update', {
+        const teamId = user.teamId?._id || user.teamId;
+        if (teamId) {
+          emitToTeam(teamId, 'attendance:update', {
+            type: 'check_out',
+            userId: user._id,
+            userName: user.name,
+            teamId,
+            attendance: att,
+          });
+        }
+        emitToManagers('attendance:update', {
           type: 'check_out',
           userId: user._id,
           userName: user.name,
           teamId,
           attendance: att,
         });
-      }
-      emitToManagers('attendance:update', {
-        type: 'check_out',
-        userId: user._id,
-        userName: user.name,
-        teamId,
-        attendance: att,
-      });
 
-      // 5. Audit log
-      try {
-        await writeAuditLog({
-          action: 'SHIFT_END_AUTO_CHECKOUT',
-          performedBy: user,
-          targetCollection: 'Attendance',
-          targetId: att._id,
-          targetUserId: user._id,
-          metadata: {
-            workDate: today,
-            autoCheckOutTime: checkoutTimestamp,
-            actualWorkMinutes: metrics.actualWorkMinutes,
-            totalBreakMinutes: metrics.totalBreakMinutes,
-          },
-        });
-      } catch (auditErr) {
-        console.error('[CRON 6:30PM] Audit log failed:', auditErr.message);
+        // 5. Audit log
+        try {
+          await writeAuditLog({
+            action: 'SHIFT_END_AUTO_CHECKOUT',
+            performedBy: user,
+            targetCollection: 'Attendance',
+            targetId: att._id,
+            targetUserId: user._id,
+            metadata: {
+              workDate: today,
+              autoCheckOutTime: checkoutTimestamp,
+              actualWorkMinutes: metrics.actualWorkMinutes,
+              totalBreakMinutes: metrics.totalBreakMinutes,
+            },
+          });
+        } catch (auditErr) {
+          console.error('[CRON 6:30PM] Audit log failed:', auditErr.message);
+        }
+      } catch (recordErr) {
+        console.error('[CRON 6:30PM] Single user auto-checkout failed:', att._id, recordErr.message);
       }
     }
 
@@ -129,11 +133,34 @@ const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
   }
 };
 
+const catchUpMissedShiftEndRuns = async (referenceDate = new Date()) => {
+  try {
+    const istTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(referenceDate);
+
+    // If server starts or wakes up at or after 18:30 IST, check out today's active sessions immediately
+    if (istTime >= '18:30') {
+      console.log('[startup] Server active at or after 6:30 PM IST. Running shift-end auto-checkout catchup...');
+      await runShiftEndAutoCheckout(referenceDate);
+    }
+  } catch (err) {
+    console.error('[startup] Shift-end auto-checkout catchup error:', err.message);
+  }
+};
+
 const startShiftEndAutoCheckoutJob = () => {
   cron.schedule('30 18 * * *', async () => {
     console.log('[CRON] 6:30 PM IST reached. Executing shift-end auto-checkout...');
     await runShiftEndAutoCheckout();
   }, { timezone: 'Asia/Kolkata' });
+
+  // Catch up immediately on startup if server booted after 6:30 PM IST
+  catchUpMissedShiftEndRuns().catch(err => console.error('[startup] Shift-end catch-up failed:', err.message));
+
   console.log('✅ Shift-end auto-checkout job scheduled (daily at 6:30 PM IST)');
 };
 
@@ -222,51 +249,60 @@ const runMidnightAutoCheckout = async (referenceDate = new Date()) => {
     const autoCheckedOutUsers = [];
 
     for (const att of incomplete) {
-      const user = att.userId;
-      if (!user) continue;
-
-      // 1. Determine end of workday in Asia/Kolkata (23:59:59.000 IST)
-      const autoCheckOutTime = getBusinessEndOfDay(att.date);
-
-      // 2. Reuse single-source checkout duration & break calculation
-      finalizeAttendanceCheckout(att, autoCheckOutTime);
-      att.status = 'present';
-      att.autoCheckedOut = true;
-      att.autoCheckoutReason = 'MIDNIGHT_AUTO_CHECKOUT';
-      await att.save();
-
-      // 3. Auto-complete missing daily log with "N/A"
-      await autoSubmitMissingDailyLog({
-        user,
-        attendance: att,
-        logDate: att.date,
-      });
-
-      // 4. Invalidate user active session (forces clean login on next workday)
-      await User.updateOne(
-        { _id: user._id },
-        { $inc: { tokenVersion: 1 } }
-      );
-
-      // 5. Audit log
       try {
-        await writeAuditLog({
-          action: 'MIDNIGHT_AUTO_CHECKOUT',
-          performedBy: user,
-          targetCollection: 'Attendance',
-          targetId: att._id,
-          targetUserId: user._id,
-          metadata: {
-            workDate: att.date,
-            autoCheckOutTime,
-            actualWorkMinutes: att.actualWorkMinutes,
-          },
-        });
-      } catch (auditErr) {
-        console.warn('[CRON] Audit log error for auto-checkout:', auditErr.message);
-      }
+        const user = att.userId;
+        if (!user) continue;
 
-      autoCheckedOutUsers.push(user.email || user.name || user._id.toString());
+        // 1. Determine shift end checkout time (18:30:00.000 IST on attendance date)
+        const autoCheckOutTime = new Date(`${att.date}T18:30:00.000+05:30`);
+
+        // 2. Reuse single-source checkout duration & break calculation
+        finalizeAttendanceCheckout(att, autoCheckOutTime);
+        att.status = 'present';
+        att.autoCheckedOut = true;
+        att.autoCheckoutReason = 'MIDNIGHT_AUTO_CHECKOUT';
+        att.autoCheckoutAt = autoCheckOutTime;
+        await att.save();
+
+        // 3. Auto-complete missing daily log with "N/A"
+        try {
+          await autoSubmitMissingDailyLog({
+            user,
+            attendance: att,
+            logDate: att.date,
+          });
+        } catch (logErr) {
+          console.warn('[CRON] Daily log auto-submit warning for', user.email || user._id, logErr.message);
+        }
+
+        // 4. Invalidate user active session (forces clean login on next workday)
+        await User.updateOne(
+          { _id: user._id },
+          { $inc: { tokenVersion: 1 } }
+        );
+
+        // 5. Audit log
+        try {
+          await writeAuditLog({
+            action: 'MIDNIGHT_AUTO_CHECKOUT',
+            performedBy: user,
+            targetCollection: 'Attendance',
+            targetId: att._id,
+            targetUserId: user._id,
+            metadata: {
+              workDate: att.date,
+              autoCheckOutTime,
+              actualWorkMinutes: att.actualWorkMinutes,
+            },
+          });
+        } catch (auditErr) {
+          console.warn('[CRON] Audit log error for auto-checkout:', auditErr.message);
+        }
+
+        autoCheckedOutUsers.push(user.email || user.name || user._id.toString());
+      } catch (recordErr) {
+        console.error('[CRON] Single user midnight auto-checkout failed:', att._id, recordErr.message);
+      }
     }
 
     console.log(`[CRON] Auto-checked out ${incomplete.length} employee(s) at midnight:`, autoCheckedOutUsers);
@@ -528,6 +564,7 @@ module.exports = {
   startDailyLogReminderJob,
   startShiftEndAutoCheckoutJob,
   runShiftEndAutoCheckout,
+  catchUpMissedShiftEndRuns,
   startAutoCheckoutJob,
   runMidnightAutoCheckout,
   startTemporaryAccessCleanupJob,

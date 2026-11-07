@@ -297,11 +297,19 @@ export default function DashboardScreen({
     setCheckInModalVisible(true);
   };
 
+  // Past 18:30 IST calculation (Asia/Kolkata)
+  const isPastShiftEnd = useMemo(() => {
+    const now = new Date();
+    const istHour = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(now), 10);
+    const istMin = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', minute: '2-digit', hour12: false }).format(now), 10);
+    return istHour > 18 || (istHour === 18 && istMin >= 30);
+  }, [nowTick]);
+
   // Derived attendance attributes
   const attWrapper = dashboard?.attendance;
   const todayAtt = attWrapper?.attendance || null;
   const isCheckedIn = Boolean(todayAtt?.checkInTime);
-  const isCheckedOut = Boolean(todayAtt?.checkOutTime);
+  const isCheckedOut = Boolean(todayAtt?.checkOutTime) || (isCheckedIn && isPastShiftEnd);
   const activeBreak = attWrapper?.activeBreak || null;
   const hasActiveBreak = Boolean(activeBreak);
   const breaksList = todayAtt?.breaks || attWrapper?.breaks || [];
@@ -707,14 +715,6 @@ function DashboardInner(props) {
     }, 15000);
     return () => clearInterval(pollInterval);
   }, [todayAtt?.reactivationStatus, fetchDashboard]);
-
-  // Past 18:30 IST calculation
-  const isPastShiftEnd = useMemo(() => {
-    const now = new Date();
-    const h = now.getHours();
-    const m = now.getMinutes();
-    return h > 18 || (h === 18 && m >= 30);
-  }, [nowTick]);
 
   // Past 20:00 IST break lockout
   const isPastBreakLockout = useMemo(() => {
@@ -2182,7 +2182,7 @@ function DashboardInner(props) {
                       <Text style={styles.historyMiniTimes}>
                         {item.checkInTime ? formatTime(item.checkInTime) : '—'}{' '}
                         –{' '}
-                        {item.checkOutTime ? formatTime(item.checkOutTime) : 'In Progress'}
+                        {item.checkOutTime ? formatTime(item.checkOutTime) : isPastShiftEnd ? '6:30 pm' : 'In Progress'}
                       </Text>
                     </View>
                     <View style={styles.historyMiniRight}>
