@@ -79,6 +79,7 @@ if (process.env.NODE_ENV === 'production') {
 app.use('/api/auth', authRoutes);
 app.use('/api/employee', employeeRoutes);
 app.use('/api/manager', managerRoutes);
+app.use('/api/admin/ops', require('./routes/opsAdmin.routes')); // Ops Portal (mounted before /api/admin)
 app.use('/api/admin', adminRoutes);
 app.use('/api/integrations/v1', integrationRoutes);
 
