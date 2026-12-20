@@ -183,7 +183,7 @@ export default function OpsSettingsPage() {
         ))}
 
       {(dirty.length > 0 || msg) && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[min(56rem,calc(100%-2rem))] card flex flex-wrap items-center gap-2 z-40 border-violet-200">
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 w-[min(56rem,calc(100%-2rem))] card flex flex-wrap items-center gap-2 z-50 border-violet-200">
           {msg && <div className="w-full">{<Notice kind={msg.kind}>{msg.text}</Notice>}</div>}
           {dirty.length > 0 && (
             <>
