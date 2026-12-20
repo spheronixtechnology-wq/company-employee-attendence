@@ -69,6 +69,7 @@ app.get('/health', (req, res) => {
     message: 'Attendance API is running',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV,
+    commit: process.env.RENDER_GIT_COMMIT || null, // set by Render; lets a deploy check that the new version is live
   });
 });
 
