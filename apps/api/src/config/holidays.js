@@ -5,7 +5,8 @@
  *
  * - FIXED_HOLIDAYS repeat every year (MM-DD).
  * - VARIABLE_HOLIDAYS hold lunar/festival dates that change yearly (YYYY-MM-DD).
- *   Fill next year's list before January; tests/unit/holidays.test.js fails in December otherwise.
+ *   Example: 2027: ['2027-03-04', '2027-11-08'],
+ *   An empty list blocks nothing, but holidayReminder() warns in the server log and in CI until it is filled.
  * - HOLIDAYS_EXTRA (comma-separated YYYY-MM-DD) adds company or regional days without a deploy.
  */
 
@@ -47,4 +48,11 @@ const isNonWorkingDay = (dateStr) => {
   return { isNonWorkingDay: false, reason: null };
 };
 
-module.exports = { isNonWorkingDay, FIXED_HOLIDAYS, VARIABLE_HOLIDAYS, parseExtraHolidays };
+/** A reminder while this year's list (next year's, in December) has no festival dates; otherwise null. */
+const holidayReminder = (now = new Date()) => {
+  const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+  const filled = (VARIABLE_HOLIDAYS[year] || []).length > 0 || parseExtraHolidays().some((d) => d.startsWith(`${year}-`));
+  return filled ? null : `No festival holidays are set for ${year}, so staff will be marked absent on them. Add them in apps/api/src/config/holidays.js or HOLIDAYS_EXTRA.`;
+};
+
+module.exports = { holidayReminder, isNonWorkingDay, FIXED_HOLIDAYS, VARIABLE_HOLIDAYS, parseExtraHolidays };

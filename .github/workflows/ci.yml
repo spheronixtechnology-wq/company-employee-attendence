@@ -26,6 +26,8 @@ jobs:
           cache-dependency-path: apps/api/package-lock.json
       - run: npm ci
       - run: npx jest --maxWorkers=2
+      - name: Holiday reminder (never blocks)
+        run: node -e "const m = require('./src/config/holidays').holidayReminder(); if (m) console.log('::warning::' + m)"
 
   web:
     runs-on: ubuntu-latest

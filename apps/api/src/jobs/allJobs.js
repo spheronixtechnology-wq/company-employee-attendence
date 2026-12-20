@@ -550,6 +550,8 @@ const startDailyAbsentMarkingJob = () => {
  * Start all cron jobs.
  */
 const initCronJobs = () => {
+  const reminder = require('../config/holidays').holidayReminder();
+  if (reminder) console.warn(`⚠️ [holidays] ${reminder}`);
   startDailyLogReminderJob();
   startShiftEndAutoCheckoutJob();
   startAutoCheckoutJob();
