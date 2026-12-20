@@ -1,0 +1,12 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "spheronix-integration-key"
+description = "Spheronix integration key"
+regex = '''shk_(?:live|test)_[0-9a-f]{16}_[0-9a-f]{64}'''
+keywords = ["shk_"]
+
+[allowlist]
+description = "Made-up values used by the tests"
+paths = ['''^apps/api/tests/''']

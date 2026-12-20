@@ -1,0 +1,22 @@
+name: PR rules
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  pr-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Jira key in PR title or branch
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if [ "$AUTHOR" = 'dependabot[bot]' ]; then echo "Dependabot needs no Jira key."; exit 0; fi
+          if printf '%s %s' "$TITLE" "$BRANCH" | grep -Eq '\bSPX-[0-9]+'; then exit 0; fi
+          echo "::error::Put the Jira key in the PR title or branch name, for example: SPX-42: add quiz timer"
+          exit 1
