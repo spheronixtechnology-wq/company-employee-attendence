@@ -92,7 +92,7 @@ All automated test suites executed cleanly:
 ### Track F: Live API Key Verification & Testing
 * Generated and validated active live production credentials:
   * **Key ID:** `05df7a0121040a35`
-  * **Raw Key:** `shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b`
+  * **Raw Key:** `shk_live_<key-id>_<secret>`
   * **Scopes:** `employees:read`, `attendance-daily:read`, `attendance-history:read`, `attendance-events:read`
   * **Status:** `active` (valid until April 2027)
 * Verified live data emission against MongoDB Atlas:

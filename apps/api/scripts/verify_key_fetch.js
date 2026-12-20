@@ -1,4 +1,9 @@
-const apiKey = 'shk_live_62a55941ff1f0571_feea5a1486a29321beea81f772a5ae87f7309d88b6827f27ed5a45bf98f59663';
+// Usage: INTEGRATION_API_KEY=shk_... node scripts/verify_key_fetch.js   (never write a key in this file)
+const apiKey = process.env.INTEGRATION_API_KEY;
+if (!apiKey) {
+  console.error('Set INTEGRATION_API_KEY first.');
+  process.exit(1);
+}
 const baseUrl = 'http://localhost:5000/api/integrations/v1';
 
 async function testKey() {
@@ -15,7 +20,7 @@ async function testKey() {
     console.log(`\n======================================================================`);
     console.log(`👉 Testing: ${ep.name}`);
     console.log(`GET ${ep.url}`);
-    console.log(`Authorization: Bearer ${apiKey}`);
+    console.log('Authorization: Bearer [hidden]');
     console.log(`----------------------------------------------------------------------`);
 
     const res = await fetch(ep.url, {

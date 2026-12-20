@@ -10,7 +10,7 @@
 All requests to the Spheronix Integration Gateway authenticate via **HTTP Bearer Tokens** carrying an HMAC-SHA256 hashed API key.
 
 ### Active API Key Credentials
-* **Raw Integration Key:** `shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b`
+* **Raw Integration Key:** `shk_live_<key-id>_<secret>`
 * **Key ID (Public Prefix):** `05df7a0121040a35`
 * **Environment:** `live`
 * **Status:** `active`
@@ -24,7 +24,7 @@ All requests to the Spheronix Integration Gateway authenticate via **HTTP Bearer
 ### Required HTTP Headers
 Every request from the external system must include:
 ```http
-Authorization: Bearer shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b
+Authorization: Bearer shk_live_<key-id>_<secret>
 Content-Type: application/json
 Accept: application/json
 ```
@@ -66,7 +66,7 @@ Validates Key & Expiry      16 Live Employees             155 Daily Records     
 #### Sample Request & Response
 ```bash
 curl -X GET "http://localhost:5000/api/integrations/v1/ping" \
-  -H "Authorization: Bearer shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b"
+  -H "Authorization: Bearer shk_live_<key-id>_<secret>"
 ```
 ```json
 {
@@ -120,7 +120,7 @@ curl -X GET "http://localhost:5000/api/integrations/v1/ping" \
 #### Sample Request & Response
 ```bash
 curl -X GET "http://localhost:5000/api/integrations/v1/employees?watermark=2026-10-27T10:44:30.000Z&limit=2" \
-  -H "Authorization: Bearer shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b"
+  -H "Authorization: Bearer shk_live_<key-id>_<secret>"
 ```
 ```json
 {
@@ -180,7 +180,7 @@ curl -X GET "http://localhost:5000/api/integrations/v1/employees?watermark=2026-
 #### Sample Request & Response
 ```bash
 curl -X GET "http://localhost:5000/api/integrations/v1/attendance?watermark=2026-10-24T12:00:00.000Z&limit=2" \
-  -H "Authorization: Bearer shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b"
+  -H "Authorization: Bearer shk_live_<key-id>_<secret>"
 ```
 ```json
 {
@@ -341,7 +341,7 @@ import frappe
 from frappe.utils import get_datetime, now_datetime
 
 BASE_URL = os.environ.get("SPHERONIX_API_URL", "http://localhost:5000/api/integrations/v1")
-API_KEY = os.environ.get("SPHERONIX_API_KEY", "shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b")
+API_KEY = os.environ.get("SPHERONIX_API_KEY", "shk_live_<key-id>_<secret>")
 
 HEADERS = {
     "Authorization": f"Bearer {API_KEY}",
@@ -636,7 +636,7 @@ if __name__ == "__main__":
 import axios from 'axios';
 
 const BASE_URL = 'http://localhost:5000/api/integrations/v1';
-const API_KEY = 'shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b';
+const API_KEY = 'shk_live_<key-id>_<secret>';
 
 const client = axios.create({
   baseURL: BASE_URL,

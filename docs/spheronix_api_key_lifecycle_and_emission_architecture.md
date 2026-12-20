@@ -72,7 +72,7 @@ $$\text{Raw Key} = \texttt{shk\_} + \text{environment} + \texttt{\_} + \text{key
 
 **Resulting Plaintext Token:**
 ```
-shk_live_05df7a0121040a35_d1dfebcbb0b530c771c171e4c2edf26addffcaf70ecafd620112b6e90a0c4e0b
+shk_live_<key-id>_<secret>
 ```
 
 ### Step 1.3: Server-Side HMAC Peppering
