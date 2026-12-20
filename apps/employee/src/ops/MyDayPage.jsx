@@ -469,7 +469,9 @@ export default function MyDayPage() {
     if (today.suggestedTasks?.length) {
       return [...today.suggestedTasks.map((t) => ({ ...blankTask(t.type), ...t, jiraKey: '' })), blankTask('other'), blankTask('other')].slice(0, Math.max(today.rules.minTasks, 1));
     }
-    const first = today.rules.taskTypes[0]?.key;
+    // Start with the person's usual kind of work: content for the content team, calls for marketing.
+    const usual = { technical: 'dev', content: 'content', marketing: 'calls' }[today.role];
+    const first = today.rules.taskTypes.some((t) => t.key === usual) ? usual : today.rules.taskTypes[0]?.key;
     return Array.from({ length: today.rules.minTasks }, () => blankTask(first));
   }, [today]);
 
