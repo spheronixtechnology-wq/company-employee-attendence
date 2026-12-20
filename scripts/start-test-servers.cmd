@@ -12,6 +12,8 @@ set PORT=5050
 set VITE_BACKEND_URL=http://localhost:5050
 rem Also lets the plain-http employee portal on 3012 talk to the API (see below)
 set FRONTEND_EMPLOYEE_LOCAL_URL=http://localhost:3012
+rem Use apps\api\local-test.env (real Jira, GitHub, Slack) and scripts\local-test-team.json if they exist
+set USE_LOCAL_TEST_ENV=1
 
 start "API (port 5050)" cmd /k "cd apps\api && node scripts\local_test_server.js"
 timeout /t 8 /nobreak >nul

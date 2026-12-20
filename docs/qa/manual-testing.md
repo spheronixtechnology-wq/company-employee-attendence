@@ -80,3 +80,16 @@ Write down anything that looks wrong: the page, what you did, what you expected,
 ## 3. The automatic checks
 
 Double-click `scripts\run-all-tests.cmd`. It runs the API tests, lint, the three builds and the browser tests (about 10 minutes) and prints one line at the end, for example `API 0 Lint 0 Build 0 Browser 0` (0 = passed). Full output is in the `logs` folder.
+
+## 4. With real Jira, GitHub and Slack
+
+The database stays temporary, but the tools are real.
+
+1. Copy `apps/api/local-test.env.example` to `apps/api/local-test.env` and fill in the three keys (Jira API token, GitHub read-only token, Slack bot token). `SLACK_REDIRECT_TO_EMAIL` must be your own Slack email: every Slack message then comes only to you, marked with whom it was meant for.
+2. Optional: `apps/api/scripts/local-test-team.json` adds the real team with their Jira account IDs and GitHub usernames (logins like `vishwa@test.local`, same password). Both files stay on your computer; git ignores them.
+3. Start `scripts\start-test-servers.cmd`. The API window ends with "Tools on real data: jira, github, slack".
+4. Admin → Ops → Connections → **Test connection** for Jira, GitHub and Slack. Slack sends you a test message.
+5. Log in as a real person (for example vishwa@test.local): My Day lists their open Jira tickets. Plan one, mark it Done in the EOD and see what the check finds in Jira and GitHub.
+6. Jobs → Send plan reminders / Post digest: the messages arrive in your Slack only.
+
+Careful: failing a check on the Testing page creates a **real** Jira bug.
