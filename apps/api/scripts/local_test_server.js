@@ -3,6 +3,8 @@
  * Nothing is saved, and no real database, Supabase or Slack is used. Stop it with Ctrl+C.
  *
  *   cd apps/api && npm run test:manual
+ *
+ * The browser tests in /e2e use it too. They set TEST_MANAGER_MFA_SECRET so the manager can log in without a phone.
  */
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 
@@ -21,22 +23,50 @@ Object.assign(process.env, {
   SUPABASE_SERVICE_ROLE_KEY: '',
   SLACK_BOT_TOKEN: '',
   SLACK_WEBHOOK_URL: '',
+  SUPABASE_PRIVATE_BUCKET: '',
 });
 
 const seed = async () => {
   const User = require('../src/models/User');
   const Team = require('../src/models/Team');
   const Attendance = require('../src/models/Attendance');
+  const LeaveType = require('../src/models/LeaveType');
+  const OfficeLocation = require('../src/models/OfficeLocation');
+  const RegisteredDevice = require('../src/models/RegisteredDevice');
+  const opsSettings = require('../src/services/opsSettings.service');
   const { getTodayDateString } = require('../src/utils/dateUtils');
 
   const add = (name, email, role, teamId = null) => User.create({ name, email, role, teamId, passwordHash: PASSWORD });
-  await add('Test Admin', 'admin@test.local', 'admin');
+  const admin = await add('Test Admin', 'admin@test.local', 'admin');
   const manager = await add('Test Manager', 'manager@test.local', 'manager');
   const team = await Team.create({ name: 'Test Team', leadUserId: manager._id });
   manager.teamId = team._id;
+  if (process.env.TEST_MANAGER_MFA_SECRET) {
+    manager.mfaEnabled = true;
+    manager.mfaSecret = process.env.TEST_MANAGER_MFA_SECRET;
+  }
   await manager.save();
   const employee = await add('Test Employee', 'employee@test.local', 'employee', team._id);
-  await add('Second Employee', 'employee2@test.local', 'employee', team._id);
+  const second = await add('Second Employee', 'employee2@test.local', 'employee', team._id);
+
+  await LeaveType.create({ name: 'Casual Leave', code: 'CL', annualQuota: 12 });
+
+  // Second Employee can check in from this computer with "Office WiFi", if the browser's location is at the office.
+  await OfficeLocation.create({ officeName: 'Test Office', latitude: 12.9716, longitude: 77.5946, radiusMeters: 200, wifiSsid: 'Test WiFi', allowedIps: ['127.0.0.1'] });
+  await RegisteredDevice.create({ userId: second._id, deviceLabel: 'Test computer' });
+
+  // Ops Portal switched on, with made-up Jira, GitHub, Slack and so on. Every day counts as a working day.
+  await opsSettings.seedDefaults();
+  await opsSettings.setMany(
+    {
+      'modules.dailyPlan': true,
+      'modules.verification': true,
+      'modules.scoring': true,
+      'schedule.workingDays': [0, 1, 2, 3, 4, 5, 6],
+      ...Object.fromEntries(['jira', 'github', 'calls', 'razorpay', 'lms', 'slack'].map((n) => [`integrations.${n}.mode`, 'mock'])),
+    },
+    { user: admin, reason: 'test server' },
+  );
 
   // Already checked in, because a real check-in needs a registered phone and location.
   await Attendance.create({ userId: employee._id, teamId: team._id, date: getTodayDateString(), checkInTime: new Date(Date.now() - 60 * 60 * 1000), status: 'present' });
@@ -62,7 +92,7 @@ Sample accounts (password for all: ${PASSWORD})
   admin@test.local       Admin portal     http://localhost:3000
   manager@test.local     Manager portal   http://localhost:3001   (asks to set up an authenticator app)
   employee@test.local    Employee portal  https://localhost:3002  (already checked in)
-  employee2@test.local   no log yet, for the manager test
+  employee2@test.local   not checked in, no log yet
 `);
 })().catch((err) => {
   console.error('Could not start the test server:', err);
