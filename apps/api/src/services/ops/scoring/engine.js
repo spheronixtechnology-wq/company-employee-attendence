@@ -59,12 +59,14 @@ const outputMarketing = (calls, workDays, targets) => {
   return pct(mean(parts));
 };
 
-const qualityTechnical = (tasks, weekly) => {
+const qualityTechnical = (tasks, weekly, pipeline) => {
   const done = tasks.filter((t) => t.status === 'done');
   const flagFree = done.length ? 1 - done.filter((t) => t.result === 'flagged').length / done.length : null;
   const jiraDone = done.filter((t) => typeof t.reopenCount === 'number');
   const reopenFree = jiraDone.length ? 1 - clamp01(jiraDone.filter((t) => t.reopenCount > 0).length / jiraDone.length) : null;
-  return pct(mean([flagFree, reopenFree, bool01(weekly.demoPass)]));
+  // CI results replace the Friday demo tick as soon as there are any
+  const firstPass = pipeline && pipeline.firstPass.length ? pipeline.firstPass.filter(Boolean).length / pipeline.firstPass.length : null;
+  return pct(mean([flagFree, reopenFree, firstPass === null ? bool01(weekly.demoPass) : firstPass]));
 };
 
 const qualityContent = (tasks, weekly) => {
@@ -91,7 +93,7 @@ const resultsMarketing = (calls, admissions, workDays, targets) => {
 };
 
 const computeParts = (role, input) => {
-  const { days = [], tasks = [], calls = [], admissions = 0, weekly = {}, targets = {}, reviewCredit = 0.5 } = input;
+  const { days = [], tasks = [], calls = [], admissions = 0, weekly = {}, targets = {}, reviewCredit = 0.5, pipeline = null } = input;
   const workDays = days.filter((d) => !d.onLeave).length;
   const attendance = attendancePart(days);
   if (role === 'marketing') {
@@ -105,7 +107,7 @@ const computeParts = (role, input) => {
   if (role === 'content') {
     return { attendance, output: outputTasks(tasks, workDays, reviewCredit), quality: qualityContent(tasks, weekly), results: pct(bool01(weekly.contentOnSchedule)) };
   }
-  return { attendance, output: outputTasks(tasks, workDays, reviewCredit), quality: qualityTechnical(tasks, weekly), results: pct(bool01(weekly.sprintGoalHit)) };
+  return { attendance, output: outputTasks(tasks, workDays, reviewCredit), quality: qualityTechnical(tasks, weekly, pipeline), results: pct(bool01(weekly.sprintGoalHit)) };
 };
 
 /** Weighted total over parts that have data. Returns null when no part has data. */

@@ -156,6 +156,7 @@ export default function ScorecardPage() {
                     <td className="p-3 text-xs text-slate-600 whitespace-nowrap">
                       {r.details.presentDays}/{r.details.workingDays} days
                       {r.details.leaveDays ? ` (+${r.details.leaveDays} leave)` : ''} · {r.details.verified}✓ {r.details.review} review {r.details.flagged} flagged
+                      {r.details.ciFirstPass && ` · CI first run ${r.details.ciFirstPass}`}
                       {r.role === 'marketing' && ` · ${r.details.calls} calls · ${r.details.admissions} admissions`}
                     </td>
                   </tr>

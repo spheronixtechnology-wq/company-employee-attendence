@@ -15,9 +15,10 @@ const settingsService = require('../opsSettings.service');
 const { writeAuditLog } = require('../audit.service');
 const engine = require('./scoring/engine');
 const { visibleUsers, roleFor, assertCanSee, idStr, PARTICIPANT_ROLES } = require('./opsPeople.service');
-const { nowIn, periodRange, periodKeyOf, workingDaysIn, weekKeyOf, weekRange, addDays, hhmmOf, toMinutes, monthRange } = require('./opsTime');
+const { nowIn, periodRange, periodKeyOf, workingDaysIn, zonedStart, weekKeyOf, weekRange, addDays, hhmmOf, toMinutes, monthRange } = require('./opsTime');
 const { OpsError } = require('./opsErrors');
 const notify = require('./opsNotify.service');
+const pipelineData = require('./opsPipeline.service');
 
 const PERIODS = ['day', 'week', 'month'];
 
@@ -136,7 +137,12 @@ const collect = async (user, { from, to }, s, { now = new Date() } = {}) => {
     }
   }
 
-  return { role, input: { days, tasks: taskInput, calls, admissions, weekly, targets, reviewCredit: s['scoring.reviewCredit'] } };
+  const pipeline =
+    role === 'technical' && s['modules.pipelineChecks']
+      ? await pipelineData.qualityInput(user.githubUsername, zonedStart(from, tz), zonedStart(addDays(end, 1), tz))
+      : null;
+
+  return { role, input: { days, tasks: taskInput, calls, admissions, weekly, targets, reviewCredit: s['scoring.reviewCredit'], pipeline } };
 };
 
 const summarise = (input) => ({
@@ -151,6 +157,7 @@ const summarise = (input) => ({
   calls: input.calls.reduce((a, c) => a + (c.calls || 0), 0),
   demoBookings: input.calls.reduce((a, c) => a + (c.demoBookings || 0), 0),
   admissions: input.admissions,
+  ciFirstPass: input.pipeline && input.pipeline.firstPass.length ? `${input.pipeline.firstPass.filter(Boolean).length}/${input.pipeline.firstPass.length}` : null,
 });
 
 const computeFor = async (user, period, key, { settings = null, now = new Date(), save = true } = {}) => {
@@ -185,7 +192,7 @@ const checkRedWeeks = async (user, weekKey, s) => {
 /** Scores everyone active for a period (used by the scheduled jobs). */
 const computeAll = async (period, key, { now = new Date(), redCheck = false } = {}) => {
   const s = await settingsService.getAll();
-  const users = await User.find({ isActive: true, deletedAt: null, role: { $in: PARTICIPANT_ROLES } }).select('name email teamId callsAgentId').populate('teamId', 'name').lean();
+  const users = await User.find({ isActive: true, deletedAt: null, role: { $in: PARTICIPANT_ROLES } }).select('name email teamId callsAgentId githubUsername').populate('teamId', 'name').lean();
   const out = [];
   for (const u of users) {
     out.push(await computeFor(u, period, key, { settings: s, now }));
@@ -223,7 +230,7 @@ const myScore = async (user, { period = 'week', key = null, now = new Date() } =
   const s = await settingsService.getAll();
   const k = key || currentKey(period, s, now);
   assertPeriod(period, k);
-  const fresh = await User.findById(user._id).select('name email teamId callsAgentId').populate('teamId', 'name').lean();
+  const fresh = await User.findById(user._id).select('name email teamId callsAgentId githubUsername').populate('teamId', 'name').lean();
   return { ...(await computeFor(fresh, period, k, { settings: s, now })), bands: s['scoring.bands'] };
 };
 

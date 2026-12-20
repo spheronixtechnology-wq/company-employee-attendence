@@ -24,6 +24,9 @@ const SCORE_PARTS = ['attendance', 'output', 'quality', 'results'];
 const VERIFICATION_CHECKS = [
   'jira.done',
   'github.linked',
+  'github.prMerged',
+  'github.reviewApproved',
+  'github.ciPassed',
   'lead.approved',
   'lms.uploaded',
   'calls.countAtLeastClaim',
@@ -166,6 +169,7 @@ const DEFINITIONS = [
   def('modules.dailyPlan', 'modules', 'Daily plan and EOD report (Phase 1).', false, v.bool),
   def('modules.verification', 'modules', 'Verification engine and exceptions inbox (Phase 2 and 3).', false, v.bool),
   def('modules.scoring', 'modules', 'Performance scoring and scorecards (Phase 4).', false, v.bool),
+  def('modules.pipelineChecks', 'modules', 'Developer work is checked against pull requests, reviews and CI (verification.pipelineRules). Turn on once the repos have CI and the GitHub webhook.', false, v.bool),
   def('modules.slackReminders', 'modules', 'Slack reminders to employees.', false, v.bool),
   def('modules.digest', 'modules', 'Daily 7 PM digest to the manager channel.', false, v.bool),
 
@@ -215,6 +219,13 @@ const DEFINITIONS = [
     },
     v.verificationRules,
   ),
+  def(
+    'verification.pipelineRules',
+    'verification',
+    'Rules that replace the ones above while modules.pipelineChecks is on. Task types not listed keep their normal rule.',
+    { dev: { requires: ['jira.done', 'github.prMerged', 'github.reviewApproved', 'github.ciPassed'] } },
+    v.verificationRules,
+  ),
 
   // ── Scoring ─────────────────────────────────────────────────────────────────
   def('scoring.weights.technical', 'scoring', 'Score weights for developers and testers (must add up to 100).', weightsFor({ attendance: 20, output: 40, quality: 25, results: 15 }), v.weights),
@@ -229,7 +240,7 @@ const DEFINITIONS = [
   def(
     'scoring.weeklyChecks',
     'scoring',
-    'Yes/no items the admin or team lead ticks each week, per role. demoPass and reworkFree feed Quality; sprintGoalHit and contentOnSchedule feed Results.',
+    'Yes/no items the admin or team lead ticks each week, per role. demoPass (until CI results exist) and reworkFree feed Quality; sprintGoalHit and contentOnSchedule feed Results.',
     { technical: ['demoPass', 'sprintGoalHit'], content: ['contentOnSchedule'], marketing: [] },
     v.weeklyChecks,
   ),
@@ -287,6 +298,9 @@ const crossCheck = (all) => {
   }
   for (const k of ruleKeys) {
     if (!typeKeys.has(k)) return `Verification rule "${k}" does not match any task type.`;
+  }
+  for (const k of Object.keys(all['verification.pipelineRules'] || {})) {
+    if (!typeKeys.has(k)) return `Pipeline rule "${k}" does not match any task type.`;
   }
   return null;
 };

@@ -7,6 +7,7 @@
  * Demo data (when `fallback` is on, the default outside tests), predictable so you can try every outcome:
  *   Jira      ticket number ending in 7 (SPX-17) -> In Progress; any other (SPX-12) -> Done
  *   GitHub    ticket number ending in 3 (SPX-13) -> no commit or PR; otherwise a commit by the task owner
+ *             pull requests are merged, approved and green, except: ending in 5 -> not reviewed, 6 -> CI failed, 8 -> still open
  *   Calls     45-70 calls per agent per day, about half connected (same numbers every time for the same agent and day)
  *   Razorpay  pay_mock15000 -> captured, Rs 15000; pay_mockfail1 -> failed; any other id -> not found
  *   LMS       1-3 uploads per person per day
@@ -32,7 +33,7 @@ const createMocks = ({ fallback = false } = {}) => {
   const state = {
     fallback,
     jira: { issues: [], failWith: null },
-    github: { work: {}, failWith: null }, // work[issueKey] = { commits, pullRequests }
+    github: { work: {}, pullRequests: {}, failWith: null }, // work[issueKey] = { commits, pullRequests }; pullRequests[issueKey] = [PullRequest]
     calls: { summaries: [], leadChanges: [], failWith: null }, // summaries: [{ agentId, day, ...CallsSummary }]
     razorpay: { payments: [], failWith: null },
     lms: { uploads: [], failWith: null },
@@ -86,6 +87,12 @@ const createMocks = ({ fallback = false } = {}) => {
           commits: [{ sha: `demo${hash(issueKey).toString(16)}`, author: username || 'demo-user', message: `${issueKey}: demo change`, url: null, at: new Date().toISOString() }],
           pullRequests: [],
         };
+      }),
+      getPullRequests: f('github')(async ({ issueKey, username }) => {
+        if (state.github.pullRequests[issueKey]) return state.github.pullRequests[issueKey];
+        const last = keyNumber(issueKey) % 10;
+        if (!state.fallback || last === 3) return [];
+        return [{ number: keyNumber(issueKey), title: `${issueKey}: demo change`, url: null, author: username || 'demo-user', state: last === 8 ? 'open' : 'merged', approved: last !== 5, ci: last === 6 ? 'failed' : 'passed' }];
       }),
     },
     calls: {

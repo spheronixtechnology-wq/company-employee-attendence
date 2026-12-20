@@ -20,4 +20,6 @@ router.get('/people', isAdmin, opsAdmin.people);
 router.get('/reminders', isAdmin, opsAdmin.reminders);
 router.post('/reminders/:id/done', isAdmin, opsAdmin.closeReminder);
 router.post('/jobs/:job/run', isAdmin, opsAdmin.runJob);
+router.get('/pipeline', isAdmin, opsAdmin.pipeline);
+
 module.exports = router;

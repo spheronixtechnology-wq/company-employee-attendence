@@ -13,7 +13,42 @@ const mentions = (key, ...texts) => {
   return texts.some((t) => t && re.test(t));
 };
 
+/** Pure: pull request + its reviews + its check runs -> PullRequest. Exported for tests. */
+const mapPullRequest = (pr, reviews, checkRuns) => {
+  const latest = new Map();
+  for (const r of reviews) if (r.user && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state) && r.user.login !== (pr.user && pr.user.login)) latest.set(r.user.login, r.state);
+  const states = [...latest.values()];
+  const finished = checkRuns.filter((c) => c.status === 'completed' && !['skipped', 'neutral', 'cancelled'].includes(c.conclusion));
+  // The workflow's own summary job is called "ci"; when it exists, only that one decides.
+  const deciding = finished.filter((c) => c.name === 'ci').length ? finished.filter((c) => c.name === 'ci').slice(0, 1) : finished;
+  return {
+    number: pr.number,
+    title: pr.title,
+    url: pr.html_url,
+    author: pr.user ? pr.user.login : null,
+    state: pr.merged_at ? 'merged' : pr.state,
+    approved: states.includes('APPROVED') && !states.includes('CHANGES_REQUESTED'),
+    ci: !deciding.length ? 'none' : deciding.every((c) => c.conclusion === 'success') ? 'passed' : 'failed',
+  };
+};
+
 const createGithub = () => ({
+  /** Used when the webhook has not seen a pull request for this ticket. The token needs read access to Pull requests and Checks. */
+  async getPullRequests({ issueKey }) {
+    const [token, reposRaw] = requireEnv('GitHub', ['GITHUB_TOKEN', 'GITHUB_REPOS']);
+    const out = [];
+    for (const repo of reposRaw.split(',').map((s) => s.trim()).filter(Boolean)) {
+      const base = `https://api.github.com/repos/${repo}`;
+      const get = async (path) => (await request('GitHub', base + path, { headers: headers(token) })).body;
+      const prs = await get('/pulls?state=all&per_page=50&sort=updated&direction=desc');
+      for (const pr of (Array.isArray(prs) ? prs : []).filter((p) => mentions(issueKey, p.title, p.head && p.head.ref))) {
+        const [reviews, checks] = [await get(`/pulls/${pr.number}/reviews?per_page=100`), await get(`/commits/${pr.head.sha}/check-runs?per_page=100`)];
+        out.push(mapPullRequest(pr, Array.isArray(reviews) ? reviews : [], (checks && checks.check_runs) || []));
+      }
+    }
+    return out;
+  },
+
   async findLinkedWork({ issueKey }) {
     const [token, reposRaw] = requireEnv('GitHub', ['GITHUB_TOKEN', 'GITHUB_REPOS']);
     const repos = reposRaw.split(',').map((s) => s.trim()).filter(Boolean);
@@ -49,4 +84,4 @@ const createGithub = () => ({
   },
 });
 
-module.exports = { createGithub, mentions };
+module.exports = { createGithub, mentions, mapPullRequest };

@@ -10,6 +10,7 @@
  *   JiraIssue      { key, summary, status, statusCategory: 'todo'|'inprogress'|'done', assigneeAccountId (null = unassigned,
  *                    undefined = not reported), resolvedAt|null, project, reopenCount }
  *   LinkedWork     { commits: [{ sha, author, message, url, at }], pullRequests: [{ number, title, url, author, state, mergedAt }] }
+ *   PullRequest    { number, title, url, author, state: 'open'|'closed'|'merged', approved: bool, ci: 'passed'|'failed'|'none' }
  *   CallsSummary   { calls, connectedCalls, talkMinutes, followUps, demoBookings, demoAttended, statusChanges: [], payments: [] }
  *   Payment        { id, status: 'created'|'authorized'|'captured'|'failed'|'refunded', amountPaise, currency, capturedAt|null, leadRef|null }
  *   LmsUpload      { id, title, kind, uploadedBy, uploadedAt }
@@ -20,7 +21,7 @@
 
 const CONTRACTS = {
   jira: ['getIssue', 'listOpenIssuesFor'], // getIssue(key); listOpenIssuesFor({ accountId })
-  github: ['findLinkedWork'], // findLinkedWork({ issueKey, username })
+  github: ['findLinkedWork', 'getPullRequests'], // findLinkedWork({ issueKey, username }); getPullRequests({ issueKey, username })
   calls: ['getDailySummary', 'listLeadChanges'], // getDailySummary({ agentId, day }); listLeadChanges({ since })
   razorpay: ['getPayment', 'listCaptured'], // getPayment(id); listCaptured({ from, to }) ISO instants
   lms: ['listUploads'], // listUploads({ userRef, from, to }) days

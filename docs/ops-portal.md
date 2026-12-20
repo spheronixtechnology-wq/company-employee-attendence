@@ -56,6 +56,17 @@ Use **Test connection** after adding keys.
 | Slack | `SLACK_BOT_TOKEN` (+ optional `SLACK_WEBHOOK_URL`) | api.slack.com/apps → Create app → Bot scopes `chat:write`, `users:read`, `users:read.email` → install. Set `integrations.slack.digestChannel` and invite the bot |
 | LMS | `LMS_API_BASE_URL`, `LMS_API_KEY` | Add the endpoint in `docs/ops-lms-api.md` to the LMS first |
 
+### GitHub webhook (pull requests, reviews, CI and releases)
+
+1. Set the API setting `GITHUB_WEBHOOK_SECRET` to a long random text.
+2. In each repo: Settings → Webhooks → Add. Address `https://<your api>/api/ops/webhooks/github`, content type `application/json`, the same secret,
+   and only these events: Pull requests, Pull request reviews, Workflow runs.
+3. Check **Admin → Delivery** after the next pull request. If a delivery failed, press Redeliver on GitHub.
+4. When both repos have CI, turn on `modules.pipelineChecks` in Ops Settings. A developer task is then Verified only when the ticket is Done and its pull
+   request is merged, approved by someone else, and green. CI results replace the Friday demo tick in the Quality score.
+
+Turn it on too early and every developer task goes to Needs review or Flagged.
+
 If a tool is down or switched off, affected tasks go to **Needs review**, never **Flagged**.
 
 ## 4. How a task is checked

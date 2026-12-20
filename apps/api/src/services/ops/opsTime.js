@@ -35,6 +35,13 @@ const addDays = (day, n) => {
   return d.toISOString().slice(0, 10);
 };
 
+/** The instant a day starts in `tz`. */
+const zonedStart = (day, tz) => {
+  const guess = new Date(`${day}T00:00:00Z`);
+  const local = nowIn(tz, guess);
+  return new Date(2 * guess - new Date(`${local.day}T${local.hhmm}:00Z`));
+};
+
 const daysBetween = (from, to) => {
   const out = [];
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
@@ -114,6 +121,7 @@ const tzOffsetMinutes = (tz, date) => {
 const hhmmOf = (date, tz) => nowIn(tz, date).hhmm;
 
 module.exports = {
+  zonedStart,
   nowIn,
   weekdayOf,
   addDays,

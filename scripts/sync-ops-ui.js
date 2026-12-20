@@ -7,7 +7,7 @@ const SRC = path.join(__dirname, '..', 'apps', 'ops-ui');
 const TARGETS = {
   employee: ['opsUi.jsx', 'MyDayPage.jsx'],
   manager: ['opsUi.jsx', 'MyDayPage.jsx', 'TeamTodayPage.jsx', 'InboxPage.jsx', 'ScorecardPage.jsx'],
-  admin: ['opsUi.jsx', 'TeamTodayPage.jsx', 'InboxPage.jsx', 'ScorecardPage.jsx', 'OpsSettingsPage.jsx', 'ConnectionsPage.jsx'],
+  admin: ['opsUi.jsx', 'TeamTodayPage.jsx', 'InboxPage.jsx', 'ScorecardPage.jsx', 'OpsSettingsPage.jsx', 'ConnectionsPage.jsx', 'DeliveryPage.jsx'],
 };
 const BANNER = '// Generated from apps/ops-ui by scripts/sync-ops-ui.js. Edit the file in apps/ops-ui, then run: npm run sync:ops-ui\n';
 

@@ -60,7 +60,7 @@ Where to get each key is in `docs/ops-portal.md`, section 3.
 | Done | Tool | API settings |
 |---|---|---|
 | [ ] | Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEYS` |
-| [ ] | GitHub | `GITHUB_TOKEN`, `GITHUB_REPOS` |
+| [ ] | GitHub | `GITHUB_TOKEN`, `GITHUB_REPOS`, and `GITHUB_WEBHOOK_SECRET` with a webhook in each repo |
 | [ ] | Slack | `SLACK_BOT_TOKEN` |
 | [ ] | Spheronix Calls | `CALLS_API_BASE_URL`, `CALLS_API_KEY` |
 | [ ] | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |

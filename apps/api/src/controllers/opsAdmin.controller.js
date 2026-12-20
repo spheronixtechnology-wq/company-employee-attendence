@@ -15,7 +15,7 @@ const { ADAPTER_NAMES } = require('../config/opsDefaults');
 // Which .env keys each live connection needs. Only "is it set" is ever returned, never the value.
 const ENV_KEYS = {
   jira: ['JIRA_BASE_URL', 'JIRA_EMAIL', 'JIRA_API_TOKEN'],
-  github: ['GITHUB_TOKEN', 'GITHUB_REPOS'],
+  github: ['GITHUB_TOKEN', 'GITHUB_REPOS', 'GITHUB_WEBHOOK_SECRET'],
   calls: ['CALLS_API_BASE_URL', 'CALLS_API_KEY'],
   razorpay: ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'],
   lms: ['LMS_API_BASE_URL', 'LMS_API_KEY'],
@@ -83,4 +83,9 @@ const runJob = wrap(async (req, res) => {
   }
 });
 
-module.exports = { integrations, testIntegration, people, reminders, closeReminder, runJob, ENV_KEYS };
+const pipeline = wrap(async (req, res) => {
+  const days = Number(req.query.days);
+  return success(res, 'Delivery', await require('../services/ops/opsPipeline.service').metrics({ days: [7, 28, 84].includes(days) ? days : 28 }));
+});
+
+module.exports = { pipeline, integrations, testIntegration, people, reminders, closeReminder, runJob, ENV_KEYS };

@@ -26,6 +26,17 @@ const withAdapter = async (getAdapter, name, fn) => {
   }
 };
 
+/** Pull requests for the task's ticket: from the webhook when it has any, else asked from GitHub. `judge` gets the merged ones. */
+const onMergedPrs = async ({ task, user, getAdapter, lookups }, judge) => {
+  if (!task.jiraKey) return { outcome: 'fail', reason: 'No Jira ticket key, so no pull request can be matched.' };
+  const stored = lookups && lookups.pullRequests ? await lookups.pullRequests(task.jiraKey) : [];
+  if (stored.length) return judge(stored);
+  return withAdapter(getAdapter, 'github', async (gh) => judge(await gh.getPullRequests({ issueKey: task.jiraKey, username: user.githubUsername || null })));
+};
+const merged = (prs) => prs.filter((p) => p.state === 'merged');
+const names = (prs) => prs.map((p) => `#${p.number}`).join(', ');
+const NOTHING_MERGED = { outcome: 'partial', reason: 'Nothing is merged yet, so there is nothing to check here.' };
+
 const rupees = (paise) => `Rs ${(paise / 100).toLocaleString('en-IN')}`;
 
 const CHECKS = {
@@ -58,6 +69,36 @@ const CHECKS = {
       return { outcome: 'pass', reason: `${mine.length} commit/PR by ${user.githubUsername} mentions ${task.jiraKey}.`, evidence };
     });
   },
+
+  'github.prMerged': async (args) =>
+    onMergedPrs(args, (prs) => {
+      const { task, user } = args;
+      const done = merged(prs);
+      const evidence = prs.length ? [{ source: 'github', refId: task.jiraKey, payload: { pullRequests: prs } }] : [];
+      if (!prs.length) return { outcome: 'fail', reason: `No pull request mentions ${task.jiraKey}.` };
+      if (!done.length) return { outcome: 'fail', reason: `Pull request ${names(prs)} for ${task.jiraKey} is not merged.`, evidence };
+      if (!user.githubUsername) return { outcome: 'partial', reason: `Pull request ${names(done)} is merged, but this person's GitHub username is not linked.`, evidence };
+      if (!done.some((p) => p.author && p.author.toLowerCase() === user.githubUsername.toLowerCase())) return { outcome: 'partial', reason: `Pull request ${names(done)} is merged, but none is by ${user.githubUsername}.`, evidence };
+      return { outcome: 'pass', reason: `Pull request ${names(done)} is merged.`, evidence };
+    }),
+
+  'github.reviewApproved': async (args) =>
+    onMergedPrs(args, (prs) => {
+      const done = merged(prs);
+      if (!done.length) return NOTHING_MERGED;
+      const missing = done.filter((p) => !p.approved);
+      return missing.length ? { outcome: 'partial', reason: `Pull request ${names(missing)} was merged without an approval from someone else.` } : { outcome: 'pass', reason: 'Approved by another developer.' };
+    }),
+
+  'github.ciPassed': async (args) =>
+    onMergedPrs(args, (prs) => {
+      const done = merged(prs);
+      if (!done.length) return NOTHING_MERGED;
+      const failed = done.filter((p) => p.ci === 'failed');
+      if (failed.length) return { outcome: 'fail', reason: `CI failed on pull request ${names(failed)}.` };
+      const unknown = done.filter((p) => p.ci !== 'passed');
+      return unknown.length ? { outcome: 'partial', reason: `No CI result was found for pull request ${names(unknown)}.` } : { outcome: 'pass', reason: 'CI passed.' };
+    }),
 
   'lead.approved': async ({ task }) => {
     const s = (task.leadApproval && task.leadApproval.status) || 'none';

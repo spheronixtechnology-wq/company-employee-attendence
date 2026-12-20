@@ -17,8 +17,10 @@ const { assertCanSee } = require('./opsPeople.service');
 const { nowIn, addDays } = require('./opsTime');
 const opsLog = require('./opsLog.service');
 const notify = require('./opsNotify.service');
+const pipeline = require('./opsPipeline.service');
 
 const lookups = {
+  pullRequests: pipeline.pullRequestsFor,
   /** A webhook-stored Razorpay payment, if any. */
   async storedPayment(paymentId) {
     const ev = await OpsEvidence.findOne({ source: 'razorpay', refId: paymentId, taskId: null }).lean();
@@ -60,7 +62,7 @@ const verifyTask = async (taskId, { settings = null } = {}) => {
   if (!task || task.status !== 'done' || task.verification.final) return null;
   const s = settings || (await settingsService.getAll());
   const user = await User.findById(task.userId).select('name email jiraAccountId githubUsername callsAgentId').lean();
-  const rule = s['verification.rules'][task.type];
+  const rule = (s['modules.pipelineChecks'] && s['verification.pipelineRules'][task.type]) || s['verification.rules'][task.type];
   const checks = rule ? await runChecks(rule.requires, { task: task.toObject(), user: user || {}, getAdapter: registry.getAdapter, lookups }) : [];
   const { result, reason } = decide(checks);
   await saveEvidence(task, checks);

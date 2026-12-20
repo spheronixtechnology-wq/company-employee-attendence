@@ -9,7 +9,7 @@ import {
   QrCode, Wifi, MapPin, Fingerprint, Settings, ScrollText,
   TrendingUp, LogOut, Menu, X, ChevronRight, BarChart3,
   UserCog, GitBranch, Building2, Smartphone, Monitor, Clock, UserCircle2,
-  ShieldAlert, KeyRound, ListChecks, Inbox, Trophy, SlidersHorizontal, PlugZap
+  ShieldAlert, KeyRound, ListChecks, Inbox, Trophy, SlidersHorizontal, PlugZap, Rocket
 } from 'lucide-react';
 
 const navSections = [
@@ -25,6 +25,7 @@ const navSections = [
       { path: '/ops/today', label: 'Ops Today', icon: ListChecks, id: 'nav-ops-today' },
       { path: '/ops/inbox', label: 'Exceptions Inbox', icon: Inbox, id: 'nav-ops-inbox' },
       { path: '/ops/scorecard', label: 'Scorecard', icon: Trophy, id: 'nav-ops-scorecard' },
+      { path: '/ops/delivery', label: 'Delivery', icon: Rocket, id: 'nav-ops-delivery' },
       { path: '/ops/settings', label: 'Ops Settings', icon: SlidersHorizontal, id: 'nav-ops-settings' },
       { path: '/ops/connections', label: 'Ops Connections', icon: PlugZap, id: 'nav-ops-connections' },
     ],
