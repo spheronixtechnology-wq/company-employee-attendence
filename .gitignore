@@ -39,3 +39,8 @@ Thumbs.db
 # Word documents & work reports (keep out of repo)
 *.docx
 *.doc
+
+# Test output
+coverage/
+e2e/playwright-report/
+e2e/test-results/

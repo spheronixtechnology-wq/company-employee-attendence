@@ -25,27 +25,54 @@ jobs:
           cache: npm
           cache-dependency-path: apps/api/package-lock.json
       - run: npm ci
-      - run: npx jest --maxWorkers=2
+      - run: npx jest --maxWorkers=2 --coverage --coverageReporters=lcov --coverageReporters=text-summary
+      - run: sed -i 's#^SF:#SF:apps/api/#' coverage/lcov.info # paths from the repo root, for SonarQube
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: apps/api/coverage/lcov.info
+          retention-days: 7
 
-  web:
+  lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [admin, manager, employee]
-    defaults:
-      run:
-        working-directory: apps/${{ matrix.app }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/${{ matrix.app }}/package-lock.json
       - run: npm ci
-      - run: npm run build
+      - run: npm run lint
+      # Warning only, until the existing files have been formatted once.
+      - run: npm run format:check
+        continue-on-error: true
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/*/package-lock.json
+            e2e/package-lock.json
+      - name: Install
+        run: for d in apps/api apps/admin apps/manager apps/employee e2e; do npm ci --prefix $d; done
+      - name: Build the three portals
+        run: npm run build:all
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-report
+          path: e2e/playwright-report
+          retention-days: 7
 
   mobile:
     runs-on: ubuntu-latest
@@ -94,10 +121,32 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
         working-directory: apps/${{ matrix.app }}
 
+  # Runs only after SonarQube Cloud is connected (see docs/ci.md).
+  sonar:
+    if: vars.SONAR_PROJECT_KEY != '' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: api
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage
+      - uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
+
   # The one check to require in branch protection. It fails unless every job it needs passed.
   ci:
     if: always()
-    needs: [api, web, mobile, secrets]
+    needs: [api, lint, browser, mobile, secrets]
     runs-on: ubuntu-latest
     steps:
       - env:
