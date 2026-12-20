@@ -1,0 +1,122 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# ── Fill in for your project ──────────────────────────────────────────────
+env:
+  SERVER_DIR: server # folder with the API's package.json; use . if everything is in one folder
+  CLIENT_DIR: client # folder with the website's package.json; use . if everything is in one folder
+  E2E_DIR: . # folder with playwright.config.*
+# ──────────────────────────────────────────────────────────────────────────
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres: # remove this block if the project does not use PostgreSQL
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: app_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/app_test
+      JWT_SECRET: ci-only
+      # Add any other settings the app needs to start. Use made-up values, never real keys.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: |
+          for d in $(printf '%s\n' "$SERVER_DIR" "$CLIENT_DIR" "$E2E_DIR" | sort -u); do
+            if [ -f "$d/package-lock.json" ]; then npm ci --prefix "$d"; fi
+          done
+
+      - name: Create the test database
+        run: |
+          if [ -d "$SERVER_DIR/prisma" ]; then cd "$SERVER_DIR" && npx prisma generate && npx prisma migrate deploy
+          else echo "::warning::No prisma folder in $SERVER_DIR, so no database was created."; fi
+
+      # Each step runs a package.json script. A missing script gives a warning, so it can be added later.
+      - name: Seed, lint, test and build
+        run: |
+          run() { # run <folder> <script>
+            if (cd "$1" && node -e "process.exit(require('./package.json').scripts?.['$2'] ? 0 : 1)" 2>/dev/null); then
+              echo "::group::$1: npm run $2"; npm run "$2" --prefix "$1"; echo "::endgroup::"
+            else
+              echo "::warning::'$2' is not set up in $1/package.json yet, so it was skipped."
+            fi
+          }
+          run "$SERVER_DIR" seed:test
+          run "$SERVER_DIR" lint
+          run "$SERVER_DIR" test
+          if [ "$CLIENT_DIR" != "$SERVER_DIR" ]; then
+            run "$CLIENT_DIR" lint
+            run "$CLIENT_DIR" test
+          fi
+          run "$CLIENT_DIR" build
+
+      - name: Browser tests
+        run: |
+          if ls "$E2E_DIR"/playwright.config.* >/dev/null 2>&1; then
+            cd "$E2E_DIR" && npx playwright install --with-deps chromium && npx playwright test --project=chromium
+          else
+            echo "::warning::No Playwright config in $E2E_DIR yet, so browser tests were skipped."
+          fi
+
+      - name: Known problems in packages (warning only)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high --prefix "$SERVER_DIR"
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Scan the commits in this pull request for leaked keys
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2
+          git /repo --redact --verbose --log-opts="$BASE..$HEAD"
+
+  # The one check to require in branch protection. It fails unless every job it needs passed.
+  ci:
+    if: always()
+    needs: [test, secrets]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
+      - name: Tell Slack when CI fails
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
+          TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then echo "SLACK_CI_WEBHOOK_URL is not set, so no message was sent."; exit 0; fi
+          jq -n --arg t "CI failed: $TITLE (by $AUTHOR) $PR_URL" '{text: $t}' |
+            curl -fsS -m 10 -H 'Content-Type: application/json' -d @- "$WEBHOOK" || echo "Slack did not accept the message."

@@ -1,0 +1,49 @@
+# Details to add later
+
+Everything works without these. Fill them in when you have them.
+
+**Where they go:** "GitHub secret" and "GitHub variable" are under repo Settings → Secrets and variables → Actions.
+"API setting" means an environment variable of the API service on Render (locally: `apps/api/.env`). Never put a key in the code.
+
+## Must be done before going live
+
+| Done | Detail | Where |
+|---|---|---|
+| [ ] | Rotate or revoke the two exposed API keys (`05df7a…`, `62a559…`) | Admin portal → Integrations |
+| [ ] | Turn auto-deploy off for the production services | Render → each service → Settings |
+| [ ] | Change the admin password if the default was ever used | Admin portal |
+
+## Company details
+
+| Done | Detail | Where | Until then |
+|---|---|---|---|
+| [ ] | Festival holidays | `apps/api/src/config/holidays.js`, or API setting `HOLIDAYS_EXTRA=2027-03-04,2027-11-08` | Staff are marked absent on those days; a warning shows in CI and the server log |
+| [ ] | Is Saturday a working day for absence marking? | Needs a code change; ask first | No: absence is marked Monday to Friday |
+| [ ] | Office start time and late minutes | Admin portal → Ops Settings | Nobody is marked late |
+| [ ] | Addresses of new portals or a staging site | API setting `CORS_ORIGINS` (comma list) | Only the current portals are accepted |
+| [ ] | `admin.` and `manager.` addresses | DNS for spheronixtechnology.in, pointing to Render | The `onrender.com` addresses work |
+
+## Pull request checks
+
+| Done | Detail | Where | Until then |
+|---|---|---|---|
+| [ ] | Jira project keys, e.g. `SPX,CNT` | GitHub variable `JIRA_KEYS` | `SPX` |
+| [ ] | Slack alert when CI fails | GitHub secret `SLACK_CI_WEBHOOK_URL` | No message is sent |
+| [ ] | SonarQube Cloud | GitHub secret `SONAR_TOKEN`, variables `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY` | The check is skipped |
+| [ ] | Branch protection for `main` | See `docs/ci.md` | Merging is not blocked |
+| [ ] | Own GitHub accounts for Vishwa and Bhagya | GitHub | They cannot approve each other's work |
+| [ ] | LMS checks | Copy `templates/node-app-ci` into the LMS repo | The LMS has no checks |
+
+## Ops Portal connections
+
+Add the API settings, then switch each tool from `mock` or `off` to `live` in Admin portal → Ops Connections.
+Where to get each key is in `docs/ops-portal.md`, section 3.
+
+| Done | Tool | API settings |
+|---|---|---|
+| [ ] | Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEYS` |
+| [ ] | GitHub | `GITHUB_TOKEN`, `GITHUB_REPOS` |
+| [ ] | Slack | `SLACK_BOT_TOKEN` |
+| [ ] | Spheronix Calls | `CALLS_API_BASE_URL`, `CALLS_API_KEY` |
+| [ ] | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |
+| [ ] | LMS | `LMS_API_BASE_URL`, `LMS_API_KEY` |
