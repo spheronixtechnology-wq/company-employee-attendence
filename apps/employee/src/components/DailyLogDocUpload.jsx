@@ -127,7 +127,7 @@ export default function DailyLogDocUpload({
             {/* Restrictions Badge */}
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px]">
               <span className="px-2.5 py-1 rounded-full bg-white/90 border border-violet-100 text-slate-500 font-medium shadow-[0_2px_8px_-4px_rgba(148,163,184,0.4)]">
-                Max size: <strong className="text-amber-500 font-semibold">2 MB</strong>
+                Max size: <strong className="text-amber-500 font-semibold">1 MB</strong>
               </span>
               <span className="px-2.5 py-1 rounded-full bg-white/90 border border-violet-100 text-slate-500 font-medium shadow-[0_2px_8px_-4px_rgba(148,163,184,0.4)]">
                 DOCX, XLSX, PDF, CSV, TXT

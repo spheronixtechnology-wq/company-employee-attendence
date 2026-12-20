@@ -372,7 +372,19 @@ const Results = ({ today }) => (
         {claimText(t) && <p className="text-xs text-slate-500 mt-1">{claimText(t)}</p>}
         {t.leadApproval?.status === 'pending' && <p className="text-xs text-amber-700 mt-1">Waiting for your team lead to approve.</p>}
         {t.verification?.reviewNote && <p className="text-xs text-slate-700 mt-1">Reviewer: {t.verification.reviewNote}</p>}
-        <CheckList checks={t.verification?.checks} />
+        {t.verification?.final && t.verification?.result === 'verified' ? (
+          <>
+            {t.verification?.reason && <p className="text-xs text-emerald-700 mt-1">{t.verification.reason}</p>}
+            {t.verification?.checks?.some((c) => c.outcome !== 'pass') && (
+              <details className="mt-1">
+                <summary className="text-xs text-slate-500 cursor-pointer">Automatic checks before approval</summary>
+                <CheckList checks={t.verification?.checks} />
+              </details>
+            )}
+          </>
+        ) : (
+          <CheckList checks={t.verification?.checks} />
+        )}
         {t.attachment?.key && (
           <button type="button" className="text-xs text-sky-700 underline mt-1" onClick={() => openProof(t._id)}>
             View proof

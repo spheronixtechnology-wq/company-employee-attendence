@@ -270,6 +270,9 @@ const Cases = ({ cases, reload }) => {
             ))}
           </tbody>
         </table>
+        {cases.length === 0 && (
+          <p className="p-6 text-center text-sm text-slate-500">No test cases yet. Press "Add the 40 starter cases" above to load the standard set, or add your own with "New test case".</p>
+        )}
       </div>
     </div>
   );
@@ -280,6 +283,7 @@ const Runs = ({ cases, onOpen }) => {
   return (
     <div className="space-y-3">
       <StartRun cases={cases} onStarted={onOpen} />
+      {cases.length === 0 && <Notice kind="info">There are no test cases yet. Open the Test cases tab to add the starter set before starting a run.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {(data?.runs || []).map((r) => (
         <button key={r._id} type="button" className="card w-full text-left flex flex-wrap items-center gap-2 text-sm" onClick={() => onOpen(r._id)}>

@@ -120,7 +120,7 @@ export default function TeamTodayPage() {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
             <Tile label="Present" value={`${data.summary.present}/${data.summary.people}`} tone="emerald" />
-            <Tile label="Late" value={data.summary.late} tone="amber" />
+            <Tile label="Late check-in" value={data.summary.late} tone="amber" />
             <Tile label="On leave" value={data.summary.leave} tone="sky" />
             <Tile label="Not in" value={data.summary.notCheckedIn} />
             <Tile label="No plan" value={data.summary.planMissing} tone="rose" />
@@ -166,7 +166,7 @@ export default function TeamTodayPage() {
                         <td className="p-3">
                           {r.plan.submitted ? (
                             <span className={r.plan.late ? 'badge-warning' : 'badge-success'}>
-                              {r.plan.late ? 'Late' : 'On time'} {fmtTime(r.plan.submittedAt)}
+                              {r.plan.late ? 'Submitted late' : 'On time'} {fmtTime(r.plan.submittedAt)}
                             </span>
                           ) : r.plan.missing ? (
                             <span className="badge-danger">Missing</span>
@@ -177,7 +177,7 @@ export default function TeamTodayPage() {
                         <td className="p-3">
                           {r.eod.submitted ? (
                             <span className={r.eod.late ? 'badge-warning' : 'badge-success'}>
-                              {r.eod.late ? 'Late' : 'On time'} {fmtTime(r.eod.submittedAt)}
+                              {r.eod.late ? 'Submitted late' : 'On time'} {fmtTime(r.eod.submittedAt)}
                             </span>
                           ) : r.eod.missing ? (
                             <span className="badge-danger">Missing</span>
