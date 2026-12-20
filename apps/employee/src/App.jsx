@@ -12,6 +12,7 @@ import OfficeDisplayPage from './pages/OfficeDisplayPage';
 import AttendanceHistoryPage from './pages/AttendanceHistoryPage';
 import ProfilePage from './pages/ProfilePage';
 import OvertimePage from './pages/OvertimePage';
+import MyDayPage from './ops/MyDayPage';
 import { Loader2, ClipboardList, CheckCircle, XCircle, Clock, Send } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from './lib/api';
@@ -265,6 +266,7 @@ function AppRoutes() {
             <Layout>
               <Routes>
                 <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/my-day" element={<MyDayPage />} />
                 <Route path="/overtime" element={<OvertimePage />} />
                 <Route path="/daily-log" element={<DailyLogPage />} />
                 <Route path="/leave" element={<LeavePage />} />

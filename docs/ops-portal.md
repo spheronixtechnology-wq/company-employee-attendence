@@ -1,0 +1,154 @@
+# Spheronix Ops Portal — runbook
+
+The Ops Portal is built into the existing attendance app. It adds daily plans, EOD reports,
+automatic proof checks, an exceptions inbox, scores and a daily digest. The existing attendance,
+leave, daily log and device features work exactly as before.
+
+**Idea:** the system checks every "Done" claim against proof (Jira, GitHub, Spheronix Calls, Razorpay,
+LMS). You only look at what it could not verify: about 15 minutes a day.
+
+---
+
+## 1. Where things are
+
+| Who | Portal | Screens |
+|---|---|---|
+| Employees | Employee portal (:3002) | **My Day**: plan, work log, EOD, results, weekly score |
+| Team leads (role `manager`) | Manager portal (:3001) | **My Day**, **Ops Today**, **Ops Inbox**, **Scorecard** (their team only) |
+| Admin (you) | Admin portal (:3000) | **Ops Today**, **Exceptions Inbox**, **Scorecard**, **Ops Settings**, **Ops Connections** |
+
+Team leads see the teams they lead (Teams page: "lead") and can never review their own work.
+
+## 2. Turning it on (first time)
+
+1. Deploy the code (`git pull`, `npm run install:all`, `npm run build:all`, restart PM2).
+2. **Run the migration on a copy of the data first**, then on the live database:
+   ```
+   cd apps/api
+   node src/migrations/ops_phase0.js            # dry run: shows host, database and what would change
+   node src/migrations/ops_phase0.js --apply    # adds empty ID fields to users + default settings
+   ```
+   It only adds things. Running it again does nothing new.
+3. Admin portal → **Teams**: make sure there are Technical, Content and Marketing teams, with Chandra as the
+   Content lead. Put each person in the right team.
+4. **Ops Connections → People and their IDs**: fill in Jira account ID, GitHub username, Calls agent ID.
+5. **Ops Settings**:
+   - `attendance.officeStart` (e.g. 09:30) and `attendance.lateGraceMinutes` (e.g. 10). Empty = nobody marked late.
+   - `portal.url` (your admin portal address, used in Slack links).
+   - Switch on `modules.dailyPlan`. Tell the team to use **My Day** from tomorrow.
+6. After the team plans and reports for 5 days (gate A), connect tools (section 3) and switch on
+   `modules.verification`, then `modules.slackReminders` and `modules.digest`, then `modules.scoring`.
+
+Every setting change is versioned and audit-logged. "Reset" puts the default back.
+
+## 3. Connecting each tool
+
+Each tool has a mode in **Ops Settings / Ops Connections**: `off`, `mock` (fake data to try things) or `live`.
+Keys go only in `apps/api/.env` on the server; the Connections page shows whether each key is set, never its value.
+Use **Test connection** after adding keys.
+
+| Tool | .env keys | Where to get them |
+|---|---|---|
+| Jira | `JIRA_BASE_URL` (https://yoursite.atlassian.net), `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEYS` | id.atlassian.com → Security → API tokens. Account IDs: Jira → People → profile URL |
+| GitHub | `GITHUB_TOKEN`, `GITHUB_REPOS` (spheronix-lms/spheroix-lms) | GitHub → Settings → Developer settings → fine-grained token, read-only Contents + Pull requests |
+| Spheronix Calls | `CALLS_API_BASE_URL`, `CALLS_API_KEY` | Add the two read-only endpoints in `docs/spheronix-calls-api.yaml` to Spheronix Calls first |
+| Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Dashboard → Account & Settings → API keys (test keys first). Webhooks → add `https://<your api>/api/ops/webhooks/razorpay`, events `payment.captured` and `payment.failed` |
+| Slack | `SLACK_BOT_TOKEN` (+ optional `SLACK_WEBHOOK_URL`) | api.slack.com/apps → Create app → Bot scopes `chat:write`, `users:read`, `users:read.email` → install. Set `integrations.slack.digestChannel` and invite the bot |
+| LMS | `LMS_API_BASE_URL`, `LMS_API_KEY` | Add the endpoint in `docs/ops-lms-api.md` to the LMS first |
+
+If a tool is down or switched off, affected tasks go to **Needs review**, never **Flagged**.
+
+## 4. How a task is checked
+
+| Task type | Verified when | Otherwise |
+|---|---|---|
+| Development / Testing | Jira ticket Done (assigned to them) **and** a commit or PR mentioning the key, by their GitHub user | Not Done / no commit → Flagged; commit by someone else or IDs not linked → Review |
+| Content | Jira ticket Done **and** team lead approved (later: LMS upload + approval) | Lead asks for rework → Flagged; waiting → Review |
+| Calls | Spheronix Calls shows at least the claimed calls (and follow-ups/demos if claimed) | Fewer → Flagged with both numbers |
+| Admission / fee | Razorpay payment captured, same amount, not claimed by anyone else | Missing, failed, wrong amount, double claim → Flagged |
+| Other | Proof file uploaded → Review (a person looks) | No file → Flagged |
+
+Rules live in `verification.rules`. To add a task type: add it to `plan.taskTypes` **and** give it a rule,
+in the same save. The sync job re-checks unreviewed tasks every 15 minutes for `verification.retryDays` days,
+so proof that arrives later (ticket moved to Done, Razorpay webhook) turns Flagged into Verified by itself.
+A human Approve/Reject is final. Reject requires a reason, which goes to the employee on Slack.
+
+## 5. Scores
+
+Total = Attendance 20 + Output 40 + Quality 25 + Results 15 (per role, in `scoring.weights.*`).
+Green 80+, yellow 60–79, red below 60 (`scoring.bands`). A part with no data is left out instead of counting as 0.
+
+| | Technical | Content | Marketing |
+|---|---|---|---|
+| Attendance | Present, on time, full day, EOD on time (approved leave excluded) | same | same |
+| Output | Verified planned tasks (Review = half credit, `scoring.reviewCredit`; Flagged = 0) | same | Calls and follow-ups vs daily targets |
+| Quality | Not flagged, Jira not reopened, Friday demo tick | Not flagged, no lead rework | Connect rate vs assumed rate, demo bookings vs target |
+| Results | Sprint goal tick | Content on schedule tick | Admissions vs share of the 30/month target, demos attended |
+
+Weekly ticks are set on the Scorecard page. Scores are computed nightly (23:40), weekly (Monday 06:30) and
+monthly (1st, 06:45), and live whenever the Scorecard is opened. Two red weeks in a row create a 1-on-1 reminder
+on Ops Today and in Slack. Monthly PDF: Scorecard → "PDF".
+
+Marketing targets come from `targets.marketing.*`. The rates are assumptions; replace them with real
+numbers after the first month.
+
+## 6. Daily routine (about 15 minutes)
+
+- 10:15 Slack reminds anyone without a plan. 18:45 reminds anyone without an EOD.
+- 19:00 digest in the manager channel: present, tasks, verified/review/flagged, marketing numbers, who is missing.
+- Open **Exceptions Inbox**: approve or reject Flagged and Needs review, resolve blockers. Leads approve content.
+- Friday: tick demo pass / sprint goal on the Scorecard.
+
+## 7. People changes
+
+- **New employee**: create on the Employees page, put in a team, add their tool IDs on Ops Connections. No code.
+- **Leaver** (e.g. Kiran): Employees → deactivate. Never delete. They drop out of reminders and new scores;
+  their plans, tasks and scores stay for reports.
+
+## 8. Try it without touching real data
+
+```
+# a separate database whose name contains test, demo or staging (or a local MongoDB)
+MONGODB_URI=mongodb://127.0.0.1:27017/ops_demo OPS_DEMO_PASSWORD='Choose@1234' npm run seed:ops-demo
+```
+Creates 8 demo people (`@demo.spheronix.local`), 10 working days of plans and results, all tools on mock.
+Mock rules: Jira tickets ending in 7 are In Progress, others Done; GitHub has no commit for tickets ending in 3;
+Razorpay knows `pay_mock15000` (captured, Rs 15,000).
+
+Admin "Ops Connections → Jobs" runs reminders, digest, re-check and scoring on demand.
+
+## 9. Tests
+
+```
+cd apps/api
+npx jest --runInBand        # unit + API tests (API tests download MongoDB via mongodb-memory-server)
+```
+`tests/integration/opsFlow.api.test.js` walks the whole flow: plan → EOD → verification → inbox → review →
+Razorpay webhook → reminders → digest → scores → PDF → leaver.
+Known failure: `tests/unit/holidays.test.js` until the 2027 holiday list is added in `src/config/holidays.js`.
+
+## 10. For developers
+
+| Area | Files |
+|---|---|
+| Settings (defaults, checks) | `apps/api/src/config/opsDefaults.js` — add a setting = add one entry |
+| Plan / EOD / team views | `src/services/ops/opsPlan.service.js`, `opsTeam.service.js`, `opsPeople.service.js` |
+| Verification | `src/services/ops/verification/engine.js` (rules), `checks.js` (one function per check), `opsVerification.service.js` |
+| Tools | `src/integrations/contracts.js`, `live/*.js` (real), `mock/createMocks.js`, `registry.js` |
+| Scores, PDF, digest | `src/services/ops/scoring/engine.js`, `opsScore.service.js`, `opsReport.service.js`, `opsDigest.service.js` |
+| Jobs | `src/jobs/opsJobs.js` (one tick per minute; times come from Settings) |
+| API | `src/routes/ops.routes.js` (`/api/ops`), `opsAdmin.routes.js` (`/api/admin/ops`), `opsWebhooks.routes.js` |
+| Screens | `apps/ops-ui/*.jsx` → `npm run sync:ops-ui` copies them into the three apps |
+
+New collections: `settings`, `dailyplans`, `tasks`, `evidence`, `verifications`, `scores`, `integrationlogs`,
+`weeklychecks`, `opsreminders`, `opswebhookevents`. Users gained three optional fields:
+`jiraAccountId`, `githubUsername`, `callsAgentId`.
+
+Changes to existing code: `User` model (3 fields), `updateUser` (3 fields), `app.js` (3 mount lines),
+`allJobs.js` (1 line), menu/route lines in the three apps, and a bug fix (below).
+
+**Bug fix in existing code:** daily-log submit and two manager attendance edits set `updatedAt` twice
+(`$currentDate` plus the Attendance pre-update hook), which MongoDB rejects. The `$currentDate` was removed;
+the hook still updates `updatedAt`.
+
+The Expo mobile app is unchanged; employees use My Day in the employee website (it is mobile friendly).

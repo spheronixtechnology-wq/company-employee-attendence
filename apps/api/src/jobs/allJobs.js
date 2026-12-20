@@ -556,6 +556,7 @@ const initCronJobs = () => {
   startTemporaryAccessCleanupJob();
   startPresenceMonitoringJob();
   startDailyAbsentMarkingJob();
+  require('./opsJobs').initOpsJobs(); // Ops Portal (does nothing until switched on in Ops Settings)
   console.log('✅ All cron jobs initialized.');
 };
 

@@ -74,6 +74,10 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    // Ops Portal: ids used to match this person's work in outside tools (all optional)
+    jiraAccountId: { type: String, trim: true, default: null },
+    githubUsername: { type: String, trim: true, default: null },
+    callsAgentId: { type: String, trim: true, default: null },
     companyEmail: { type: String, trim: true, default: null },
     currentAddress: { type: String, trim: true, default: null },
     emergencyContactName: { type: String, trim: true, default: null },

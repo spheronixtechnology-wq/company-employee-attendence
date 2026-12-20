@@ -2,7 +2,7 @@
   "name": "attendance-system-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "Spheronix Technology — Employee Attendance & Performance Tracking System",
+  "description": "Spheronix Technology \u2014 Employee Attendance & Performance Tracking System",
   "scripts": {
     "dev:api": "npm run dev --prefix apps/api",
     "dev:admin": "npm run dev --prefix apps/admin",
@@ -13,6 +13,8 @@
     "build:employee": "npm run build --prefix apps/employee",
     "build:all": "npm run build:admin && npm run build:manager && npm run build:employee",
     "seed": "node apps/api/src/scripts/seed.js",
-    "install:all": "npm install --prefix apps/api && npm install --prefix apps/admin && npm install --prefix apps/manager && npm install --prefix apps/employee"
+    "install:all": "npm install --prefix apps/api && npm install --prefix apps/admin && npm install --prefix apps/manager && npm install --prefix apps/employee",
+    "sync:ops-ui": "node scripts/sync-ops-ui.js",
+    "seed:ops-demo": "node apps/api/src/scripts/opsDemoSeed.js --yes"
   }
 }

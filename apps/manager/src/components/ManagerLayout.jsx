@@ -7,11 +7,16 @@ import companyLogo from '../images/company logo.png';
 import {
   LayoutDashboard, ClipboardList, Calendar, FileText,
   LogOut, Menu, X, Smartphone, MapPin, Users,
-  Settings, Wifi, Building2, Clock, UserCircle2, ShieldAlert
+  Settings, Wifi, Building2, Clock, UserCircle2, ShieldAlert,
+  ClipboardCheck, ListChecks, Inbox, Trophy
 } from 'lucide-react';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, id: 'nav-dashboard' },
+  { path: '/my-day', label: 'My Day', icon: ClipboardCheck, id: 'nav-my-day' },
+  { path: '/ops/today', label: 'Ops Today', icon: ListChecks, id: 'nav-ops-today' },
+  { path: '/ops/inbox', label: 'Ops Inbox', icon: Inbox, id: 'nav-ops-inbox' },
+  { path: '/ops/scorecard', label: 'Scorecard', icon: Trophy, id: 'nav-ops-scorecard' },
   { path: '/team/members', label: 'Team Members', icon: Users, id: 'nav-members' },
   { path: '/team/attendance', label: 'Team Attendance', icon: ClipboardList, id: 'nav-attendance' },
   { path: '/session-reactivations', label: 'Session Reactivations', icon: ShieldAlert, id: 'nav-session-reactivations' },

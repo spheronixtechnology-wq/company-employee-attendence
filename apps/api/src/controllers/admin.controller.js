@@ -421,6 +421,7 @@ const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, email, employeeId, password, role, teamId, designation, phone, isActive } = req.body;
+    const { jiraAccountId, githubUsername, callsAgentId } = req.body; // Ops Portal ids (optional)
 
     const user = await User.findById(id).select('+passwordHash');
     if (!user) return badRequest(res, 'User not found.');
@@ -456,6 +457,9 @@ const updateUser = async (req, res) => {
     }
     if (designation !== undefined) user.designation = designation || null;
     if (phone !== undefined) user.phone = phone || null;
+    if (jiraAccountId !== undefined) user.jiraAccountId = String(jiraAccountId || '').trim() || null;
+    if (githubUsername !== undefined) user.githubUsername = String(githubUsername || '').trim() || null;
+    if (callsAgentId !== undefined) user.callsAgentId = String(callsAgentId || '').trim() || null;
     if (isActive !== undefined) user.isActive = isActive;
     if (password && password.trim() !== '') user.passwordHash = password;
 
