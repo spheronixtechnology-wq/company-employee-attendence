@@ -7,7 +7,10 @@ export default defineConfig(({ mode }) => {
   const backendUrl = env.VITE_BACKEND_URL || 'http://localhost:5000';
 
   return {
-    plugins: [react(), basicSsl()],
+    // EMPLOYEE_HTTP=1 serves plain http, for browsers that refuse the self-signed certificate (local testing only)
+    plugins: [react(), ...(env.EMPLOYEE_HTTP ? [] : [basicSsl()])],
+    // Own dependency cache, so the http and https servers can run side by side
+    cacheDir: env.EMPLOYEE_HTTP ? 'node_modules/.vite-http' : undefined,
     server: {
       port: 3002,
       proxy: {

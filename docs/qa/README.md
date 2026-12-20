@@ -13,3 +13,5 @@
 **In the Ops Portal:** once `modules.testing` is on, use the **Testing** page instead of the sheet. It starts with these same 40 cases.
 
 To add a case to the sheet, edit `apps/api/src/data/test-cases.json` and run `npm run qa:csv`. The LMS cases come from the plan, not from its code, so correct them the first time you run them.
+
+**On your own computer:** `manual-testing.md` shows how to start everything with sample data and walk through one full day.
