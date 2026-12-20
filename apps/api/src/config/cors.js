@@ -17,6 +17,11 @@ const getAllowedOrigins = () => {
     process.env.FRONTEND_MANAGER_URL || 'https://manager.spheronixtechnology.in',
     process.env.FRONTEND_EMPLOYEE_URL || 'https://employee.spheronixtechnology.in',
 
+    // Our own Render addresses. List each one exactly: anyone can host a site on onrender.com.
+    'https://company-employee-attendence-admin.onrender.com',
+    'https://company-employee-attendence-manager.onrender.com',
+    'https://company-employee-attendence-employee.onrender.com',
+
     // Local development frontends
     process.env.FRONTEND_ADMIN_LOCAL_URL || 'http://localhost:3000',
     process.env.FRONTEND_MANAGER_LOCAL_URL || 'http://localhost:3001',
@@ -48,10 +53,7 @@ const corsOptions = {
     // Automatically accept the 'www.' version if the base domain is allowed
     const normalizedOrigin = origin ? origin.replace(/^https?:\/\/www\./, 'https://') : origin;
     
-    // Accept onrender.com preview and deployment origins for Spheronix services
-    const isRenderDomain = Boolean(origin && /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin));
-
-    if (!origin || allowed.includes(origin) || allowed.includes(normalizedOrigin) || isRenderDomain || process.env.NODE_ENV === 'development') {
+    if (!origin || allowed.includes(origin) || allowed.includes(normalizedOrigin) || process.env.NODE_ENV === 'development') {
       callback(null, true);
     } else {
       callback(new Error(`CORS: Origin ${origin} not allowed.`));
