@@ -47,11 +47,11 @@ describe('opsDefaults', () => {
     expect(defs.getDefaults()['plan.taskTypes']).toHaveLength(6);
   });
 
-  test('ships with everything switched off and Mon-Fri', () => {
+  test('ships with everything switched off and Mon-Sat', () => {
     const d = defs.getDefaults();
     expect(d['modules.dailyPlan']).toBe(false);
     expect(d['integrations.jira.mode']).toBe('off');
-    expect(d['schedule.workingDays']).toEqual([1, 2, 3, 4, 5]);
+    expect(d['schedule.workingDays']).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   test.each([

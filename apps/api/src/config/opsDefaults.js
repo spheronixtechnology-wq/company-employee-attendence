@@ -171,7 +171,7 @@ const DEFINITIONS = [
 
   // ── Schedule (all IST by default) ───────────────────────────────────────────
   def('schedule.timezone', 'schedule', 'Timezone used by every ops job and deadline.', 'Asia/Kolkata', v.timezone),
-  def('schedule.workingDays', 'schedule', 'Working days: 0 = Sunday ... 6 = Saturday. Starts as Monday to Friday until Saturday is confirmed.', [1, 2, 3, 4, 5], v.workingDays),
+  def('schedule.workingDays', 'schedule', 'Ops working days (0 = Sunday ... 6 = Saturday): who gets reminders and which days count in scores. The existing attendance absence marking keeps its own calendar.', [1, 2, 3, 4, 5, 6], v.workingDays),
   def('schedule.planDeadline', 'schedule', 'Daily plan must be submitted by this time.', '10:00', v.time),
   def('schedule.planReminder', 'schedule', 'Slack reminder to anyone without a plan.', '10:15', v.time),
   def('schedule.eodDeadline', 'schedule', 'EOD report must be submitted by this time.', '18:30', v.time),

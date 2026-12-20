@@ -18,6 +18,11 @@ import IntegrationsPage from './pages/IntegrationsPage';
 import { Loader2, QrCode, Wifi, Smartphone, Fingerprint, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from './lib/api';
+import TeamTodayPage from './ops/TeamTodayPage';
+import InboxPage from './ops/InboxPage';
+import ScorecardPage from './ops/ScorecardPage';
+import OpsSettingsPage from './ops/OpsSettingsPage';
+import ConnectionsPage from './ops/ConnectionsPage';
 
 // Inline simple pages to avoid too many files
 const SimplePageWrapper = ({ title, description, content }) => (
@@ -230,6 +235,11 @@ function AppRoutes() {
           <AdminLayout>
             <Routes location={location} key={location.pathname}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/ops/today" element={<TeamTodayPage />} />
+              <Route path="/ops/inbox" element={<InboxPage leavePath="/leave-requests" />} />
+              <Route path="/ops/scorecard" element={<ScorecardPage />} />
+              <Route path="/ops/settings" element={<OpsSettingsPage />} />
+              <Route path="/ops/connections" element={<ConnectionsPage />} />
               <Route path="/employees" element={<EmployeesPage />} />
               <Route path="/teams" element={<TeamsPage />} />
               <Route path="/manager-permissions" element={<ManagerPermissionsPage />} />

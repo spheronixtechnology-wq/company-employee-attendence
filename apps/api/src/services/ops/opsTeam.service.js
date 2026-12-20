@@ -105,7 +105,8 @@ const getInbox = async (viewer, { kind = 'all', days = 14, now = new Date() } = 
 
   const base = { userId: { $in: ids }, day: { $gte: from } };
   const [review, flagged, blockers, approvals, leave] = await Promise.all([
-    want('review') ? OpsTask.find({ ...base, status: 'done', 'verification.final': false, 'verification.result': 'review' }).sort({ day: -1 }).lean() : [],
+    // tasks only waiting for the lead's approval are listed once, under Approvals
+    want('review') ? OpsTask.find({ ...base, status: 'done', 'verification.final': false, 'verification.result': 'review', 'leadApproval.status': { $ne: 'pending' } }).sort({ day: -1 }).lean() : [],
     want('flagged') ? OpsTask.find({ ...base, status: 'done', 'verification.final': false, 'verification.result': 'flagged' }).sort({ day: -1 }).lean() : [],
     want('blockers') ? OpsTask.find({ ...base, 'blocker.status': 'open' }).sort({ day: -1 }).lean() : [],
     want('approvals') ? OpsTask.find({ ...base, 'leadApproval.status': 'pending' }).sort({ day: -1 }).lean() : [],

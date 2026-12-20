@@ -9,7 +9,7 @@ import {
   QrCode, Wifi, MapPin, Fingerprint, Settings, ScrollText,
   TrendingUp, LogOut, Menu, X, ChevronRight, BarChart3,
   UserCog, GitBranch, Building2, Smartphone, Monitor, Clock, UserCircle2,
-  ShieldAlert, KeyRound
+  ShieldAlert, KeyRound, ListChecks, Inbox, Trophy, SlidersHorizontal, PlugZap
 } from 'lucide-react';
 
 const navSections = [
@@ -17,6 +17,16 @@ const navSections = [
     label: 'Overview',
     items: [
       { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, id: 'nav-dashboard' },
+    ],
+  },
+  {
+    label: 'Ops Portal',
+    items: [
+      { path: '/ops/today', label: 'Ops Today', icon: ListChecks, id: 'nav-ops-today' },
+      { path: '/ops/inbox', label: 'Exceptions Inbox', icon: Inbox, id: 'nav-ops-inbox' },
+      { path: '/ops/scorecard', label: 'Scorecard', icon: Trophy, id: 'nav-ops-scorecard' },
+      { path: '/ops/settings', label: 'Ops Settings', icon: SlidersHorizontal, id: 'nav-ops-settings' },
+      { path: '/ops/connections', label: 'Ops Connections', icon: PlugZap, id: 'nav-ops-connections' },
     ],
   },
   {
@@ -232,6 +242,8 @@ export default function AdminLayout({ children }) {
           <nav className="hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 py-3.5 -my-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex xl:hidden">
             {[
               { path: '/dashboard', label: 'Dashboard', id: 'nav-md-dashboard' },
+              { path: '/ops/today', label: 'Ops', id: 'nav-md-ops-today' },
+              { path: '/ops/inbox', label: 'Inbox', id: 'nav-md-ops-inbox' },
               { path: '/employees', label: 'Employees', id: 'nav-md-employees' },
               { path: '/attendance', label: 'Attendance', id: 'nav-md-attendance' },
               { path: '/session-reactivations', label: 'Reactivations', id: 'nav-md-reactivations' },
