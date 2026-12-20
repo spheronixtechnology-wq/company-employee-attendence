@@ -1,0 +1,70 @@
+/**
+ * Starts the API with a temporary in-memory database and sample accounts, for manual testing.
+ * Nothing is saved, and no real database, Supabase or Slack is used. Stop it with Ctrl+C.
+ *
+ *   cd apps/api && npm run test:manual
+ */
+const { MongoMemoryReplSet } = require('mongodb-memory-server');
+
+const PASSWORD = 'Test@1234';
+
+// Set before anything loads .env, so real settings can never be picked up.
+Object.assign(process.env, {
+  NODE_ENV: 'local-test', // not "development": that would switch the CORS check off
+  PORT: process.env.PORT || '5000',
+  JWT_SECRET: 'local-test-only',
+  COOKIE_SECRET: 'local-test-only',
+  OFFICE_QR_SECRET: 'local-test-only',
+  COOKIE_DOMAIN: '',
+  CORS_ORIGINS: '',
+  SUPABASE_URL: '',
+  SUPABASE_SERVICE_ROLE_KEY: '',
+  SLACK_BOT_TOKEN: '',
+  SLACK_WEBHOOK_URL: '',
+});
+
+const seed = async () => {
+  const User = require('../src/models/User');
+  const Team = require('../src/models/Team');
+  const Attendance = require('../src/models/Attendance');
+  const { getTodayDateString } = require('../src/utils/dateUtils');
+
+  const add = (name, email, role, teamId = null) => User.create({ name, email, role, teamId, passwordHash: PASSWORD });
+  await add('Test Admin', 'admin@test.local', 'admin');
+  const manager = await add('Test Manager', 'manager@test.local', 'manager');
+  const team = await Team.create({ name: 'Test Team', leadUserId: manager._id });
+  manager.teamId = team._id;
+  await manager.save();
+  const employee = await add('Test Employee', 'employee@test.local', 'employee', team._id);
+  await add('Second Employee', 'employee2@test.local', 'employee', team._id);
+
+  // Already checked in, because a real check-in needs a registered phone and location.
+  await Attendance.create({ userId: employee._id, teamId: team._id, date: getTodayDateString(), checkInTime: new Date(Date.now() - 60 * 60 * 1000), status: 'present' });
+};
+
+(async () => {
+  const db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
+  process.env.MONGODB_URI = db.getUri('local_test');
+
+  // Keep uploaded documents out of Supabase.
+  const storage = require('../src/services/storage/storageService');
+  storage.uploadFile = async (buffer, key) => key;
+  storage.deleteFile = async () => {};
+  storage.getSignedUrl = async () => 'about:blank';
+
+  const mongoose = require('mongoose');
+  await mongoose.connect(process.env.MONGODB_URI);
+  await seed();
+
+  require('../server');
+  console.log(`
+Sample accounts (password for all: ${PASSWORD})
+  admin@test.local       Admin portal     http://localhost:3000
+  manager@test.local     Manager portal   http://localhost:3001   (asks to set up an authenticator app)
+  employee@test.local    Employee portal  https://localhost:3002  (already checked in)
+  employee2@test.local   no log yet, for the manager test
+`);
+})().catch((err) => {
+  console.error('Could not start the test server:', err);
+  process.exit(1);
+});

@@ -7,7 +7,8 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed": "node src/scripts/seed.js",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "test:manual": "node scripts/local_test_server.js"
   },
   "dependencies": {
     "@simplewebauthn/server": "^10.0.1",
