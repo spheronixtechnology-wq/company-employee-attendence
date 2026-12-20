@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import {
   LayoutDashboard, FileText, Calendar, Smartphone,
-  ClipboardList, User, LogOut, Menu, X, ChevronRight, Loader2, ShieldAlert, Clock, ClipboardCheck
+  ClipboardList, User, LogOut, Menu, X, ChevronRight, Loader2, ShieldAlert, Clock, ClipboardCheck, FlaskConical
 } from 'lucide-react';
 import api from '../lib/api';
 import companyLogo from '../images/company logo.png';
@@ -17,6 +17,7 @@ const isMobileDevice = () => {
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, id: 'nav-dashboard' },
   { path: '/my-day', label: 'My Day', icon: ClipboardCheck, id: 'nav-my-day' },
+  { path: '/testing', label: 'Testing', icon: FlaskConical, id: 'nav-testing' },
   { path: '/overtime', label: 'Overtime', icon: Clock, id: 'nav-overtime' },
   { path: '/daily-log', label: 'Daily Log', icon: FileText, id: 'nav-daily-log' },
   { path: '/leave', label: 'Leave', icon: Calendar, id: 'nav-leave' },

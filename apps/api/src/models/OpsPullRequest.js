@@ -16,6 +16,7 @@ const schema = new mongoose.Schema(
     state: { type: String, enum: ['open', 'closed', 'merged'], default: 'open' },
     openedAt: { type: Date, default: null },
     mergedAt: { type: Date, default: null },
+    mergeSha: { type: String, default: null }, // the commit on main
     reviews: { type: [review], default: [] }, // latest decision of each reviewer
     changedAt: { type: Date, default: null }, // GitHub's own time, so a late event cannot undo a newer one
   },

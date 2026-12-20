@@ -27,6 +27,7 @@ const VERIFICATION_CHECKS = [
   'github.prMerged',
   'github.reviewApproved',
   'github.ciPassed',
+  'tests.runRecorded',
   'lead.approved',
   'lms.uploaded',
   'calls.countAtLeastClaim',
@@ -170,6 +171,7 @@ const DEFINITIONS = [
   def('modules.verification', 'modules', 'Verification engine and exceptions inbox (Phase 2 and 3).', false, v.bool),
   def('modules.scoring', 'modules', 'Performance scoring and scorecards (Phase 4).', false, v.bool),
   def('modules.pipelineChecks', 'modules', 'Developer work is checked against pull requests, reviews and CI (verification.pipelineRules). Turn on once the repos have CI and the GitHub webhook.', false, v.bool),
+  def('modules.testing', 'modules', 'Manual test cases, test runs and the release board.', false, v.bool),
   def('modules.slackReminders', 'modules', 'Slack reminders to employees.', false, v.bool),
   def('modules.digest', 'modules', 'Daily 7 PM digest to the manager channel.', false, v.bool),
 
@@ -223,7 +225,7 @@ const DEFINITIONS = [
     'verification.pipelineRules',
     'verification',
     'Rules that replace the ones above while modules.pipelineChecks is on. Task types not listed keep their normal rule.',
-    { dev: { requires: ['jira.done', 'github.prMerged', 'github.reviewApproved', 'github.ciPassed'] } },
+    { dev: { requires: ['jira.done', 'github.prMerged', 'github.reviewApproved', 'github.ciPassed'] }, test: { requires: ['tests.runRecorded'] } },
     v.verificationRules,
   ),
 
@@ -249,6 +251,11 @@ const DEFINITIONS = [
   def('eod.markDailyLogSubmitted', 'eod', 'When on, submitting the EOD report also counts as the existing daily log for that day.', false, v.bool),
   def('verification.retryDays', 'verification', 'Days the system keeps re-checking a task whose proof source was down, before leaving it for manual review.', 3, v.int(0, 14)),
   def('portal.url', 'portal', 'Admin portal address, used for links in Slack messages. Empty means no link.', null, v.urlOrNull),
+
+  // ── Testing and releases ─────────────────────────────────────────────────────
+  def('testing.bugProject', 'testing', 'Jira project for bugs found while testing, e.g. SPX. Empty means the same project as the ticket.', null, v.stringOrNull(10)),
+  def('releases.opsPortalRepo', 'testing', 'GitHub repo of the Ops Portal (owner/name).', 'spheronixtechnology-wq/company-employee-attendence', v.stringOrNull(140)),
+  def('releases.lmsRepo', 'testing', 'GitHub repo of the LMS (owner/name).', 'spheronix-lms/spheroix-lms', v.stringOrNull(140)),
 
   // ── Marketing targets ───────────────────────────────────────────────────────
   def('targets.marketing.monthlyAdmissions', 'targets', 'Team goal for paid admissions per month.', 30, v.int(0, 10000)),

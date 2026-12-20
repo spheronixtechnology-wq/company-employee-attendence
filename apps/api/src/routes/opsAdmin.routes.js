@@ -22,4 +22,13 @@ router.post('/reminders/:id/done', isAdmin, opsAdmin.closeReminder);
 router.post('/jobs/:job/run', isAdmin, opsAdmin.runJob);
 router.get('/pipeline', isAdmin, opsAdmin.pipeline);
 
+const board = require('../controllers/opsTesting.controller');
+router.get('/releases', isAdmin, board.releases);
+router.post('/releases', isAdmin, board.createRelease);
+router.post('/releases/:id/refresh', isAdmin, board.refreshRelease);
+router.post('/releases/:id/cancel', isAdmin, board.cancelRelease);
+router.post('/releases/:id/deploy', isAdmin, board.deployRelease);
+router.post('/releases/:id/released', isAdmin, board.markReleased);
+router.post('/releases/:id/bugs', isAdmin, board.escapedBug);
+
 module.exports = router;

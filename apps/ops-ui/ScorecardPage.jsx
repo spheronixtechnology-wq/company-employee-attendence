@@ -85,7 +85,7 @@ export default function ScorecardPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="page-container space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Trophy className="text-violet-600" />
         <div className="flex-1">

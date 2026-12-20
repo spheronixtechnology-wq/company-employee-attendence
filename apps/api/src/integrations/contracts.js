@@ -20,8 +20,8 @@
  */
 
 const CONTRACTS = {
-  jira: ['getIssue', 'listOpenIssuesFor'], // getIssue(key); listOpenIssuesFor({ accountId })
-  github: ['findLinkedWork', 'getPullRequests'], // findLinkedWork({ issueKey, username }); getPullRequests({ issueKey, username })
+  jira: ['getIssue', 'listOpenIssuesFor', 'createBug'], // getIssue(key); listOpenIssuesFor({ accountId }); createBug({ projectKey, summary, lines, relatesTo }) -> { key }
+  github: ['findLinkedWork', 'getPullRequests', 'startWorkflow'], // startWorkflow({ repo, workflow, ref, inputs }); findLinkedWork({ issueKey, username }); getPullRequests({ issueKey, username })
   calls: ['getDailySummary', 'listLeadChanges'], // getDailySummary({ agentId, day }); listLeadChanges({ since })
   razorpay: ['getPayment', 'listCaptured'], // getPayment(id); listCaptured({ from, to }) ISO instants
   lms: ['listUploads'], // listUploads({ userRef, from, to }) days

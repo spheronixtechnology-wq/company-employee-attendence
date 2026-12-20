@@ -8,7 +8,7 @@ import {
   LayoutDashboard, ClipboardList, Calendar, FileText,
   LogOut, Menu, X, Smartphone, MapPin, Users,
   Settings, Wifi, Building2, Clock, UserCircle2, ShieldAlert,
-  ClipboardCheck, ListChecks, Inbox, Trophy
+  ClipboardCheck, ListChecks, Inbox, Trophy, FlaskConical
 } from 'lucide-react';
 
 const navItems = [
@@ -17,6 +17,7 @@ const navItems = [
   { path: '/ops/today', label: 'Ops Today', icon: ListChecks, id: 'nav-ops-today' },
   { path: '/ops/inbox', label: 'Ops Inbox', icon: Inbox, id: 'nav-ops-inbox' },
   { path: '/ops/scorecard', label: 'Scorecard', icon: Trophy, id: 'nav-ops-scorecard' },
+  { path: '/ops/testing', label: 'Testing', icon: FlaskConical, id: 'nav-ops-testing' },
   { path: '/team/members', label: 'Team Members', icon: Users, id: 'nav-members' },
   { path: '/team/attendance', label: 'Team Attendance', icon: ClipboardList, id: 'nav-attendance' },
   { path: '/session-reactivations', label: 'Session Reactivations', icon: ShieldAlert, id: 'nav-session-reactivations' },

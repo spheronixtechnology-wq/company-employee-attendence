@@ -66,7 +66,8 @@ const qualityTechnical = (tasks, weekly, pipeline) => {
   const reopenFree = jiraDone.length ? 1 - clamp01(jiraDone.filter((t) => t.reopenCount > 0).length / jiraDone.length) : null;
   // CI results replace the Friday demo tick as soon as there are any
   const firstPass = pipeline && pipeline.firstPass.length ? pipeline.firstPass.filter(Boolean).length / pipeline.firstPass.length : null;
-  return pct(mean([flagFree, reopenFree, firstPass === null ? bool01(weekly.demoPass) : firstPass]));
+  const escapeFree = pipeline && (pipeline.merged || pipeline.escaped) ? 1 - clamp01(pipeline.escaped / Math.max(1, pipeline.merged)) : null;
+  return pct(mean([flagFree, reopenFree, firstPass === null ? bool01(weekly.demoPass) : firstPass, escapeFree]));
 };
 
 const qualityContent = (tasks, weekly) => {

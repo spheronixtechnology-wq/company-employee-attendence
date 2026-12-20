@@ -21,6 +21,7 @@ const pipeline = require('./opsPipeline.service');
 
 const lookups = {
   pullRequests: pipeline.pullRequestsFor,
+  testRuns: (key) => require('./opsTesting.service').finishedRunsFor(key),
   /** A webhook-stored Razorpay payment, if any. */
   async storedPayment(paymentId) {
     const ev = await OpsEvidence.findOne({ source: 'razorpay', refId: paymentId, taskId: null }).lean();

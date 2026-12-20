@@ -100,6 +100,16 @@ const CHECKS = {
       return unknown.length ? { outcome: 'partial', reason: `No CI result was found for pull request ${names(unknown)}.` } : { outcome: 'pass', reason: 'CI passed.' };
     }),
 
+  'tests.runRecorded': async ({ task, user, lookups }) => {
+    if (!task.jiraKey) return { outcome: 'fail', reason: 'No Jira ticket key, so no test run can be matched.' };
+    const runs = await lookups.testRuns(task.jiraKey);
+    if (!runs.length) return { outcome: 'fail', reason: `No finished test run is recorded for ${task.jiraKey}.` };
+    const mine = runs.find((r) => String(r.finishedBy) === String(user._id) || String(r.startedBy) === String(user._id));
+    if (!mine) return { outcome: 'partial', reason: `${task.jiraKey} was tested, but by someone else.` };
+    const bugs = mine.results.map((r) => r.bugKey).filter(Boolean);
+    return { outcome: 'pass', reason: `Test run recorded for ${task.jiraKey}${bugs.length ? `, bugs logged: ${bugs.join(', ')}` : ''}.` };
+  },
+
   'lead.approved': async ({ task }) => {
     const s = (task.leadApproval && task.leadApproval.status) || 'none';
     if (s === 'approved') return { outcome: 'pass', reason: 'Team lead approved the work.' };

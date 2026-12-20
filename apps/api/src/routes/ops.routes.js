@@ -39,4 +39,16 @@ router.get('/team/weekly-checks', leadOrAdmin, c.lead.weeklyChecks);
 router.put('/team/weekly-checks', leadOrAdmin, c.lead.setWeeklyChecks);
 router.get('/team/report.pdf', leadOrAdmin, c.lead.monthlyPdf);
 
+// Manual testing (the service also checks the module switch and the team)
+const t = require('../controllers/opsTesting.controller');
+router.get('/testing/cases', anyone, t.cases);
+router.post('/testing/cases', anyone, t.createCase);
+router.post('/testing/cases/starter', anyone, t.starterCases);
+router.patch('/testing/cases/:id', anyone, t.updateCase);
+router.get('/testing/runs', anyone, t.runs);
+router.post('/testing/runs', anyone, t.startRun);
+router.get('/testing/runs/:id', anyone, t.run);
+router.post('/testing/runs/:id/results/:resultId', anyone, t.saveResult);
+router.post('/testing/runs/:id/finish', anyone, t.finishRun);
+
 module.exports = router;

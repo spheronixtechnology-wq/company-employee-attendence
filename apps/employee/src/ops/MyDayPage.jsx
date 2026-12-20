@@ -490,7 +490,7 @@ export default function MyDayPage() {
 
   if (!today.enabled) {
     return (
-      <div className="space-y-4 max-w-3xl">
+      <div className="page-container space-y-4 max-w-3xl">
         {header}
         <Notice>Daily plans are not switched on yet. Your admin will let you know when to start.</Notice>
       </div>
@@ -506,7 +506,7 @@ export default function MyDayPage() {
   const eodDone = !!today.plan?.eodSubmittedAt;
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="page-container space-y-4 max-w-3xl">
       {header}
       {!today.isWorkingDay && <Notice kind="info">Today is not a working day. You can still log work if you are working.</Notice>}
       {planned && today.plan.late && !eodDone && <Notice kind="warning">Your plan came in after {today.rules.planDeadline}, so it is marked late.</Notice>}

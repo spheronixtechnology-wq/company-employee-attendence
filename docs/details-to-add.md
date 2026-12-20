@@ -52,6 +52,18 @@ Everything works without these. Fill them in when you have them.
 | [ ] | Private S3 bucket for backups | AWS, then variable `BACKUP_S3` | Same: nothing is released without a backup |
 | [ ] | Rehearse one rollback and one restore | `docs/releases.md` | Unproven |
 
+## Ops Portal switches (Admin → Ops Settings)
+
+All are off at first. Turn them on in this order.
+
+| Done | Switch | Turn on when |
+|---|---|---|
+| [ ] | `modules.dailyPlan` | You are ready for the team to start |
+| [ ] | `modules.verification` | The whole team has sent plans and EOD reports for 5 working days |
+| [ ] | `modules.slackReminders`, `modules.digest`, `modules.scoring` | Verification has settled |
+| [ ] | `modules.testing` | A tester is named |
+| [ ] | `modules.pipelineChecks` | Both repos have CI and the GitHub webhook, or developers are flagged wrongly |
+
 ## Ops Portal connections
 
 Add the API settings, then switch each tool from `mock` or `off` to `live` in Admin portal → Ops Connections.
@@ -61,6 +73,7 @@ Where to get each key is in `docs/ops-portal.md`, section 3.
 |---|---|---|
 | [ ] | Jira | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEYS` |
 | [ ] | GitHub | `GITHUB_TOKEN`, `GITHUB_REPOS`, and `GITHUB_WEBHOOK_SECRET` with a webhook in each repo |
+| [ ] | Deploy button | `GITHUB_RELEASE_TOKEN` |
 | [ ] | Slack | `SLACK_BOT_TOKEN` |
 | [ ] | Spheronix Calls | `CALLS_API_BASE_URL`, `CALLS_API_KEY` |
 | [ ] | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` |

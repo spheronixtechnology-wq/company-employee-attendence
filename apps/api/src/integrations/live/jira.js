@@ -2,6 +2,7 @@
 
 /** Jira Cloud REST API v3. Env: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN, JIRA_PROJECT_KEYS (comma list, optional). */
 const { request, requireEnv, basic, trimSlash } = require('./http');
+const { AdapterError } = require('../contracts');
 
 const DONE_NAMES = ['done', 'closed', 'resolved'];
 const CATEGORY = { new: 'todo', indeterminate: 'inprogress', done: 'done' };
@@ -41,6 +42,17 @@ const createJira = () => {
       const url = `${base}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,status,assignee,resolutiondate,project&expand=changelog`;
       const res = await request('Jira', url, { headers });
       return res.notFound ? null : mapIssue(res.body);
+    },
+    async createBug({ projectKey, summary, lines, relatesTo }) {
+      const { base, headers } = auth();
+      const description = { type: 'doc', version: 1, content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) };
+      const res = await request('Jira', `${base}/rest/api/3/issue`, { method: 'POST', headers, body: { fields: { project: { key: projectKey }, issuetype: { name: 'Bug' }, summary: summary.slice(0, 250), description } } });
+      if (!res.body || !res.body.key) throw new AdapterError('Jira did not create the bug.', { adapter: 'jira' });
+      if (relatesTo) {
+        // the bug exists either way, so a failed link must not make the tester create it twice
+        await request('Jira', `${base}/rest/api/3/issueLink`, { method: 'POST', headers, body: { type: { name: 'Relates' }, inwardIssue: { key: res.body.key }, outwardIssue: { key: relatesTo } } }).catch((err) => console.warn('[ops] Jira link failed:', err.message));
+      }
+      return { key: res.body.key };
     },
     async listOpenIssuesFor({ accountId }) {
       const { base, headers } = auth();

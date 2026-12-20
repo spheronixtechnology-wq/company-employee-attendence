@@ -33,6 +33,12 @@ const mapPullRequest = (pr, reviews, checkRuns) => {
 };
 
 const createGithub = () => ({
+  /** Needs its own token with write access to Actions, so the everyday token can stay read-only. */
+  async startWorkflow({ repo, workflow, ref, inputs }) {
+    const [token] = requireEnv('GitHub', ['GITHUB_RELEASE_TOKEN']);
+    await request('GitHub', `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/dispatches`, { method: 'POST', headers: headers(token), body: { ref, inputs }, notFound: [] });
+  },
+
   /** Used when the webhook has not seen a pull request for this ticket. The token needs read access to Pull requests and Checks. */
   async getPullRequests({ issueKey }) {
     const [token, reposRaw] = requireEnv('GitHub', ['GITHUB_TOKEN', 'GITHUB_REPOS']);

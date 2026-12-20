@@ -32,8 +32,8 @@ const keyNumber = (key) => Number(String(key).split('-')[1] || 0);
 const createMocks = ({ fallback = false } = {}) => {
   const state = {
     fallback,
-    jira: { issues: [], failWith: null },
-    github: { work: {}, pullRequests: {}, failWith: null }, // work[issueKey] = { commits, pullRequests }; pullRequests[issueKey] = [PullRequest]
+    jira: { issues: [], bugs: [], failWith: null },
+    github: { work: {}, pullRequests: {}, started: [], failWith: null }, // work[issueKey] = { commits, pullRequests }; pullRequests[issueKey] = [PullRequest]
     calls: { summaries: [], leadChanges: [], failWith: null }, // summaries: [{ agentId, day, ...CallsSummary }]
     razorpay: { payments: [], failWith: null },
     lms: { uploads: [], failWith: null },
@@ -72,6 +72,10 @@ const createMocks = ({ fallback = false } = {}) => {
 
   const adapters = {
     jira: {
+      createBug: f('jira')(async (bug) => {
+        state.jira.bugs.push(bug);
+        return { key: `${bug.projectKey}-${900 + state.jira.bugs.length}` };
+      }),
       getIssue: f('jira')(async (key) => state.jira.issues.find((i) => i.key === key) || (state.fallback ? demoIssue(key) : null)),
       listOpenIssuesFor: f('jira')(async ({ accountId }) => {
         const mine = state.jira.issues.filter((i) => i.assigneeAccountId === accountId && i.statusCategory !== 'done');
@@ -80,6 +84,9 @@ const createMocks = ({ fallback = false } = {}) => {
       }),
     },
     github: {
+      startWorkflow: f('github')(async (request) => {
+        state.github.started.push(request);
+      }),
       findLinkedWork: f('github')(async ({ issueKey, username }) => {
         if (state.github.work[issueKey]) return state.github.work[issueKey];
         if (!state.fallback || keyNumber(issueKey) % 10 === 3) return { commits: [], pullRequests: [] };

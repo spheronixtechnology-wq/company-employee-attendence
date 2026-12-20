@@ -116,7 +116,7 @@ export default function InboxPage({ leavePath = '/leave-requests' }) {
   const TITLES = { flagged: 'Flagged: proof missing or does not match', review: 'Needs review: partial proof or a tool was down', approvals: 'Waiting for team lead approval', blockers: 'Open blockers', leave: 'Leave requests' };
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="page-container space-y-4 max-w-4xl">
       <div className="flex items-center gap-3">
         <Inbox className="text-violet-600" />
         <div>

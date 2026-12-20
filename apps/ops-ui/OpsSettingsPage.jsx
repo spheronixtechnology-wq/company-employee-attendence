@@ -159,7 +159,7 @@ export default function OpsSettingsPage() {
   };
 
   return (
-    <div className="space-y-4 max-w-4xl pb-28">
+    <div className="page-container space-y-4 max-w-4xl pb-28">
       <div className="flex items-center gap-3">
         <SlidersHorizontal className="text-violet-600" />
         <div>

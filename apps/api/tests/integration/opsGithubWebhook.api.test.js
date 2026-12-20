@@ -104,6 +104,6 @@ describe('GitHub webhook', () => {
   it('the score uses the first CI run', async () => {
     const s = await scores.myScore(dev, { period: 'day' });
     expect(s.details.ciFirstPass).toBe('0/1');
-    expect(s.parts.quality).toBeCloseTo(66.7, 0); // not flagged 100, not reopened 100, first CI run 0
+    expect(s.parts.quality).toBe(75); // not flagged 100, not reopened 100, first CI run 0, no bugs in production 100
   });
 });

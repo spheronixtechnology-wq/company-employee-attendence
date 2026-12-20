@@ -20,6 +20,7 @@ import MyDayPage from './ops/MyDayPage';
 import TeamTodayPage from './ops/TeamTodayPage';
 import InboxPage from './ops/InboxPage';
 import ScorecardPage from './ops/ScorecardPage';
+import TestingPage from './ops/TestingPage';
 
 import { EyeOff, LogIn, ShieldCheck, Copy, Check, ArrowLeft, KeyRound, QrCode } from 'lucide-react';
 import companyLogo from './images/company logo.png';
@@ -3208,6 +3209,7 @@ function AppRoutes() {
               <Route path="/ops/today" element={<TeamTodayPage />} />
               <Route path="/ops/inbox" element={<InboxPage leavePath="/team/leave-requests" />} />
               <Route path="/ops/scorecard" element={<ScorecardPage />} />
+              <Route path="/ops/testing" element={<TestingPage />} />
               <Route path="/team/members" element={<TeamMembersPage />} />
               <Route path="/team/attendance" element={<TeamAttendancePage />} />
               <Route path="/session-reactivations" element={<SessionReactivationsPage />} />

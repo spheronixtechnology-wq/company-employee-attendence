@@ -24,6 +24,8 @@ import ScorecardPage from './ops/ScorecardPage';
 import OpsSettingsPage from './ops/OpsSettingsPage';
 import ConnectionsPage from './ops/ConnectionsPage';
 import DeliveryPage from './ops/DeliveryPage';
+import TestingPage from './ops/TestingPage';
+import ReleasesPage from './ops/ReleasesPage';
 
 // Inline simple pages to avoid too many files
 const SimplePageWrapper = ({ title, description, content }) => (
@@ -242,6 +244,8 @@ function AppRoutes() {
               <Route path="/ops/settings" element={<OpsSettingsPage />} />
               <Route path="/ops/connections" element={<ConnectionsPage />} />
               <Route path="/ops/delivery" element={<DeliveryPage />} />
+              <Route path="/ops/testing" element={<TestingPage />} />
+              <Route path="/ops/releases" element={<ReleasesPage />} />
               <Route path="/employees" element={<EmployeesPage />} />
               <Route path="/teams" element={<TeamsPage />} />
               <Route path="/manager-permissions" element={<ManagerPermissionsPage />} />

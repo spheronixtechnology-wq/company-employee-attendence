@@ -67,6 +67,20 @@ Use **Test connection** after adding keys.
 
 Turn it on too early and every developer task goes to Needs review or Flagged.
 
+### Testing and releases
+
+1. Turn on `modules.testing` in Ops Settings. **Testing** appears for admins, team leads and the technical team. Press **Add the 40 starter cases**.
+2. **For a ticket:** Testing → One ticket → enter the key and what to check. A failed check creates a Jira bug linked to the ticket. If Jira is off or down, the
+   tester types the bug key. Nobody can test a ticket whose code they wrote (this needs their GitHub username under Ops Connections → People).
+3. **For a release:** Admin → Releases → Prepare. It collects everything merged since the last release. A tester then runs the full regression.
+4. When every line of the checklist is green, press **Deploy**. GitHub asks you to approve once more. The LMS has no Deploy button: run the script on its
+   server, then press Mark as released.
+5. The Deploy button needs the API setting `GITHUB_RELEASE_TOKEN`: a fine-grained GitHub token for this repo only, with Actions read and write.
+   Without it, start the release from GitHub as described in `docs/releases.md`.
+6. Add bugs found in production on the release. They count in Delivery and in the developer's Quality score.
+
+Preparing a release needs the GitHub webhook (above), because the checklist is filled in from what GitHub reports.
+
 If a tool is down or switched off, affected tasks go to **Needs review**, never **Flagged**.
 
 ## 4. How a task is checked

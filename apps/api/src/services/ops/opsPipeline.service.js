@@ -8,12 +8,13 @@ const OpsWebhookEvent = require('../../models/OpsWebhookEvent');
 const OpsPullRequest = require('../../models/OpsPullRequest');
 const OpsPipelineRun = require('../../models/OpsPipelineRun');
 const OpsTask = require('../../models/OpsTask');
+const OpsRelease = require('../../models/OpsRelease');
 const { isValidSignature } = require('./opsWebhook.service');
 const { OpsError } = require('./opsErrors');
 const opsLog = require('./opsLog.service');
 
 // Names of the workflows in .github/workflows. Both repos use the same names.
-const KINDS = { CI: 'ci', 'Release to production': 'release', 'Roll back production': 'rollback' };
+const KINDS = { CI: 'ci', Staging: 'staging', 'Deploy staging': 'staging', 'Release to production': 'release', 'Roll back production': 'rollback' };
 
 const list = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
 
@@ -48,6 +49,7 @@ const savePullRequest = async (repo, pr) => {
         changedAt,
         state: pr.merged_at ? 'merged' : pr.state,
         mergedAt: pr.merged_at ? new Date(pr.merged_at) : null,
+        mergeSha: pr.merged_at ? pr.merge_commit_sha || null : null,
       },
     },
   );
@@ -82,6 +84,7 @@ const handlers = {
       { $set: { kind, branch: run.head_branch, sha: run.head_sha, conclusion: run.conclusion || 'unknown', startedAt: new Date(run.run_started_at || run.created_at), finishedAt: new Date(run.updated_at), url: run.html_url } },
       { upsert: true },
     );
+    await require('./opsRelease.service').onWorkflowFinished({ repo, kind, conclusion: run.conclusion, url: run.html_url });
     const prs = await OpsPullRequest.find({ repo, headSha: run.head_sha }).select('keys').lean();
     return prs.flatMap((p) => p.keys);
   },
@@ -149,12 +152,15 @@ const firstRunResults = async (prs) => {
   });
 };
 
-/** A developer's merged pull requests between two instants: first-run results, for the Quality score. */
+/** A developer's merged pull requests between two instants: first-run results and bugs that reached production. */
 const qualityInput = async (githubUsername, from, to) => {
-  if (!githubUsername) return { firstPass: [] };
+  if (!githubUsername) return { firstPass: [], merged: 0, escaped: 0 };
   const name = githubUsername.replace(/[^A-Za-z0-9-]/g, '');
   const prs = await OpsPullRequest.find({ author: new RegExp(`^${name}$`, 'i'), state: 'merged', mergedAt: { $gte: from, $lt: to } }).lean();
-  return { firstPass: (await firstRunResults(prs)).filter((x) => x !== null) };
+  const bugs = (await OpsRelease.find({ 'escapedBugs.at': { $gte: from, $lt: to } }).select('escapedBugs').lean()).flatMap((r) => r.escapedBugs).filter((b) => b.at >= from && b.at < to);
+  const mine = bugs.length ? await OpsPullRequest.find({ author: new RegExp(`^${name}$`, 'i'), state: 'merged', keys: { $in: bugs.map((b) => b.ticketKey) } }).select('keys').lean() : [];
+  const myKeys = new Set(mine.flatMap((p) => p.keys));
+  return { firstPass: (await firstRunResults(prs)).filter((x) => x !== null), merged: prs.length, escaped: bugs.filter((b) => myKeys.has(b.ticketKey)).length };
 };
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -163,14 +169,16 @@ const round = (x, digits = 1) => (x === null ? null : Number(x.toFixed(digits)))
 /** The delivery numbers for the last `days` days, each with its target from the plan. */
 const metrics = async ({ days = 28, now = new Date() } = {}) => {
   const from = new Date(+now - days * 86400000);
-  const [merged, runs] = await Promise.all([
+  const [merged, runs, live] = await Promise.all([
     OpsPullRequest.find({ state: 'merged', mergedAt: { $gte: from, $lte: now } }).sort({ mergedAt: -1 }).lean(),
     OpsPipelineRun.find({ startedAt: { $gte: from, $lte: now } }).lean(),
+    OpsRelease.find({ releasedAt: { $gte: from, $lte: now } }).select('escapedBugs').lean(),
   ]);
   const ci = runs.filter((r) => r.kind === 'ci' && r.conclusion !== 'cancelled');
   const minutes = ci.map((r) => (r.finishedAt - r.startedAt) / 60000);
   const firstPass = (await firstRunResults(merged)).filter((x) => x !== null);
-  const releases = runs.filter((r) => r.kind === 'release' && r.conclusion === 'success').length;
+  // the LMS is released from its own server, so it shows up on the release board and not as a workflow run
+  const releases = Math.max(live.length, runs.filter((r) => r.kind === 'release' && r.conclusion === 'success').length);
   const failed = runs.filter((r) => (r.kind === 'release' && !['success', 'cancelled'].includes(r.conclusion)) || (r.kind === 'rollback' && r.conclusion === 'success')).length;
 
   const row = (key, label, value, unit, target, good) => ({ key, label, value, unit, target, ok: value === null ? null : good(value) });
@@ -182,6 +190,7 @@ const metrics = async ({ days = 28, now = new Date() } = {}) => {
       row('firstPass', 'CI passes on the first run', firstPass.length ? Math.round(mean(firstPass.map(Number)) * 100) : null, '%', '70% or more', (v) => v >= 70),
       row('leadTime', 'Pull request opened to merged', round(mean(merged.map((p) => (p.mergedAt - p.openedAt) / 86400000))), 'days', 'Under 2 days', (v) => v < 2),
       row('releases', 'Production releases per week', round(releases / (days / 7)), '', '1 to 2', (v) => v >= 1 && v <= 2),
+      row('escapedBugs', 'Bugs found in production per release', round(mean(live.map((r) => r.escapedBugs.length))), '', '2 or fewer', (v) => v <= 2),
       row('failedDeploys', 'Rollbacks and failed releases per month', round(failed / (days / 28)), '', '0 to 1', (v) => v <= 1),
       row('ciTime', 'Average CI time', round(mean(minutes)), 'min', 'Under 10 minutes', (v) => v < 10),
       row('ciTotal', 'CI minutes used', Math.round(minutes.reduce((a, b) => a + b, 0)), 'min', 'Compare with GitHub → Settings → Billing', () => null),

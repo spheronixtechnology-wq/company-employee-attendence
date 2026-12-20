@@ -62,11 +62,23 @@ const seed = async () => {
       'modules.dailyPlan': true,
       'modules.verification': true,
       'modules.scoring': true,
+      'modules.testing': true,
       'schedule.workingDays': [0, 1, 2, 3, 4, 5, 6],
       ...Object.fromEntries(['jira', 'github', 'calls', 'razorpay', 'lms', 'slack'].map((n) => [`integrations.${n}.mode`, 'mock'])),
     },
     { user: admin, reason: 'test server' },
   );
+
+  // One merged, approved, green pull request that is on staging, so a release can be prepared.
+  const OpsPullRequest = require('../src/models/OpsPullRequest');
+  const OpsPipelineRun = require('../src/models/OpsPipelineRun');
+  const repo = await opsSettings.get('releases.opsPortalRepo');
+  const ago = (hours) => new Date(Date.now() - hours * 3600000);
+  await OpsPullRequest.create({ repo, number: 12, title: 'SPX-40: sample change', url: null, author: 'sample-dev', branch: 'SPX-40-sample', headSha: 'sample-head', mergeSha: 'abc1234sample', keys: ['SPX-40'], state: 'merged', openedAt: ago(30), mergedAt: ago(3), reviews: [{ user: 'sample-reviewer', state: 'approved', at: ago(4) }] });
+  await OpsPipelineRun.create([
+    { repo, runId: 1, kind: 'ci', branch: 'SPX-40-sample', sha: 'sample-head', conclusion: 'success', startedAt: ago(29), finishedAt: ago(28.9) },
+    { repo, runId: 2, kind: 'staging', branch: 'main', sha: 'abc1234sample', conclusion: 'success', startedAt: ago(2.9), finishedAt: ago(2.8) },
+  ]);
 
   // Already checked in, because a real check-in needs a registered phone and location.
   await Attendance.create({ userId: employee._id, teamId: team._id, date: getTodayDateString(), checkInTime: new Date(Date.now() - 60 * 60 * 1000), status: 'present' });

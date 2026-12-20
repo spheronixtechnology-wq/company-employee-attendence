@@ -10,7 +10,7 @@ export default function DeliveryPage() {
   const { data, error, loading } = useLoad(`/admin/ops/pipeline?days=${days}`);
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="page-container space-y-4 max-w-4xl">
       <div className="flex flex-wrap items-center gap-3">
         <Rocket className="text-violet-600" />
         <div className="flex-1">
