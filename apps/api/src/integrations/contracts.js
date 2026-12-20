@@ -3,28 +3,28 @@
 /**
  * Ops Portal integration contracts.
  *
- * Every outside tool sits behind an adapter with the methods listed here. The rest of the
- * portal only talks to these methods, so a tool can be swapped, mocked or switched off from
- * Settings without touching business code.
+ * Every outside tool sits behind an adapter with the methods listed here. The rest of the portal
+ * only calls these methods, so a tool can be swapped, mocked or switched off from Settings.
  *
- * Common shapes (all dates are ISO 8601 strings; `day` is YYYY-MM-DD in the ops timezone):
- *   JiraIssue   { key, summary, status, statusCategory: 'todo'|'inprogress'|'done', assigneeAccountId, resolvedAt|null, space }
- *   PullRequest { number, title, url, author, state: 'open'|'merged'|'closed', mergedAt|null, issueKeys: string[] }
- *   CallDay     { agentId, day, dialed, connected, leads, followUps, demoBookings }
- *   Payment     { id, status: 'created'|'authorized'|'captured'|'failed'|'refunded', amountPaise, currency, capturedAt|null, leadRef|null }
- *   LmsUpload   { id, title, kind, uploadedBy, uploadedAt, approvedBy|null, approvedAt|null }
+ * Shapes (dates are ISO 8601; `day` is YYYY-MM-DD in the ops timezone):
+ *   JiraIssue      { key, summary, status, statusCategory: 'todo'|'inprogress'|'done', assigneeAccountId (null = unassigned,
+ *                    undefined = not reported), resolvedAt|null, project, reopenCount }
+ *   LinkedWork     { commits: [{ sha, author, message, url, at }], pullRequests: [{ number, title, url, author, state, mergedAt }] }
+ *   CallsSummary   { calls, connectedCalls, talkMinutes, followUps, demoBookings, demoAttended, statusChanges: [], payments: [] }
+ *   Payment        { id, status: 'created'|'authorized'|'captured'|'failed'|'refunded', amountPaise, currency, capturedAt|null, leadRef|null }
+ *   LmsUpload      { id, title, kind, uploadedBy, uploadedAt }
  *
- * Failure rule: when the outside tool is down or rejects us, throw AdapterError. Callers must
- * treat that as "Needs review", never as "Flagged" (a broken tool is not the employee's fault).
+ * Not found -> return null (or an empty list). Tool down, timeout or bad credentials -> throw AdapterError.
+ * Callers treat AdapterError as "Needs review", never as "Flagged": a broken tool is not the employee's fault.
  */
 
 const CONTRACTS = {
-  jira: ['getIssue', 'listIssuesDoneBy'], // getIssue(key); listIssuesDoneBy({ accountId, from, to })
-  github: ['listPullRequests', 'listCommits'], // listPullRequests({ username, from, to }); listCommits({ username, from, to })
-  calls: ['getCallDay'], // getCallDay({ agentId, day })
-  razorpay: ['getPayment', 'listCaptured'], // getPayment(id); listCaptured({ from, to })
-  lms: ['listUploads'], // listUploads({ userRef, day })
-  slack: ['sendDirectMessage', 'postToChannel'], // sendDirectMessage({ to, text }); postToChannel({ channel, text })
+  jira: ['getIssue', 'listOpenIssuesFor'], // getIssue(key); listOpenIssuesFor({ accountId })
+  github: ['findLinkedWork'], // findLinkedWork({ issueKey, username })
+  calls: ['getDailySummary', 'listLeadChanges'], // getDailySummary({ agentId, day }); listLeadChanges({ since })
+  razorpay: ['getPayment', 'listCaptured'], // getPayment(id); listCaptured({ from, to }) ISO instants
+  lms: ['listUploads'], // listUploads({ userRef, from, to }) days
+  slack: ['sendDirectMessage', 'postToChannel'], // sendDirectMessage({ email, text }); postToChannel({ channel, text })
 };
 
 class AdapterError extends Error {
@@ -37,7 +37,7 @@ class AdapterError extends Error {
   }
 }
 
-/** Thrown when an adapter is switched off in Settings. Callers skip the check; it is not an error to show. */
+/** Thrown when an adapter is switched off in Settings. Callers skip that check. */
 class AdapterOffError extends AdapterError {
   constructor(adapter) {
     super(`The ${adapter} connection is switched off in Settings.`, { adapter, retryable: false });
@@ -45,7 +45,6 @@ class AdapterOffError extends AdapterError {
   }
 }
 
-/** Throws unless `impl` has every method in the contract for `name`. */
 const assertContract = (name, impl) => {
   const methods = CONTRACTS[name];
   if (!methods) throw new Error(`Unknown adapter "${name}".`);

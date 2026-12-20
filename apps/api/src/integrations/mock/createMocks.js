@@ -1,8 +1,16 @@
 'use strict';
 
 /**
- * In-memory mock adapters with fake data. Used for tests and for trying the portal before real
- * keys exist. Each mock can be seeded, and can be told to fail, to test "source down" handling.
+ * Mock adapters for tests and for trying the portal before real keys exist.
+ *
+ * Explicit data: push into `state.<tool>` (tests do this).
+ * Demo data (when `fallback` is on, the default outside tests), predictable so you can try every outcome:
+ *   Jira      ticket number even (SPX-12) -> Done; odd (SPX-13) -> In Progress
+ *   GitHub    ticket number divisible by 3 (SPX-9) -> no commit or PR; otherwise a commit by the task owner
+ *   Calls     45-70 calls per agent per day, about half connected (same numbers every time for the same agent and day)
+ *   Razorpay  pay_mock15000 -> captured, Rs 15000; pay_mockfail1 -> failed; any other id -> not found
+ *   LMS       1-3 uploads per person per day
+ * Set `failWith` on any tool to simulate it being down.
  */
 const { AdapterError } = require('../contracts');
 
@@ -11,63 +19,114 @@ const failable = (name, state) => (fn) => async (...args) => {
   return fn(...args);
 };
 
-const inRange = (iso, from, to) => (!from || iso >= from) && (!to || iso <= to);
+const inRange = (iso, from, to) => !!iso && (!from || iso >= from) && (!to || iso <= to);
 
-const createMocks = () => {
+const hash = (str) => {
+  let h = 2166136261;
+  for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h;
+};
+const keyNumber = (key) => Number(String(key).split('-')[1] || 0);
+
+const createMocks = ({ fallback = false } = {}) => {
   const state = {
+    fallback,
     jira: { issues: [], failWith: null },
-    github: { prs: [], commits: [], failWith: null },
-    calls: { days: [], failWith: null },
+    github: { work: {}, failWith: null }, // work[issueKey] = { commits, pullRequests }
+    calls: { summaries: [], leadChanges: [], failWith: null }, // summaries: [{ agentId, day, ...CallsSummary }]
     razorpay: { payments: [], failWith: null },
     lms: { uploads: [], failWith: null },
     slack: { dms: [], posts: [], failWith: null },
   };
+  const f = (name) => failable(name, state[name]);
 
-  const jira = failable('jira', state.jira);
-  const github = failable('github', state.github);
-  const calls = failable('calls', state.calls);
-  const razorpay = failable('razorpay', state.razorpay);
-  const lms = failable('lms', state.lms);
-  const slack = failable('slack', state.slack);
+  const demoIssue = (key) => {
+    const done = keyNumber(key) % 2 === 0;
+    return {
+      key,
+      summary: `Demo ticket ${key}`,
+      status: done ? 'Done' : 'In Progress',
+      statusCategory: done ? 'done' : 'inprogress',
+      assigneeAccountId: undefined,
+      resolvedAt: done ? new Date().toISOString() : null,
+      project: key.split('-')[0],
+      reopenCount: keyNumber(key) % 10 === 4 ? 1 : 0,
+    };
+  };
+
+  const demoSummary = (agentId, day) => {
+    const h = hash(`${agentId}|${day}`);
+    const calls = 45 + (h % 26);
+    return {
+      calls,
+      connectedCalls: Math.round(calls * (0.4 + ((h >> 5) % 20) / 100)),
+      talkMinutes: 60 + ((h >> 9) % 90),
+      followUps: 8 + ((h >> 13) % 12),
+      demoBookings: 1 + ((h >> 17) % 4),
+      demoAttended: (h >> 19) % 3,
+      statusChanges: [],
+      payments: [],
+    };
+  };
 
   const adapters = {
     jira: {
-      getIssue: jira(async (key) => state.jira.issues.find((i) => i.key === key) || null),
-      listIssuesDoneBy: jira(async ({ accountId, from, to }) =>
-        state.jira.issues.filter(
-          (i) => i.assigneeAccountId === accountId && i.statusCategory === 'done' && i.resolvedAt && inRange(i.resolvedAt, from, to),
-        ),
-      ),
+      getIssue: f('jira')(async (key) => state.jira.issues.find((i) => i.key === key) || (state.fallback ? demoIssue(key) : null)),
+      listOpenIssuesFor: f('jira')(async ({ accountId }) => {
+        const mine = state.jira.issues.filter((i) => i.assigneeAccountId === accountId && i.statusCategory !== 'done');
+        if (mine.length || !state.fallback) return mine;
+        return [11, 12, 13, 14].map((n) => demoIssue(`SPX-${n}`)).map((i) => ({ ...i, statusCategory: 'inprogress', status: 'In Progress' }));
+      }),
     },
     github: {
-      listPullRequests: github(async ({ username, from, to }) =>
-        state.github.prs.filter((p) => p.author === username && inRange(p.mergedAt || '', from, to)),
-      ),
-      listCommits: github(async ({ username, from, to }) =>
-        state.github.commits.filter((c) => c.author === username && inRange(c.at, from, to)),
-      ),
+      findLinkedWork: f('github')(async ({ issueKey, username }) => {
+        if (state.github.work[issueKey]) return state.github.work[issueKey];
+        if (!state.fallback || keyNumber(issueKey) % 3 === 0) return { commits: [], pullRequests: [] };
+        return {
+          commits: [{ sha: `demo${hash(issueKey).toString(16)}`, author: username || 'demo-user', message: `${issueKey}: demo change`, url: null, at: new Date().toISOString() }],
+          pullRequests: [],
+        };
+      }),
     },
     calls: {
-      getCallDay: calls(async ({ agentId, day }) => state.calls.days.find((d) => d.agentId === agentId && d.day === day) || null),
+      getDailySummary: f('calls')(async ({ agentId, day }) => {
+        const hit = state.calls.summaries.find((d) => d.agentId === agentId && d.day === day);
+        if (hit) {
+          const { agentId: _a, day: _d, ...rest } = hit;
+          return { statusChanges: [], payments: [], ...rest };
+        }
+        return state.fallback ? demoSummary(agentId, day) : null;
+      }),
+      listLeadChanges: f('calls')(async ({ since }) => state.calls.leadChanges.filter((c) => !since || c.at >= since)),
     },
     razorpay: {
-      getPayment: razorpay(async (id) => state.razorpay.payments.find((p) => p.id === id) || null),
-      listCaptured: razorpay(async ({ from, to }) =>
-        state.razorpay.payments.filter((p) => p.status === 'captured' && p.capturedAt && inRange(p.capturedAt, from, to)),
+      getPayment: f('razorpay')(async (id) => {
+        const hit = state.razorpay.payments.find((p) => p.id === id);
+        if (hit || !state.fallback) return hit || null;
+        const m = /^pay_mock(\d+)$/.exec(id);
+        if (m) return { id, status: 'captured', amountPaise: Number(m[1]) * 100, currency: 'INR', capturedAt: new Date().toISOString(), leadRef: null };
+        if (/^pay_mockfail/.test(id)) return { id, status: 'failed', amountPaise: 0, currency: 'INR', capturedAt: null, leadRef: null };
+        return null;
+      }),
+      listCaptured: f('razorpay')(async ({ from, to }) =>
+        state.razorpay.payments.filter((p) => p.status === 'captured' && inRange(p.capturedAt, from, to)),
       ),
     },
     lms: {
-      listUploads: lms(async ({ userRef, day }) =>
-        state.lms.uploads.filter((u) => u.uploadedBy === userRef && String(u.uploadedAt).startsWith(day)),
-      ),
+      listUploads: f('lms')(async ({ userRef, from, to }) => {
+        const mine = state.lms.uploads.filter((u) => u.uploadedBy === userRef && inRange(String(u.uploadedAt).slice(0, 10), from, to));
+        if (mine.length || !state.fallback) return mine;
+        const n = 1 + (hash(`${userRef}|${from}`) % 3);
+        return Array.from({ length: n }, (_, i) => ({ id: `demo-${i}`, title: `Demo lesson ${i + 1}`, kind: 'lesson', uploadedBy: userRef, uploadedAt: `${from}T11:00:00.000Z` }));
+      }),
     },
     slack: {
-      sendDirectMessage: slack(async ({ to, text }) => {
-        state.slack.dms.push({ to, text });
+      sendDirectMessage: f('slack')(async ({ email, text }) => {
+        state.slack.dms.push({ email, text });
         return { ok: true };
       }),
-      postToChannel: slack(async ({ channel, text }) => {
-        state.slack.posts.push({ channel, text });
+      postToChannel: f('slack')(async ({ channel, text }) => {
+        state.slack.posts.push({ channel: channel || null, text });
         return { ok: true };
       }),
     },

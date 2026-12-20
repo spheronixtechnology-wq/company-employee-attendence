@@ -8,48 +8,49 @@ describe('integration contracts', () => {
     expect(Object.keys(CONTRACTS).sort()).toEqual([...ADAPTER_NAMES].sort());
   });
 
-  test.each(ADAPTER_NAMES)('mock %s satisfies its contract', (name) => {
+  test.each(ADAPTER_NAMES)('mock and live %s satisfy the contract', (name) => {
     expect(() => assertContract(name, createMocks().adapters[name])).not.toThrow();
-  });
-
-  test.each(ADAPTER_NAMES)('live placeholder %s satisfies its contract and fails clearly', async (name) => {
-    const impl = assertContract(name, registry.LIVE_BUILDERS[name]());
-    const method = CONTRACTS[name][0];
-    await expect(impl[method]({})).rejects.toThrow(/not built yet/);
+    expect(() => assertContract(name, registry.LIVE_BUILDERS[name]())).not.toThrow();
   });
 
   test('assertContract names the missing methods', () => {
-    expect(() => assertContract('jira', { getIssue() {} })).toThrow(/listIssuesDoneBy/);
+    expect(() => assertContract('jira', { getIssue() {} })).toThrow(/listOpenIssuesFor/);
     expect(() => assertContract('nope', {})).toThrow(/Unknown adapter/);
   });
 });
 
 describe('registry', () => {
-  const useModes = (modes) => registry.configure({ getMode: async (n) => modes[n] || 'off' });
+  const useModes = (modes, fallback = false) => registry.configure({ getMode: async (n) => modes[n] || 'off', fallback });
+  afterAll(() => registry.configure());
 
   test('off adapter throws AdapterOffError', async () => {
     useModes({});
     await expect(registry.getAdapter('jira')).rejects.toBeInstanceOf(AdapterOffError);
   });
 
-  test('mock adapter returns fake data', async () => {
+  test('mock adapter returns seeded data, null when unknown', async () => {
     useModes({ jira: 'mock' });
-    registry.getMockState().jira.issues.push({ key: 'LMS-1', statusCategory: 'done', assigneeAccountId: 'a1', resolvedAt: '2026-12-21T10:00:00Z' });
+    registry.getMockState().jira.issues.push({ key: 'SPX-1', statusCategory: 'done', assigneeAccountId: 'a1' });
     const jira = await registry.getAdapter('jira');
-    expect((await jira.getIssue('LMS-1')).key).toBe('LMS-1');
-    expect(await jira.getIssue('LMS-2')).toBeNull();
-    expect(await jira.listIssuesDoneBy({ accountId: 'a1', from: '2026-12-21T00:00:00Z', to: '2026-12-21T23:59:59Z' })).toHaveLength(1);
+    expect((await jira.getIssue('SPX-1')).key).toBe('SPX-1');
+    expect(await jira.getIssue('SPX-2')).toBeNull();
   });
 
-  test('live adapter is a clear not-built error for now', async () => {
-    useModes({ calls: 'live' });
+  test('demo fallback is predictable', async () => {
+    useModes({ jira: 'mock', github: 'mock', razorpay: 'mock', calls: 'mock' }, true);
+    const jira = await registry.getAdapter('jira');
+    expect((await jira.getIssue('SPX-12')).statusCategory).toBe('done');
+    expect((await jira.getIssue('SPX-13')).statusCategory).toBe('inprogress');
+    const gh = await registry.getAdapter('github');
+    expect((await gh.findLinkedWork({ issueKey: 'SPX-9', username: 'u' })).commits).toHaveLength(0);
+    expect((await gh.findLinkedWork({ issueKey: 'SPX-10', username: 'u' })).commits[0].author).toBe('u');
+    const rp = await registry.getAdapter('razorpay');
+    expect(await rp.getPayment('pay_mock15000')).toMatchObject({ status: 'captured', amountPaise: 1500000 });
+    expect((await rp.getPayment('pay_mockfail1')).status).toBe('failed');
     const calls = await registry.getAdapter('calls');
-    await expect(calls.getCallDay({ agentId: 'x', day: '2026-12-21' })).rejects.toMatchObject({ name: 'AdapterError', retryable: false });
-  });
-
-  test('unknown adapter name is rejected', async () => {
-    useModes({});
-    await expect(registry.getAdapter('zoom')).rejects.toThrow(/Unknown adapter/);
+    const a = await calls.getDailySummary({ agentId: 'A1', day: '2026-12-21' });
+    expect(a).toEqual(await calls.getDailySummary({ agentId: 'A1', day: '2026-12-21' }));
+    expect(a.calls).toBeGreaterThanOrEqual(45);
   });
 
   test('a mock told to fail throws AdapterError (source down)', async () => {
@@ -59,12 +60,19 @@ describe('registry', () => {
     await expect(rp.getPayment('pay_1')).rejects.toBeInstanceOf(AdapterError);
   });
 
+  test('live adapter without keys fails with a clear message', async () => {
+    useModes({ calls: 'live' });
+    delete process.env.CALLS_API_BASE_URL;
+    const calls = await registry.getAdapter('calls');
+    await expect(calls.getDailySummary({ agentId: 'x', day: '2026-12-21' })).rejects.toThrow(/CALLS_API_BASE_URL/);
+  });
+
   test('slack mock records messages', async () => {
     useModes({ slack: 'mock' });
     const slack = await registry.getAdapter('slack');
-    await slack.sendDirectMessage({ to: 'U1', text: 'hi' });
+    await slack.sendDirectMessage({ email: 'a@x.com', text: 'hi' });
     await slack.postToChannel({ channel: 'ops', text: 'digest' });
-    expect(registry.getMockState().slack.dms).toEqual([{ to: 'U1', text: 'hi' }]);
+    expect(registry.getMockState().slack.dms).toEqual([{ email: 'a@x.com', text: 'hi' }]);
     expect(registry.getMockState().slack.posts).toEqual([{ channel: 'ops', text: 'digest' }]);
   });
 

@@ -3,19 +3,20 @@
 const { ADAPTER_NAMES } = require('../config/opsDefaults');
 const { assertContract, AdapterOffError } = require('./contracts');
 const { createMocks } = require('./mock/createMocks');
-const { notYetLive } = require('./live/notYetLive');
 
-// Which phase builds each real connection. Replace the placeholder with the real file when built.
+/** Real connections. Each reads its keys from .env at call time, so keys can be added without code changes. */
 const LIVE_BUILDERS = {
-  jira: () => notYetLive('jira', 'Phase 2'),
-  github: () => notYetLive('github', 'Phase 2'),
-  calls: () => notYetLive('calls', 'Phase 3'),
-  razorpay: () => notYetLive('razorpay', 'Phase 3'),
-  lms: () => notYetLive('lms', 'Phase 5'),
-  slack: () => notYetLive('slack', 'Phase 1'),
+  jira: () => require('./live/jira').createJira(),
+  github: () => require('./live/github').createGithub(),
+  calls: () => require('./live/calls').createCalls(),
+  razorpay: () => require('./live/razorpay').createRazorpay(),
+  lms: () => require('./live/lms').createLms(),
+  slack: () => require('./live/slack').createSlack(),
 };
 
-let mocks = createMocks();
+const defaultFallback = () => process.env.NODE_ENV !== 'test';
+
+let mocks = createMocks({ fallback: defaultFallback() });
 let modeReader = null;
 const liveCache = new Map();
 
@@ -25,20 +26,19 @@ const readMode = async (name) => {
 };
 
 /** Test hook: replace the mode lookup and/or reset mock data. */
-const configure = ({ getMode = null, resetMocks = true } = {}) => {
+const configure = ({ getMode = null, resetMocks = true, fallback = defaultFallback() } = {}) => {
   modeReader = getMode;
-  if (resetMocks) mocks = createMocks();
+  if (resetMocks) mocks = createMocks({ fallback });
   liveCache.clear();
 };
 
-/** The mock data store, so tests and the demo seeder can add fake Jira issues, payments, etc. */
 const getMockState = () => mocks.state;
 
+const getMode = (name) => readMode(name);
+
 /**
- * Returns the adapter for `name` according to its mode in Settings.
- * off  -> throws AdapterOffError (callers skip that check)
- * mock -> in-memory fake data
- * live -> the real connection
+ * Adapter for `name` according to its mode in Settings.
+ * off -> throws AdapterOffError; mock -> fake data; live -> the real connection.
  */
 const getAdapter = async (name) => {
   if (!ADAPTER_NAMES.includes(name)) throw new Error(`Unknown adapter "${name}".`);
@@ -51,4 +51,4 @@ const getAdapter = async (name) => {
   throw new AdapterOffError(name);
 };
 
-module.exports = { getAdapter, getMockState, configure, LIVE_BUILDERS };
+module.exports = { getAdapter, getMode, getMockState, configure, LIVE_BUILDERS };

@@ -51,6 +51,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // ── Body Parsing ────────────────────────────────────────────────────────────────
+app.use('/api/ops/webhooks', require('./routes/opsWebhooks.routes')); // raw body for signature checks; must come before express.json
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser(process.env.COOKIE_SECRET));
@@ -80,6 +81,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/employee', employeeRoutes);
 app.use('/api/manager', managerRoutes);
 app.use('/api/admin/ops', require('./routes/opsAdmin.routes')); // Ops Portal (mounted before /api/admin)
+app.use('/api/ops', require('./routes/ops.routes')); // Ops Portal: plans, EOD, team views
 app.use('/api/admin', adminRoutes);
 app.use('/api/integrations/v1', integrationRoutes);
 

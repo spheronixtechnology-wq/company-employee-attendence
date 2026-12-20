@@ -170,7 +170,7 @@ const submitDailyLog = async ({ user, logData, file }) => {
   // Update attendance dailyLogSubmitted cache and bump updatedAt for instant API key sync
   await Attendance.updateOne(
     { userId: user._id, date: today },
-    { $set: { dailyLogSubmitted: true }, $currentDate: { updatedAt: true } }
+    { $set: { dailyLogSubmitted: true } } // updatedAt is set by the Attendance pre-update hook
   );
 
   return log;

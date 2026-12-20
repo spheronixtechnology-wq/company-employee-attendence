@@ -678,7 +678,7 @@ const submitTeamMemberDailyLog = async (req, res) => {
 
     await Attendance.updateOne(
       { userId, date: logDate },
-      { $set: attUpdate, $currentDate: { updatedAt: true } },
+      { $set: attUpdate }, // updatedAt is set by the Attendance pre-update hook
       { upsert: true }
     );
 
@@ -797,7 +797,7 @@ const updateTeamMemberDailyLog = async (req, res) => {
 
     await Attendance.updateOne(
       { userId: log.userId, date: log.logDate },
-      { $set: attUpdate, $currentDate: { updatedAt: true } },
+      { $set: attUpdate }, // updatedAt is set by the Attendance pre-update hook
       { upsert: true }
     );
 

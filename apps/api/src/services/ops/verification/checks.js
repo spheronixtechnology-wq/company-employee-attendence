@@ -1,0 +1,148 @@
+'use strict';
+
+/**
+ * Check runners. Each takes { task, user, getAdapter, lookups } and returns
+ *   { outcome: pass|fail|partial|manual|unavailable, reason, evidence?: [{ source, refId, payload }] }
+ * `lookups` gives database helpers (stored webhook payments, other claims) so checks stay testable.
+ */
+const { AdapterError, AdapterOffError } = require('../../../integrations/contracts');
+
+const NAMES = { jira: 'Jira', github: 'GitHub', calls: 'Spheronix Calls', razorpay: 'Razorpay', lms: 'the LMS' };
+
+const unavailable = (name, err) => ({
+  outcome: 'unavailable',
+  reason: err instanceof AdapterOffError ? `${NAMES[name]} is switched off in Settings, so this was not checked.` : `${NAMES[name]} could not be checked (${err.message}).`,
+});
+
+/** Runs fn with the adapter; converts tool failures into 'unavailable'. */
+const withAdapter = async (getAdapter, name, fn) => {
+  let adapter;
+  try {
+    adapter = await getAdapter(name);
+    return await fn(adapter);
+  } catch (err) {
+    if (err instanceof AdapterError) return unavailable(name, err);
+    throw err;
+  }
+};
+
+const rupees = (paise) => `Rs ${(paise / 100).toLocaleString('en-IN')}`;
+
+const CHECKS = {
+  'jira.done': async ({ task, user, getAdapter }) => {
+    if (!task.jiraKey) return { outcome: 'fail', reason: 'No Jira ticket is linked to this task.' };
+    return withAdapter(getAdapter, 'jira', async (jira) => {
+      const issue = await jira.getIssue(task.jiraKey);
+      if (!issue) return { outcome: 'fail', reason: `Jira ticket ${task.jiraKey} does not exist.` };
+      const evidence = [{ source: 'jira', refId: issue.key, payload: issue }];
+      if (issue.statusCategory !== 'done') return { outcome: 'fail', reason: `Jira ticket ${issue.key} is "${issue.status}", not Done.`, evidence };
+      if (issue.assigneeAccountId !== undefined) {
+        if (issue.assigneeAccountId === null) return { outcome: 'partial', reason: `Jira ticket ${issue.key} is Done but has no assignee.`, evidence };
+        if (!user.jiraAccountId) return { outcome: 'partial', reason: `Jira ticket ${issue.key} is Done, but this person's Jira account is not linked, so the assignee was not checked.`, evidence };
+        if (issue.assigneeAccountId !== user.jiraAccountId) return { outcome: 'fail', reason: `Jira ticket ${issue.key} is assigned to someone else.`, evidence };
+      }
+      return { outcome: 'pass', reason: `Jira ticket ${issue.key} is Done.`, evidence };
+    });
+  },
+
+  'github.linked': async ({ task, user, getAdapter }) => {
+    if (!task.jiraKey) return { outcome: 'fail', reason: 'No Jira ticket key, so no commit or PR can be matched.' };
+    return withAdapter(getAdapter, 'github', async (gh) => {
+      const work = await gh.findLinkedWork({ issueKey: task.jiraKey, username: user.githubUsername || null });
+      const all = [...work.commits.map((c) => ({ ...c, kind: 'commit' })), ...work.pullRequests.map((p) => ({ ...p, kind: 'PR' }))];
+      const evidence = all.length ? [{ source: 'github', refId: task.jiraKey, payload: work }] : [];
+      if (!all.length) return { outcome: 'fail', reason: `No commit or PR mentions ${task.jiraKey}.` };
+      if (!user.githubUsername) return { outcome: 'partial', reason: `Found ${all.length} commit/PR for ${task.jiraKey}, but this person's GitHub username is not linked.`, evidence };
+      const mine = all.filter((x) => x.author && x.author.toLowerCase() === user.githubUsername.toLowerCase());
+      if (!mine.length) return { outcome: 'partial', reason: `Commits/PRs for ${task.jiraKey} exist, but none by ${user.githubUsername}.`, evidence };
+      return { outcome: 'pass', reason: `${mine.length} commit/PR by ${user.githubUsername} mentions ${task.jiraKey}.`, evidence };
+    });
+  },
+
+  'lead.approved': async ({ task }) => {
+    const s = (task.leadApproval && task.leadApproval.status) || 'none';
+    if (s === 'approved') return { outcome: 'pass', reason: 'Team lead approved the work.' };
+    if (s === 'rejected') return { outcome: 'fail', reason: `Team lead asked for rework${task.leadApproval.note ? `: ${task.leadApproval.note}` : '.'}` };
+    return { outcome: 'manual', reason: 'Waiting for team lead approval.' };
+  },
+
+  'lms.uploaded': async ({ task, user, getAdapter }) =>
+    withAdapter(getAdapter, 'lms', async (lms) => {
+      const uploads = await lms.listUploads({ userRef: user.email, from: task.day, to: task.day });
+      if (!uploads.length) return { outcome: 'fail', reason: `No content upload by ${user.email} in the LMS on ${task.day}.` };
+      return { outcome: 'pass', reason: `${uploads.length} upload(s) in the LMS on ${task.day}.`, evidence: [{ source: 'lms', refId: `${user.email}|${task.day}`, payload: { uploads } }] };
+    }),
+
+  'calls.countAtLeastClaim': async ({ task, user, getAdapter }) => {
+    const claimed = task.claim || {};
+    if (claimed.calls === null || claimed.calls === undefined) return { outcome: 'fail', reason: 'No call count was entered.' };
+    if (!user.callsAgentId) return { outcome: 'unavailable', reason: "This person's Spheronix Calls agent ID is not linked, so calls were not checked." };
+    return withAdapter(getAdapter, 'calls', async (calls) => {
+      const sum = await calls.getDailySummary({ agentId: user.callsAgentId, day: task.day });
+      if (!sum) return { outcome: 'fail', reason: `Spheronix Calls has no activity for this agent on ${task.day}.` };
+      const evidence = [{ source: 'calls', refId: `${user.callsAgentId}|${task.day}`, payload: sum }];
+      const gaps = [];
+      if (sum.calls < claimed.calls) gaps.push(`claimed ${claimed.calls} calls, Spheronix Calls shows ${sum.calls}`);
+      if (claimed.followUps != null && sum.followUps < claimed.followUps) gaps.push(`claimed ${claimed.followUps} follow-ups, shows ${sum.followUps}`);
+      if (claimed.demoBookings != null && sum.demoBookings < claimed.demoBookings) gaps.push(`claimed ${claimed.demoBookings} demo bookings, shows ${sum.demoBookings}`);
+      if (gaps.length) return { outcome: 'fail', reason: `Mismatch: ${gaps.join('; ')}.`, evidence };
+      return { outcome: 'pass', reason: `Spheronix Calls shows ${sum.calls} calls (${sum.connectedCalls} connected).`, evidence };
+    });
+  },
+
+  'razorpay.captured': async ({ task, getAdapter, lookups }) => {
+    const id = task.claim && task.claim.paymentId;
+    if (!id) return { outcome: 'fail', reason: 'No Razorpay payment ID was entered.' };
+    const other = lookups && (await lookups.otherClaimOfPayment(task));
+    if (other) return { outcome: 'fail', reason: `Payment ${id} is already claimed by ${other.name} on ${other.day}.` };
+    const stored = lookups && (await lookups.storedPayment(id));
+    const judge = (p, via) => {
+      const evidence = [{ source: 'razorpay', refId: p.id, payload: p }];
+      if (p.status !== 'captured') return { outcome: 'fail', reason: `Razorpay payment ${id} is "${p.status}", not captured.`, evidence };
+      return { outcome: 'pass', reason: `Razorpay payment ${id} is captured (${via}).`, evidence };
+    };
+    if (stored && stored.status === 'captured') return judge(stored, 'webhook');
+    return withAdapter(getAdapter, 'razorpay', async (rp) => {
+      const p = await rp.getPayment(id);
+      if (!p) return stored ? judge(stored, 'webhook') : { outcome: 'fail', reason: `Razorpay has no payment ${id}.` };
+      return judge(p, 'Razorpay API');
+    });
+  },
+
+  'razorpay.amountMatches': async ({ task, getAdapter, lookups }) => {
+    const id = task.claim && task.claim.paymentId;
+    const amount = task.claim && task.claim.amount;
+    if (!id || !amount) return { outcome: 'fail', reason: 'Payment ID and amount are both needed.' };
+    let p = lookups && (await lookups.storedPayment(id));
+    if (!p) {
+      const viaApi = await withAdapter(getAdapter, 'razorpay', async (rp) => ({ payment: await rp.getPayment(id) }));
+      if (viaApi.outcome) return viaApi; // unavailable
+      p = viaApi.payment;
+    }
+    if (!p) return { outcome: 'fail', reason: `Razorpay has no payment ${id}.` };
+    if (Math.round(amount * 100) !== p.amountPaise) return { outcome: 'fail', reason: `Amount mismatch: claimed ${rupees(Math.round(amount * 100))}, Razorpay shows ${rupees(p.amountPaise)}.` };
+    return { outcome: 'pass', reason: `Amount ${rupees(p.amountPaise)} matches.` };
+  },
+
+  'manual.upload': async ({ task }) => {
+    if (task.attachment && task.attachment.key) return { outcome: 'manual', reason: `Proof uploaded (${task.attachment.name}); a person needs to look at it.` };
+    return { outcome: 'fail', reason: 'No proof file or screenshot was uploaded.' };
+  },
+};
+
+/** Runs every check in `requires`, in order. Unknown names are treated as a configuration error -> review. */
+const runChecks = async (requires, args) => {
+  const out = [];
+  for (const name of requires) {
+    const fn = CHECKS[name];
+    if (!fn) {
+      out.push({ check: name, outcome: 'partial', reason: `Check "${name}" is not known; fix the verification rules in Settings.`, evidence: [] });
+      continue;
+    }
+    const r = await fn(args);
+    out.push({ check: name, outcome: r.outcome, reason: r.reason, evidence: r.evidence || [] });
+  }
+  return out;
+};
+
+module.exports = { CHECKS, runChecks };

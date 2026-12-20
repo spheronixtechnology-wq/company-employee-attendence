@@ -13,6 +13,7 @@
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SLUG_RE = /^[a-z][a-z0-9_]{0,31}$/;
+const SLUG_RE_CAMEL = /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/;
 
 const ADAPTER_NAMES = ['jira', 'github', 'calls', 'razorpay', 'lms', 'slack'];
 const ADAPTER_MODES = ['off', 'mock', 'live'];
@@ -71,6 +72,9 @@ const v = {
       if (typeof t.label !== 'string' || !t.label.trim() || t.label.length > 60) {
         return `Task type "${t.key}" needs a label up to 60 characters.`;
       }
+      if (t.hint !== undefined && (typeof t.hint !== 'string' || t.hint.length > 160)) {
+        return `Task type "${t.key}" hint must be text up to 160 characters.`;
+      }
       if (seen.has(t.key)) return `Task type key "${t.key}" is used twice.`;
       seen.add(t.key);
     }
@@ -123,6 +127,36 @@ const v = {
   },
 };
 
+v.fraction = (x) => (typeof x === 'number' && x >= 0 && x <= 1 ? null : 'Must be a number from 0 to 1.');
+v.urlOrNull = (x) => {
+  if (x === null) return null;
+  if (typeof x !== 'string' || x.length > 300) return 'Must be a web address or empty.';
+  try {
+    const u = new URL(x);
+    return ['http:', 'https:'].includes(u.protocol) ? null : 'Must start with http:// or https://.';
+  } catch (e) {
+    return 'Must be a web address or empty.';
+  }
+};
+v.roleMap = (x) => {
+  if (!isPlainObject(x)) return 'Must be an object of name to role.';
+  for (const [k, r] of Object.entries(x)) {
+    if (!k.trim() || k.length > 120) return 'Each name must be 1 to 120 characters.';
+    if (!SCORE_ROLES.includes(r)) return `"${k}" has unknown role "${r}". Use one of: ${SCORE_ROLES.join(', ')}.`;
+  }
+  return null;
+};
+v.weeklyChecks = (x) => {
+  if (!isPlainObject(x)) return 'Must be an object of role to a list of check names.';
+  for (const [role, list] of Object.entries(x)) {
+    if (!SCORE_ROLES.includes(role)) return `Unknown role "${role}".`;
+    if (!Array.isArray(list) || !list.every((c) => typeof c === 'string' && SLUG_RE_CAMEL.test(c))) {
+      return `Checks for "${role}" must be a list of short names such as demoPass.`;
+    }
+  }
+  return null;
+};
+
 const def = (key, group, description, defaultValue, validate) => ({ key, group, description, default: defaultValue, validate });
 
 const weightsFor = (o) => ({ ...o });
@@ -156,12 +190,12 @@ const DEFINITIONS = [
     'plan',
     'Kinds of task an employee can plan. Add a type here and give it a rule under verification.rules.',
     [
-      { key: 'dev', label: 'Development' },
-      { key: 'test', label: 'Testing' },
-      { key: 'content', label: 'Content' },
-      { key: 'calls', label: 'Calls' },
-      { key: 'admission', label: 'Admission or fee' },
-      { key: 'other', label: 'Other (meeting, research)' },
+      { key: 'dev', label: 'Development', hint: 'Jira ticket Done + a commit or PR that mentions the ticket key' },
+      { key: 'test', label: 'Testing', hint: 'Jira ticket Done + a commit or PR that mentions the ticket key' },
+      { key: 'content', label: 'Content', hint: 'Jira ticket in the Content space Done + team lead approval' },
+      { key: 'calls', label: 'Calls', hint: 'Spheronix Calls shows at least the calls you claim' },
+      { key: 'admission', label: 'Admission or fee', hint: 'Razorpay payment ID, captured, with the same amount' },
+      { key: 'other', label: 'Other (meeting, research)', hint: 'Upload a screenshot or file; the manager reviews it' },
     ],
     v.taskTypes,
   ),
@@ -188,6 +222,22 @@ const DEFINITIONS = [
   def('scoring.weights.marketing', 'scoring', 'Score weights for marketing (must add up to 100).', weightsFor({ attendance: 20, output: 40, quality: 25, results: 15 }), v.weights),
   def('scoring.bands', 'scoring', 'Score at or above green is green; at or above yellow is yellow; below that is red.', { green: 80, yellow: 60 }, v.bands),
   def('scoring.redWeeksBeforeReminder', 'scoring', 'Consecutive red weeks before a 1-on-1 reminder is created.', 2, v.int(1, 8)),
+
+  def('scoring.reviewCredit', 'scoring', 'Output credit for a Done task still in Needs review (0 = none, 1 = full). Flagged tasks always get 0 until approved.', 0.5, v.fraction),
+  def('scoring.teamRoles', 'scoring', 'Which score sheet each team uses: team name -> technical, content or marketing. Teams not listed are guessed from their name.', {}, v.roleMap),
+  def('scoring.userRoles', 'scoring', 'Per-person override: employee email -> technical, content or marketing.', {}, v.roleMap),
+  def(
+    'scoring.weeklyChecks',
+    'scoring',
+    'Yes/no items the admin or team lead ticks each week, per role. demoPass and reworkFree feed Quality; sprintGoalHit and contentOnSchedule feed Results.',
+    { technical: ['demoPass', 'sprintGoalHit'], content: ['contentOnSchedule'], marketing: [] },
+    v.weeklyChecks,
+  ),
+  def('attendance.fullDayMinutes', 'attendance', 'Worked minutes (after breaks) that count as a full day.', 480, v.int(60, 900)),
+
+  def('eod.markDailyLogSubmitted', 'eod', 'When on, submitting the EOD report also counts as the existing daily log for that day.', false, v.bool),
+  def('verification.retryDays', 'verification', 'Days the system keeps re-checking a task whose proof source was down, before leaving it for manual review.', 3, v.int(0, 14)),
+  def('portal.url', 'portal', 'Admin portal address, used for links in Slack messages. Empty means no link.', null, v.urlOrNull),
 
   // ── Marketing targets ───────────────────────────────────────────────────────
   def('targets.marketing.monthlyAdmissions', 'targets', 'Team goal for paid admissions per month.', 30, v.int(0, 10000)),
