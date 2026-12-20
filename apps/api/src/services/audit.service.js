@@ -28,7 +28,7 @@ const writeAuditLog = async ({
 }) => {
   try {
     await AuditLog.create({
-      performedBy: performedBy._id || performedBy,
+      performedBy: performedBy._id || (performedBy.role === 'system' ? null : performedBy),
       performedByRole: performedBy.role || 'system',
       action,
       targetCollection,

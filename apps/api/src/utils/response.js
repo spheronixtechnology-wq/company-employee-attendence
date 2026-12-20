@@ -39,4 +39,8 @@ const badRequest = (res, message = 'Bad request', details = null) => {
   return error(res, message, 400, details);
 };
 
-module.exports = { success, error, created, notFound, unauthorized, forbidden, badRequest };
+const serverError = (res, message = 'Something went wrong', details = null) => {
+  return error(res, message, 500, details);
+};
+
+module.exports = { success, error, created, notFound, unauthorized, forbidden, badRequest, serverError };

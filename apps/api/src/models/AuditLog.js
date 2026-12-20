@@ -10,7 +10,9 @@ const auditLogSchema = new mongoose.Schema(
     performedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required() {
+        return this.performedByRole !== 'system'; // scheduled jobs have no user
+      },
     },
     performedByRole: {
       type: String,

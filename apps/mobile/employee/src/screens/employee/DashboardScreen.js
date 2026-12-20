@@ -418,6 +418,7 @@ export default function DashboardScreen({
         isConnected={isConnected}
         dashboard={dashboard}
         history={history}
+        isPastShiftEnd={isPastShiftEnd}
         todayAtt={todayAtt}
         attWrapper={attWrapper}
         isCheckedIn={isCheckedIn}
@@ -485,6 +486,7 @@ function DashboardInner(props) {
     isConnected,
     dashboard,
     history,
+    isPastShiftEnd,
     todayAtt,
     attWrapper,
     isCheckedIn,

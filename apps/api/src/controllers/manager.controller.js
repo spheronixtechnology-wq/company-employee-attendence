@@ -24,7 +24,7 @@ const sessionReactivationService = require('../services/sessionReactivation.serv
 
 const { emitToUser, emitToTeam, emitToManagers, emitToAdmins, emitToDeviceRequest, emitToAll } = require('../socket');
 
-const { success, badRequest, forbidden, notFound } = require('../utils/response');
+const { success, badRequest, forbidden, notFound, serverError } = require('../utils/response');
 const { getTodayDateString } = require('../utils/dateUtils');
 const { formatDeviceLabel } = require('../utils/deviceUtils');
 

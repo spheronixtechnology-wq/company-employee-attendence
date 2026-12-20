@@ -27,7 +27,7 @@ const cleanupExpiredTemporaryAccess = async () => {
 
     for (const device of expiredDevices) {
       await writeAuditLog({
-        action: AUDIT_ACTIONS.TEMPORARY_DEVICE_EXPIRED,
+        action: 'TEMPORARY_DEVICE_EXPIRED',
         performedBy: { _id: null, role: 'system', name: 'System' },
         targetCollection: 'registered_devices',
         targetId: device._id,
@@ -55,7 +55,7 @@ const cleanupExpiredTemporaryAccess = async () => {
 
     for (const loc of expiredLocations) {
       await writeAuditLog({
-        action: AUDIT_ACTIONS.TEMPORARY_LOCATION_EXPIRED,
+        action: 'TEMPORARY_LOCATION_EXPIRED',
         performedBy: { _id: null, role: 'system', name: 'System' },
         targetCollection: 'employee_locations',
         targetId: loc._id,
