@@ -1,4 +1,4 @@
-const { isNonWorkingDay, VARIABLE_HOLIDAYS, parseExtraHolidays } = require('../../src/config/holidays');
+const { holidayReminder, isNonWorkingDay, parseExtraHolidays } = require('../../src/config/holidays');
 
 describe('Working-day calendar (isNonWorkingDay)', () => {
   const originalExtra = process.env.HOLIDAYS_EXTRA;
@@ -26,10 +26,17 @@ describe('Working-day calendar (isNonWorkingDay)', () => {
     expect(isNonWorkingDay('2026-10-28')).toEqual({ isNonWorkingDay: true, reason: 'holiday' });
   });
 
-  it("has next year's variable holiday list filled in by December", () => {
-    const now = new Date();
-    if (now.getMonth() === 11) {
-      expect((VARIABLE_HOLIDAYS[now.getFullYear() + 1] || []).length).toBeGreaterThan(0);
-    }
+  it('reminds about next year in December, until a date is added', () => {
+    process.env.HOLIDAYS_EXTRA = '';
+    expect(holidayReminder(new Date(2040, 11, 5))).toContain('2041');
+    process.env.HOLIDAYS_EXTRA = '2040-03-04';
+    expect(holidayReminder(new Date(2040, 11, 5))).toContain('2041'); // this year's date does not count
+    process.env.HOLIDAYS_EXTRA = '2041-03-04';
+    expect(holidayReminder(new Date(2040, 11, 5))).toBeNull();
+  });
+
+  it('reminds about the current year from January to November', () => {
+    process.env.HOLIDAYS_EXTRA = '';
+    expect(holidayReminder(new Date(2040, 4, 5))).toContain('2040');
   });
 });

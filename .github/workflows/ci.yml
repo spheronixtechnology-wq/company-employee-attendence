@@ -32,6 +32,8 @@ jobs:
           name: coverage
           path: apps/api/coverage/lcov.info
           retention-days: 7
+      - name: Holiday reminder (never blocks)
+        run: node -e "const m = require('./src/config/holidays').holidayReminder(); if (m) console.log('::warning::' + m)"
 
   lint:
     runs-on: ubuntu-latest

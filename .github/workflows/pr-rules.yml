@@ -15,8 +15,10 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           TITLE: ${{ github.event.pull_request.title }}
           BRANCH: ${{ github.head_ref }}
+          # Comma list of Jira project keys, e.g. SPX,CNT. Set the variable JIRA_KEYS on GitHub to change it.
+          KEYS: ${{ vars.JIRA_KEYS || 'SPX' }}
         run: |
           if [ "$AUTHOR" = 'dependabot[bot]' ]; then echo "Dependabot needs no Jira key."; exit 0; fi
-          if printf '%s %s' "$TITLE" "$BRANCH" | grep -Eq '\bSPX-[0-9]+'; then exit 0; fi
-          echo "::error::Put the Jira key in the PR title or branch name, for example: SPX-42: add quiz timer"
+          if printf '%s %s' "$TITLE" "$BRANCH" | grep -Eq "\b(${KEYS//,/|})-[0-9]+"; then exit 0; fi
+          echo "::error::Put the Jira key in the PR title or branch name, for example: ${KEYS%%,*}-42: add quiz timer"
           exit 1
