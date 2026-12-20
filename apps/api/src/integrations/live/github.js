@@ -5,6 +5,7 @@
  * A ticket counts as linked when its key (SPX-12) appears in a commit message, or a PR title, body or branch name.
  */
 const { request, requireEnv } = require('./http');
+const { AdapterError } = require('../contracts');
 
 const headers = (token) => ({ Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'spheronix-ops-portal' });
 
@@ -32,6 +33,20 @@ const mapPullRequest = (pr, reviews, checkRuns) => {
   };
 };
 
+/**
+ * GitHub answers 404, 422 or even 503 when a token cannot see a repo, which reads like an outage.
+ * Check access once (cached for 10 minutes) so the message says what is really wrong.
+ */
+const seenRepos = new Map();
+const assertRepoAccess = async (repo, token) => {
+  if ((seenRepos.get(repo) || 0) > Date.now()) return;
+  const res = await request('GitHub', `https://api.github.com/repos/${repo}`, { headers: headers(token) });
+  if (res.notFound) {
+    throw new AdapterError(`The GitHub token cannot see ${repo}. Create it on the account that owns the repo and give it access to that repo.`, { adapter: 'github', retryable: false });
+  }
+  seenRepos.set(repo, Date.now() + 10 * 60 * 1000);
+};
+
 const createGithub = () => ({
   /** Needs its own token with write access to Actions, so the everyday token can stay read-only. */
   async startWorkflow({ repo, workflow, ref, inputs }) {
@@ -44,6 +59,7 @@ const createGithub = () => ({
     const [token, reposRaw] = requireEnv('GitHub', ['GITHUB_TOKEN', 'GITHUB_REPOS']);
     const out = [];
     for (const repo of reposRaw.split(',').map((s) => s.trim()).filter(Boolean)) {
+      await assertRepoAccess(repo, token);
       const base = `https://api.github.com/repos/${repo}`;
       const get = async (path) => (await request('GitHub', base + path, { headers: headers(token) })).body;
       const prs = await get('/pulls?state=all&per_page=50&sort=updated&direction=desc');
@@ -61,6 +77,7 @@ const createGithub = () => ({
     const commits = [];
     const pullRequests = [];
     for (const repo of repos) {
+      await assertRepoAccess(repo, token);
       const q = encodeURIComponent(`${issueKey} repo:${repo}`);
       const c = await request('GitHub', `https://api.github.com/search/commits?q=${q}&per_page=20`, { headers: headers(token), notFound: [404, 422] });
       for (const item of (c.body && c.body.items) || []) {
