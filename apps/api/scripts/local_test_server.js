@@ -20,10 +20,10 @@ Object.assign(process.env, {
   COOKIE_DOMAIN: '',
   CORS_ORIGINS: '',
   SUPABASE_URL: '',
-  SUPABASE_SERVICE_ROLE_KEY: '',
+  SUPABASE_SECRET_KEY: '',
   SLACK_BOT_TOKEN: '',
   SLACK_WEBHOOK_URL: '',
-  SUPABASE_PRIVATE_BUCKET: '',
+  SUPABASE_BUCKET_NAME: '',
 });
 
 const seed = async () => {

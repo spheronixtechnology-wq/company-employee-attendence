@@ -18,6 +18,7 @@
     "lint:all": "eslint .",
     "format:check": "prettier --check .",
     "test:e2e": "npm test --prefix e2e",
+    "qa:csv": "node scripts/qa-csv.js",
     "sync:ops-ui": "node scripts/sync-ops-ui.js",
     "seed:ops-demo": "node apps/api/src/scripts/opsDemoSeed.js --yes"
   },

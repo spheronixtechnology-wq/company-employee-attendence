@@ -51,30 +51,7 @@ jobs:
         continue-on-error: true
 
   browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            apps/*/package-lock.json
-            e2e/package-lock.json
-      - name: Install
-        run: for d in apps/api apps/admin apps/manager apps/employee e2e; do npm ci --prefix $d; done
-      - name: Build the three portals
-        run: npm run build:all
-      - run: npx playwright install --with-deps chromium
-        working-directory: e2e
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: browser-test-report
-          path: e2e/playwright-report
-          retention-days: 7
+    uses: ./.github/workflows/browser-tests.yml
 
   mobile:
     runs-on: ubuntu-latest

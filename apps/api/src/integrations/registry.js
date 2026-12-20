@@ -3,6 +3,7 @@
 const { ADAPTER_NAMES } = require('../config/opsDefaults');
 const { assertContract, AdapterOffError } = require('./contracts');
 const { createMocks } = require('./mock/createMocks');
+const { safeMode } = require('../config/staging');
 
 /** Real connections. Each reads its keys from .env at call time, so keys can be added without code changes. */
 const LIVE_BUILDERS = {
@@ -22,7 +23,7 @@ const liveCache = new Map();
 
 const readMode = async (name) => {
   const reader = modeReader || (async (n) => require('../services/opsSettings.service').get(`integrations.${n}.mode`));
-  return reader(name);
+  return safeMode(name, await reader(name));
 };
 
 /** Test hook: replace the mode lookup and/or reset mock data. */

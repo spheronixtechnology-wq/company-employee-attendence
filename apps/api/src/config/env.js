@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { stagingProblems } = require('./staging');
 
 const validateEnv = () => {
   const requiredEnv = [
@@ -12,6 +13,12 @@ const validateEnv = () => {
       process.exit(1);
     }
   });
+
+  const problems = stagingProblems();
+  if (problems.length) {
+    console.error(`Staging will not start:\n- ${problems.join('\n- ')}`);
+    process.exit(1);
+  }
 
   // Frappe HRMS Integration Keys - Provide graceful fallback with warning if not set
   if (!process.env.INTEGRATION_KEY_PEPPER_CURRENT) {

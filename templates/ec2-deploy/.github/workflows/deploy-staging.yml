@@ -1,0 +1,25 @@
+name: Deploy staging
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: deploy-staging
+
+jobs:
+  deploy:
+    if: vars.STAGING_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Deploy this commit
+        env:
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+          TARGET: ${{ vars.STAGING_USER || 'deploy' }}@${{ vars.STAGING_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/key; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          ssh -i ~/.ssh/key -o IdentitiesOnly=yes -o BatchMode=yes "$TARGET" "$GITHUB_SHA"

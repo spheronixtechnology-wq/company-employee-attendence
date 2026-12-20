@@ -1,0 +1,37 @@
+name: Staging
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Starts working once the variable STAGING_API_URL is set (see docs/staging.md).
+    if: vars.STAGING_API_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for Render to finish, then check the site
+        env:
+          SMOKE_EMAIL: ${{ secrets.STAGING_SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
+          API: ${{ vars.STAGING_API_URL }}
+          PAGES: ${{ vars.STAGING_PAGES }}
+        run: node scripts/release/smoke.js --api "$API" --commit "$GITHUB_SHA" --wait 1200 --pages "$PAGES"
+      - name: Tell Slack
+        if: always()
+        env:
+          WEBHOOK: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
+          RESULT: ${{ job.status }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: node scripts/release/slack.js "$([ "$RESULT" = success ] && echo "On staging, ready for testing:" || echo "Staging check FAILED for:") ${MESSAGE%%$'\n'*}"

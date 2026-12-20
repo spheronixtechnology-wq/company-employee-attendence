@@ -1,0 +1,58 @@
+name: Browser tests
+on:
+  workflow_call: # used by ci.yml
+  schedule:
+    - cron: '30 20 * * *' # 2:00 AM in India, on the main branch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/*/package-lock.json
+            e2e/package-lock.json
+      - name: Install
+        run: for d in apps/api apps/admin apps/manager apps/employee e2e; do npm ci --prefix $d; done
+      - name: Build the three portals
+        run: npm run build:all
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-report
+          path: e2e/playwright-report
+          retention-days: 7
+      - name: Tell Slack when the nightly run fails
+        if: failure() && github.event_name == 'schedule'
+        env:
+          WEBHOOK: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
+        run: |
+          node scripts/release/slack.js "Nightly browser tests FAILED: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  staging:
+    if: github.event_name != 'pull_request' && vars.STAGING_API_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - env:
+          SMOKE_EMAIL: ${{ secrets.STAGING_SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.STAGING_SMOKE_PASSWORD }}
+          API: ${{ vars.STAGING_API_URL }}
+          PAGES: ${{ vars.STAGING_PAGES }}
+        run: node scripts/release/smoke.js --api "$API" --pages "$PAGES" --wait 180

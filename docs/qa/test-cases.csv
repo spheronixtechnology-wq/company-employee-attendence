@@ -1,0 +1,74 @@
+﻿"ID","Project","Module","Title","Preconditions","Steps","Expected result","Priority","Result (Pass/Fail/Blocked)","Jira bug","Tester","Date"
+"OPS-01","Ops Portal","Login","Employee logs in","An active employee","1. Open the employee portal
+2. Enter email and password
+3. Log in","The dashboard opens and shows the right name","P1","","","",""
+"OPS-02","Ops Portal","Login","Wrong password is refused","An active employee","1. Enter the right email and a wrong password
+2. Log in","""Invalid email or password"" shows and nobody is logged in","P1","","","",""
+"OPS-03","Ops Portal","Login","Manager logs in with authenticator","A manager with an authenticator app set up","1. Log in
+2. Enter the 6-digit code","The manager dashboard opens","P1","","","",""
+"OPS-04","Ops Portal","Login","Deactivated person cannot log in","A deactivated account","1. Log in with the right password","A message says the account is deactivated","P1","","","",""
+"OPS-05","Ops Portal","Login","Logout ends the session","Logged in","1. Log out
+2. Press the browser Back button","The login page shows, not the old data","P1","","","",""
+"OPS-06","Ops Portal","Attendance","Check in at the office","Registered phone, at the office, not checked in","1. Open the dashboard
+2. Check in","Success message; the time shows on the dashboard","P1","","","",""
+"OPS-07","Ops Portal","Attendance","Check in away from the office is refused","Registered phone, location outside the office","1. Check in","A message says you are outside the office; no attendance is saved","P1","","","",""
+"OPS-08","Ops Portal","Attendance","Check in from another phone is refused","Account registered on another phone","1. Try to check in","The device is refused and the manager is told","P1","","","",""
+"OPS-09","Ops Portal","Attendance","Start and end a break","Checked in","1. Start a break
+2. Wait 2 minutes
+3. End it","Break minutes are right and work time stops during the break","P1","","","",""
+"OPS-10","Ops Portal","Attendance","Check out","Checked in, daily log submitted","1. Check out
+2. Confirm","Work hours are shown and match check-in, check-out and breaks","P1","","","",""
+"OPS-11","Ops Portal","Attendance","Manual attendance request","An employee who missed check-in","1. Employee sends a manual request
+2. Manager approves it","The day changes to present for both","P1","","","",""
+"OPS-12","Ops Portal","Attendance","Admin sees correct attendance","Two people checked in today","1. Admin opens Attendance Records for today","Both show as present with the right times","P1","","","",""
+"OPS-13","Ops Portal","Daily log","Submit a daily log","Checked in, no log today","1. Open Daily Log
+2. Choose a PDF under 1 MB
+3. Submit","Success message; the manager sees it under Daily Logs","P1","","","",""
+"OPS-14","Ops Portal","Daily log","Large or wrong file is refused","Checked in","1. Try a 2 MB PDF
+2. Try a .exe file","Both are refused with a clear message","P1","","","",""
+"OPS-15","Ops Portal","Daily log","Manager adds and edits a team log","A team member without a log","1. Manager adds a log for them
+2. Edits the hours","Both save and the new hours show","P1","","","",""
+"OPS-16","Ops Portal","Leave","Apply and approve leave","Enough leave balance","1. Employee applies for one day
+2. Manager approves","Status is approved for the employee and the balance drops by one","P1","","","",""
+"OPS-17","Ops Portal","Leave","Reject leave with a reason","A pending leave request","1. Manager rejects it with a reason","The employee sees rejected and the reason; the balance is unchanged","P1","","","",""
+"OPS-18","Ops Portal","Leave","Overlapping leave is refused","Approved leave on a date","1. Apply again for the same date","A message says the dates overlap","P1","","","",""
+"OPS-19","Ops Portal","Overtime","Overtime request and approval","An employee after working hours","1. Request overtime
+2. Manager approves
+3. Start and end the session","The overtime hours show for the employee and the manager","P1","","","",""
+"OPS-20","Ops Portal","My Day","Submit a daily plan","Daily plan is switched on","1. Open My Day
+2. Add 3 tasks
+3. Submit plan","The work log opens with the 3 tasks","P1","","","",""
+"OPS-21","Ops Portal","My Day","Plan with too few tasks is refused","Daily plan is switched on","1. Add 2 tasks
+2. Submit plan","A message asks for 3 to 6 tasks","P1","","","",""
+"OPS-22","Ops Portal","My Day","Submit the EOD report","A submitted plan","1. Mark every task Done, Partly or Blocked
+2. Submit EOD report","Results show for each Done task with a reason","P1","","","",""
+"OPS-23","Ops Portal","My Day","Blocked task reaches the lead","A submitted plan","1. Mark a task Blocked with a reason
+2. Save progress","The lead sees it under Blockers","P1","","","",""
+"OPS-24","Ops Portal","Review","Lead approves and sends back work","Two content tasks waiting for approval","1. Approve one
+2. Ask for rework on the other with a note","The employee sees one verified and one flagged with the note","P1","","","",""
+"OPS-25","Ops Portal","Review","Lead sees only their own team","Two teams with data","1. Team lead opens Ops Today and the Inbox","Only people from the lead's team appear","P1","","","",""
+"OPS-26","Ops Portal","Scores","Scorecard shows everyone","A week with plans and EOD reports","1. Admin opens Scorecard for the week","Each person has a score, a colour and details that match their work","P1","","","",""
+"OPS-27","Ops Portal","Scores","Monthly PDF downloads","A month with data","1. Admin downloads the month PDF","A PDF opens with every person","P1","","","",""
+"OPS-28","Ops Portal","Admin","Add and deactivate an employee","Admin","1. Add an employee
+2. Log in as them
+3. Deactivate them","Login works, then is refused; their history is still visible","P1","","","",""
+"LMS-01","LMS","Login","Student logs in","An active student","1. Log in with the right details","The student home page opens","P1","","","",""
+"LMS-02","LMS","Login","Admin logs in","An admin account","1. Log in","The admin area opens; a student cannot open it","P1","","","",""
+"LMS-03","LMS","Login","Password reset","A student with an email address","1. Ask for a reset
+2. Open the email link
+3. Set a new password","The new password works and the old one does not","P1","","","",""
+"LMS-04","LMS","Login","Session expiry","Logged in","1. Wait for the session to end
+2. Open a lesson","The login page shows; after login the student can continue","P1","","","",""
+"LMS-05","LMS","Enrolment","Enrol in a batch","A student who is not enrolled","1. Enrol in an open batch","The batch and its lessons appear for the student","P1","","","",""
+"LMS-06","LMS","Lessons","Open a lesson","An enrolled student","1. Open a lesson with text, a video and an image","All content loads and progress is saved","P1","","","",""
+"LMS-07","LMS","Code editor","Run code in C, Java and Python","An exercise with test cases","1. Run a right answer in each language
+2. Run a wrong one","Right answers pass; the wrong one shows which case failed","P1","","","",""
+"LMS-08","LMS","Code editor","Endless loop is stopped","An exercise with a time limit","1. Run code that never ends","It stops with a time limit message and the site stays usable","P1","","","",""
+"LMS-09","LMS","Assignments","Submit an assignment","An open assignment","1. Submit an answer
+2. Reload the page","It shows as submitted once, with the time","P1","","","",""
+"LMS-10","LMS","Tests","Take a module test","An open module test","1. Answer the questions
+2. Submit","The score is right and saved","P1","","","",""
+"LMS-11","LMS","Admin","Create a module","An admin","1. Create a module with one lesson
+2. Publish","Enrolled students see it; unpublished ones stay hidden","P1","","","",""
+"LMS-12","LMS","Admin","Upload content","An admin","1. Upload a file to a lesson
+2. Open it as a student","The student can open the file","P1","","","",""

@@ -1,0 +1,65 @@
+# Staging copy of the portals and API on Render. See docs/staging.md for setup.
+# Every merge to main deploys here by itself. Production is separate and is not described in this file.
+# If Render gives a service a different address, change it in the rewrites and FRONTEND_* values below.
+services:
+  - type: web
+    name: spheronix-staging-api
+    runtime: node
+    rootDir: apps/api
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: APP_ENV, value: staging }
+      - { key: FRONTEND_ADMIN_URL, value: https://spheronix-staging-admin.onrender.com }
+      - { key: FRONTEND_MANAGER_URL, value: https://spheronix-staging-manager.onrender.com }
+      - { key: FRONTEND_EMPLOYEE_URL, value: https://spheronix-staging-employee.onrender.com }
+      - { key: RP_ID, value: spheronix-staging-employee.onrender.com }
+      - { key: EXPECTED_ORIGIN, value: https://spheronix-staging-employee.onrender.com }
+      - { key: WEBAUTHN_ORIGINS, value: https://spheronix-staging-employee.onrender.com }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: COOKIE_SECRET, generateValue: true }
+      - { key: OFFICE_QR_SECRET, generateValue: true }
+      - { key: MONGODB_URI, sync: false } # asked for once in Render; database name must contain "staging"
+  - type: web
+    name: spheronix-staging-admin
+    runtime: static
+    rootDir: apps/admin
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dist
+    routes:
+      # The API is reached through this same address, so browsers keep the login cookie.
+      - { type: rewrite, source: /api/*, destination: https://spheronix-staging-api.onrender.com/api/* }
+      - { type: rewrite, source: /socket.io/*, destination: https://spheronix-staging-api.onrender.com/socket.io/* }
+      - { type: rewrite, source: /*, destination: /index.html }
+  - type: web
+    name: spheronix-staging-manager
+    runtime: static
+    rootDir: apps/manager
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dist
+    routes:
+      # The API is reached through this same address, so browsers keep the login cookie.
+      - { type: rewrite, source: /api/*, destination: https://spheronix-staging-api.onrender.com/api/* }
+      - { type: rewrite, source: /socket.io/*, destination: https://spheronix-staging-api.onrender.com/socket.io/* }
+      - { type: rewrite, source: /*, destination: /index.html }
+  - type: web
+    name: spheronix-staging-employee
+    runtime: static
+    rootDir: apps/employee
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dist
+    routes:
+      # The API is reached through this same address, so browsers keep the login cookie.
+      - { type: rewrite, source: /api/*, destination: https://spheronix-staging-api.onrender.com/api/* }
+      - { type: rewrite, source: /socket.io/*, destination: https://spheronix-staging-api.onrender.com/socket.io/* }
+      - { type: rewrite, source: /*, destination: /index.html }

@@ -34,6 +34,15 @@ Everything works without these. Fill them in when you have them.
 | [ ] | Own GitHub accounts for Vishwa and Bhagya | GitHub | They cannot approve each other's work |
 | [ ] | LMS checks | Copy `templates/node-app-ci` into the LMS repo | The LMS has no checks |
 
+## Staging
+
+| Done | Detail | Where | Until then |
+|---|---|---|---|
+| [ ] | Render staging services, database and sample data | `docs/staging.md` | There is no staging site |
+| [ ] | `STAGING_API_URL`, `STAGING_PAGES` and the test login | GitHub variables and secrets | The staging check is skipped |
+| [ ] | LMS server: `deploy` user, folders, settings | `templates/ec2-deploy/README.md` | The LMS is deployed by hand |
+| [ ] | Who tests and signs off | `docs/qa/README.md` | Vishwa and Bhagya check each other's work |
+
 ## Ops Portal connections
 
 Add the API settings, then switch each tool from `mock` or `off` to `live` in Admin portal → Ops Connections.

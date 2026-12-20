@@ -1,0 +1,515 @@
+[
+ {
+  "id": "OPS-01",
+  "project": "Ops Portal",
+  "module": "Login",
+  "title": "Employee logs in",
+  "preconditions": "An active employee",
+  "steps": [
+   "Open the employee portal",
+   "Enter email and password",
+   "Log in"
+  ],
+  "expected": "The dashboard opens and shows the right name",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-02",
+  "project": "Ops Portal",
+  "module": "Login",
+  "title": "Wrong password is refused",
+  "preconditions": "An active employee",
+  "steps": [
+   "Enter the right email and a wrong password",
+   "Log in"
+  ],
+  "expected": "\"Invalid email or password\" shows and nobody is logged in",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-03",
+  "project": "Ops Portal",
+  "module": "Login",
+  "title": "Manager logs in with authenticator",
+  "preconditions": "A manager with an authenticator app set up",
+  "steps": [
+   "Log in",
+   "Enter the 6-digit code"
+  ],
+  "expected": "The manager dashboard opens",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-04",
+  "project": "Ops Portal",
+  "module": "Login",
+  "title": "Deactivated person cannot log in",
+  "preconditions": "A deactivated account",
+  "steps": [
+   "Log in with the right password"
+  ],
+  "expected": "A message says the account is deactivated",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-05",
+  "project": "Ops Portal",
+  "module": "Login",
+  "title": "Logout ends the session",
+  "preconditions": "Logged in",
+  "steps": [
+   "Log out",
+   "Press the browser Back button"
+  ],
+  "expected": "The login page shows, not the old data",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-06",
+  "project": "Ops Portal",
+  "module": "Attendance",
+  "title": "Check in at the office",
+  "preconditions": "Registered phone, at the office, not checked in",
+  "steps": [
+   "Open the dashboard",
+   "Check in"
+  ],
+  "expected": "Success message; the time shows on the dashboard",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-07",
+  "project": "Ops Portal",
+  "module": "Attendance",
+  "title": "Check in away from the office is refused",
+  "preconditions": "Registered phone, location outside the office",
+  "steps": [
+   "Check in"
+  ],
+  "expected": "A message says you are outside the office; no attendance is saved",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-08",
+  "project": "Ops Portal",
+  "module": "Attendance",
+  "title": "Check in from another phone is refused",
+  "preconditions": "Account registered on another phone",
+  "steps": [
+   "Try to check in"
+  ],
+  "expected": "The device is refused and the manager is told",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-09",
+  "project": "Ops Portal",
+  "module": "Attendance",
+  "title": "Start and end a break",
+  "preconditions": "Checked in",
+  "steps": [
+   "Start a break",
+   "Wait 2 minutes",
+   "End it"
+  ],
+  "expected": "Break minutes are right and work time stops during the break",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-10",
+  "project": "Ops Portal",
+  "module": "Attendance",
+  "title": "Check out",
+  "preconditions": "Checked in, daily log submitted",
+  "steps": [
+   "Check out",
+   "Confirm"
+  ],
+  "expected": "Work hours are shown and match check-in, check-out and breaks",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-11",
+  "project": "Ops Portal",
+  "module": "Attendance",
+  "title": "Manual attendance request",
+  "preconditions": "An employee who missed check-in",
+  "steps": [
+   "Employee sends a manual request",
+   "Manager approves it"
+  ],
+  "expected": "The day changes to present for both",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-12",
+  "project": "Ops Portal",
+  "module": "Attendance",
+  "title": "Admin sees correct attendance",
+  "preconditions": "Two people checked in today",
+  "steps": [
+   "Admin opens Attendance Records for today"
+  ],
+  "expected": "Both show as present with the right times",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-13",
+  "project": "Ops Portal",
+  "module": "Daily log",
+  "title": "Submit a daily log",
+  "preconditions": "Checked in, no log today",
+  "steps": [
+   "Open Daily Log",
+   "Choose a PDF under 1 MB",
+   "Submit"
+  ],
+  "expected": "Success message; the manager sees it under Daily Logs",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-14",
+  "project": "Ops Portal",
+  "module": "Daily log",
+  "title": "Large or wrong file is refused",
+  "preconditions": "Checked in",
+  "steps": [
+   "Try a 2 MB PDF",
+   "Try a .exe file"
+  ],
+  "expected": "Both are refused with a clear message",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-15",
+  "project": "Ops Portal",
+  "module": "Daily log",
+  "title": "Manager adds and edits a team log",
+  "preconditions": "A team member without a log",
+  "steps": [
+   "Manager adds a log for them",
+   "Edits the hours"
+  ],
+  "expected": "Both save and the new hours show",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-16",
+  "project": "Ops Portal",
+  "module": "Leave",
+  "title": "Apply and approve leave",
+  "preconditions": "Enough leave balance",
+  "steps": [
+   "Employee applies for one day",
+   "Manager approves"
+  ],
+  "expected": "Status is approved for the employee and the balance drops by one",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-17",
+  "project": "Ops Portal",
+  "module": "Leave",
+  "title": "Reject leave with a reason",
+  "preconditions": "A pending leave request",
+  "steps": [
+   "Manager rejects it with a reason"
+  ],
+  "expected": "The employee sees rejected and the reason; the balance is unchanged",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-18",
+  "project": "Ops Portal",
+  "module": "Leave",
+  "title": "Overlapping leave is refused",
+  "preconditions": "Approved leave on a date",
+  "steps": [
+   "Apply again for the same date"
+  ],
+  "expected": "A message says the dates overlap",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-19",
+  "project": "Ops Portal",
+  "module": "Overtime",
+  "title": "Overtime request and approval",
+  "preconditions": "An employee after working hours",
+  "steps": [
+   "Request overtime",
+   "Manager approves",
+   "Start and end the session"
+  ],
+  "expected": "The overtime hours show for the employee and the manager",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-20",
+  "project": "Ops Portal",
+  "module": "My Day",
+  "title": "Submit a daily plan",
+  "preconditions": "Daily plan is switched on",
+  "steps": [
+   "Open My Day",
+   "Add 3 tasks",
+   "Submit plan"
+  ],
+  "expected": "The work log opens with the 3 tasks",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-21",
+  "project": "Ops Portal",
+  "module": "My Day",
+  "title": "Plan with too few tasks is refused",
+  "preconditions": "Daily plan is switched on",
+  "steps": [
+   "Add 2 tasks",
+   "Submit plan"
+  ],
+  "expected": "A message asks for 3 to 6 tasks",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-22",
+  "project": "Ops Portal",
+  "module": "My Day",
+  "title": "Submit the EOD report",
+  "preconditions": "A submitted plan",
+  "steps": [
+   "Mark every task Done, Partly or Blocked",
+   "Submit EOD report"
+  ],
+  "expected": "Results show for each Done task with a reason",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-23",
+  "project": "Ops Portal",
+  "module": "My Day",
+  "title": "Blocked task reaches the lead",
+  "preconditions": "A submitted plan",
+  "steps": [
+   "Mark a task Blocked with a reason",
+   "Save progress"
+  ],
+  "expected": "The lead sees it under Blockers",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-24",
+  "project": "Ops Portal",
+  "module": "Review",
+  "title": "Lead approves and sends back work",
+  "preconditions": "Two content tasks waiting for approval",
+  "steps": [
+   "Approve one",
+   "Ask for rework on the other with a note"
+  ],
+  "expected": "The employee sees one verified and one flagged with the note",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-25",
+  "project": "Ops Portal",
+  "module": "Review",
+  "title": "Lead sees only their own team",
+  "preconditions": "Two teams with data",
+  "steps": [
+   "Team lead opens Ops Today and the Inbox"
+  ],
+  "expected": "Only people from the lead's team appear",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-26",
+  "project": "Ops Portal",
+  "module": "Scores",
+  "title": "Scorecard shows everyone",
+  "preconditions": "A week with plans and EOD reports",
+  "steps": [
+   "Admin opens Scorecard for the week"
+  ],
+  "expected": "Each person has a score, a colour and details that match their work",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-27",
+  "project": "Ops Portal",
+  "module": "Scores",
+  "title": "Monthly PDF downloads",
+  "preconditions": "A month with data",
+  "steps": [
+   "Admin downloads the month PDF"
+  ],
+  "expected": "A PDF opens with every person",
+  "priority": "P1"
+ },
+ {
+  "id": "OPS-28",
+  "project": "Ops Portal",
+  "module": "Admin",
+  "title": "Add and deactivate an employee",
+  "preconditions": "Admin",
+  "steps": [
+   "Add an employee",
+   "Log in as them",
+   "Deactivate them"
+  ],
+  "expected": "Login works, then is refused; their history is still visible",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-01",
+  "project": "LMS",
+  "module": "Login",
+  "title": "Student logs in",
+  "preconditions": "An active student",
+  "steps": [
+   "Log in with the right details"
+  ],
+  "expected": "The student home page opens",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-02",
+  "project": "LMS",
+  "module": "Login",
+  "title": "Admin logs in",
+  "preconditions": "An admin account",
+  "steps": [
+   "Log in"
+  ],
+  "expected": "The admin area opens; a student cannot open it",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-03",
+  "project": "LMS",
+  "module": "Login",
+  "title": "Password reset",
+  "preconditions": "A student with an email address",
+  "steps": [
+   "Ask for a reset",
+   "Open the email link",
+   "Set a new password"
+  ],
+  "expected": "The new password works and the old one does not",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-04",
+  "project": "LMS",
+  "module": "Login",
+  "title": "Session expiry",
+  "preconditions": "Logged in",
+  "steps": [
+   "Wait for the session to end",
+   "Open a lesson"
+  ],
+  "expected": "The login page shows; after login the student can continue",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-05",
+  "project": "LMS",
+  "module": "Enrolment",
+  "title": "Enrol in a batch",
+  "preconditions": "A student who is not enrolled",
+  "steps": [
+   "Enrol in an open batch"
+  ],
+  "expected": "The batch and its lessons appear for the student",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-06",
+  "project": "LMS",
+  "module": "Lessons",
+  "title": "Open a lesson",
+  "preconditions": "An enrolled student",
+  "steps": [
+   "Open a lesson with text, a video and an image"
+  ],
+  "expected": "All content loads and progress is saved",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-07",
+  "project": "LMS",
+  "module": "Code editor",
+  "title": "Run code in C, Java and Python",
+  "preconditions": "An exercise with test cases",
+  "steps": [
+   "Run a right answer in each language",
+   "Run a wrong one"
+  ],
+  "expected": "Right answers pass; the wrong one shows which case failed",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-08",
+  "project": "LMS",
+  "module": "Code editor",
+  "title": "Endless loop is stopped",
+  "preconditions": "An exercise with a time limit",
+  "steps": [
+   "Run code that never ends"
+  ],
+  "expected": "It stops with a time limit message and the site stays usable",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-09",
+  "project": "LMS",
+  "module": "Assignments",
+  "title": "Submit an assignment",
+  "preconditions": "An open assignment",
+  "steps": [
+   "Submit an answer",
+   "Reload the page"
+  ],
+  "expected": "It shows as submitted once, with the time",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-10",
+  "project": "LMS",
+  "module": "Tests",
+  "title": "Take a module test",
+  "preconditions": "An open module test",
+  "steps": [
+   "Answer the questions",
+   "Submit"
+  ],
+  "expected": "The score is right and saved",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-11",
+  "project": "LMS",
+  "module": "Admin",
+  "title": "Create a module",
+  "preconditions": "An admin",
+  "steps": [
+   "Create a module with one lesson",
+   "Publish"
+  ],
+  "expected": "Enrolled students see it; unpublished ones stay hidden",
+  "priority": "P1"
+ },
+ {
+  "id": "LMS-12",
+  "project": "LMS",
+  "module": "Admin",
+  "title": "Upload content",
+  "preconditions": "An admin",
+  "steps": [
+   "Upload a file to a lesson",
+   "Open it as a student"
+  ],
+  "expected": "The student can open the file",
+  "priority": "P1"
+ }
+]
