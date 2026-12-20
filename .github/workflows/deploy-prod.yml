@@ -1,0 +1,101 @@
+name: Release to production
+run-name: Release ${{ inputs.commit || 'the newest version' }} (tested by ${{ inputs.tested_by }})
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to release (empty = newest on main)
+        required: false
+      tested_by:
+        description: Who passed the full manual test run on staging?
+        required: true
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.pick.outputs.commit }}
+    steps:
+      - if: github.ref != 'refs/heads/main'
+        run: echo "::error::Start this from the main branch." && exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The version must be on main
+        id: pick
+        env:
+          WANTED: ${{ inputs.commit }}
+        run: |
+          SHA=$(git rev-parse --verify -q "${WANTED:-HEAD}^{commit}") || { echo "::error::$WANTED was not found."; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main."; exit 1; }
+          echo "commit=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Version: $(git log -1 --format='%h %s' "$SHA")" >> "$GITHUB_STEP_SUMMARY"
+      - name: The version must have passed staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.pick.outputs.commit }}
+          STAGING: ${{ vars.STAGING_API_URL }}
+        run: |
+          if [ -z "$STAGING" ]; then echo "::error::Staging is not set up (docs/staging.md), so nothing can be released."; exit 1; fi
+          OK=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/staging.yml/runs?head_sha=$SHA&status=success" --jq .total_count)
+          [ "$OK" -gt 0 ] || { echo "::error::$SHA has no successful Staging run."; exit 1; }
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production # waits here for the release approver
+    permissions:
+      contents: write # for the release tag
+    env:
+      COMMIT: ${{ needs.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Back up the database
+        env:
+          MONGODB_URI: ${{ secrets.BACKUP_MONGODB_URI }}
+          BACKUP_S3: ${{ vars.BACKUP_S3 }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+        run: bash scripts/release/backup.sh
+      - name: Deploy, check, and go back if it fails
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          API_SERVICE: ${{ vars.RENDER_API_SERVICE }}
+          PORTAL_SERVICES: ${{ vars.RENDER_PORTAL_SERVICES }}
+          API_URL: ${{ vars.PRODUCTION_API_URL }}
+          PAGES: ${{ vars.PRODUCTION_PAGES }}
+        run: node scripts/release/release.js --commit "$COMMIT"
+      - name: Tag and write release notes
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_BY: ${{ inputs.tested_by }}
+        run: |
+          TAG=$(git tag | node -e "const { nextTag } = require('./scripts/release/release'); console.log(nextTag(require('fs').readFileSync(0, 'utf8').split('\n')))")
+          gh release create "$TAG" --target "$COMMIT" --title "$TAG" --notes "Tested by $TESTED_BY. Released by $GITHUB_ACTOR." --generate-notes
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Tell Slack
+        if: always()
+        env:
+          WEBHOOK: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
+          RESULT: ${{ job.status }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: node scripts/release/slack.js "$([ "$RESULT" = success ] && echo "Released to production - $TAG" || echo "Production release FAILED for ${COMMIT::7}") $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

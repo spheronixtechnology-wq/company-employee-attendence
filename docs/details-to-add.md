@@ -43,6 +43,15 @@ Everything works without these. Fill them in when you have them.
 | [ ] | LMS server: `deploy` user, folders, settings | `templates/ec2-deploy/README.md` | The LMS is deployed by hand |
 | [ ] | Who tests and signs off | `docs/qa/README.md` | Vishwa and Bhagya check each other's work |
 
+## Production releases
+
+| Done | Detail | Where | Until then |
+|---|---|---|---|
+| [ ] | `production` environment with you as reviewer, and its secrets | GitHub → Settings → Environments (`docs/releases.md`) | Releases stop with a clear message |
+| [ ] | Render service ids and production addresses | GitHub variables | Same |
+| [ ] | Private S3 bucket for backups | AWS, then variable `BACKUP_S3` | Same: nothing is released without a backup |
+| [ ] | Rehearse one rollback and one restore | `docs/releases.md` | Unproven |
+
 ## Ops Portal connections
 
 Add the API settings, then switch each tool from `mock` or `off` to `live` in Admin portal → Ops Connections.

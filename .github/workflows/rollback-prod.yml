@@ -1,0 +1,39 @@
+name: Roll back production
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: What is wrong?
+        required: true
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          API_SERVICE: ${{ vars.RENDER_API_SERVICE }}
+          PORTAL_SERVICES: ${{ vars.RENDER_PORTAL_SERVICES }}
+          API_URL: ${{ vars.PRODUCTION_API_URL }}
+          PAGES: ${{ vars.PRODUCTION_PAGES }}
+        run: node scripts/release/release.js --rollback
+      - if: always()
+        env:
+          WEBHOOK: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
+          RESULT: ${{ job.status }}
+          REASON: ${{ inputs.reason }}
+        run: node scripts/release/slack.js "Production rollback $RESULT. Reason - $REASON"
