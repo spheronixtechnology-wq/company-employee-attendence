@@ -5,8 +5,8 @@
  *
  * Explicit data: push into `state.<tool>` (tests do this).
  * Demo data (when `fallback` is on, the default outside tests), predictable so you can try every outcome:
- *   Jira      ticket number even (SPX-12) -> Done; odd (SPX-13) -> In Progress
- *   GitHub    ticket number divisible by 3 (SPX-9) -> no commit or PR; otherwise a commit by the task owner
+ *   Jira      ticket number ending in 7 (SPX-17) -> In Progress; any other (SPX-12) -> Done
+ *   GitHub    ticket number ending in 3 (SPX-13) -> no commit or PR; otherwise a commit by the task owner
  *   Calls     45-70 calls per agent per day, about half connected (same numbers every time for the same agent and day)
  *   Razorpay  pay_mock15000 -> captured, Rs 15000; pay_mockfail1 -> failed; any other id -> not found
  *   LMS       1-3 uploads per person per day
@@ -41,7 +41,7 @@ const createMocks = ({ fallback = false } = {}) => {
   const f = (name) => failable(name, state[name]);
 
   const demoIssue = (key) => {
-    const done = keyNumber(key) % 2 === 0;
+    const done = keyNumber(key) % 10 !== 7;
     return {
       key,
       summary: `Demo ticket ${key}`,
@@ -75,13 +75,13 @@ const createMocks = ({ fallback = false } = {}) => {
       listOpenIssuesFor: f('jira')(async ({ accountId }) => {
         const mine = state.jira.issues.filter((i) => i.assigneeAccountId === accountId && i.statusCategory !== 'done');
         if (mine.length || !state.fallback) return mine;
-        return [11, 12, 13, 14].map((n) => demoIssue(`SPX-${n}`)).map((i) => ({ ...i, statusCategory: 'inprogress', status: 'In Progress' }));
+        return [21, 22, 24, 25].map((n) => demoIssue(`SPX-${n}`)).map((i) => ({ ...i, statusCategory: 'inprogress', status: 'In Progress' }));
       }),
     },
     github: {
       findLinkedWork: f('github')(async ({ issueKey, username }) => {
         if (state.github.work[issueKey]) return state.github.work[issueKey];
-        if (!state.fallback || keyNumber(issueKey) % 3 === 0) return { commits: [], pullRequests: [] };
+        if (!state.fallback || keyNumber(issueKey) % 10 === 3) return { commits: [], pullRequests: [] };
         return {
           commits: [{ sha: `demo${hash(issueKey).toString(16)}`, author: username || 'demo-user', message: `${issueKey}: demo change`, url: null, at: new Date().toISOString() }],
           pullRequests: [],

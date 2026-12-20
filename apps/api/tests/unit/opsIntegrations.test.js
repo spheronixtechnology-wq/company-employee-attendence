@@ -40,9 +40,9 @@ describe('registry', () => {
     useModes({ jira: 'mock', github: 'mock', razorpay: 'mock', calls: 'mock' }, true);
     const jira = await registry.getAdapter('jira');
     expect((await jira.getIssue('SPX-12')).statusCategory).toBe('done');
-    expect((await jira.getIssue('SPX-13')).statusCategory).toBe('inprogress');
+    expect((await jira.getIssue('SPX-17')).statusCategory).toBe('inprogress');
     const gh = await registry.getAdapter('github');
-    expect((await gh.findLinkedWork({ issueKey: 'SPX-9', username: 'u' })).commits).toHaveLength(0);
+    expect((await gh.findLinkedWork({ issueKey: 'SPX-13', username: 'u' })).commits).toHaveLength(0);
     expect((await gh.findLinkedWork({ issueKey: 'SPX-10', username: 'u' })).commits[0].author).toBe('u');
     const rp = await registry.getAdapter('razorpay');
     expect(await rp.getPayment('pay_mock15000')).toMatchObject({ status: 'captured', amountPaise: 1500000 });

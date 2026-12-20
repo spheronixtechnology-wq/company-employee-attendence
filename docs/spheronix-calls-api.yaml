@@ -1,0 +1,90 @@
+openapi: 3.0.3
+info:
+  title: Spheronix Calls — read-only API for the Ops Portal
+  version: 1.0.0
+  description: |
+    Two small read-only endpoints to add to Spheronix Calls so the Ops Portal can check what the
+    marketing team claims in their EOD report.
+
+    Rules for the Calls side:
+    - Read only. The Ops Portal never changes anything in Spheronix Calls.
+    - Never return phone numbers, student names, emails or notes. Lead IDs and counts only.
+    - Protect with one API key in the `x-api-key` header (store a hash of it, compare in constant time).
+    - `agentId` is the Calls user ID. The admin enters it per employee in Ops Portal > Connections > People.
+    - Dates are YYYY-MM-DD in Asia/Kolkata.
+servers:
+  - url: https://calls.spheronixtechnology.in
+security:
+  - apiKey: []
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+  schemas:
+    DailySummary:
+      type: object
+      required: [calls, connectedCalls, followUps, demoBookings]
+      properties:
+        calls: { type: integer, description: Calls dialled that day, example: 56 }
+        connectedCalls: { type: integer, description: Calls that were answered, example: 27 }
+        talkMinutes: { type: integer, example: 94 }
+        followUps: { type: integer, description: Follow-up calls or messages done, example: 12 }
+        demoBookings: { type: integer, description: Demo sessions booked that day, example: 3 }
+        demoAttended: { type: integer, description: Booked demos that the student attended that day, example: 2 }
+        statusChanges:
+          type: array
+          items:
+            type: object
+            properties:
+              leadId: { type: string, example: L-1042 }
+              from: { type: string, example: interested }
+              to: { type: string, example: demo_booked }
+              at: { type: string, format: date-time }
+        payments:
+          type: array
+          description: Payments the agent recorded in Calls (the portal still checks each with Razorpay)
+          items:
+            type: object
+            properties:
+              leadId: { type: string, example: L-1042 }
+              paymentId: { type: string, example: pay_Nx81kLmQ2abc }
+              amount: { type: number, description: Rupees, example: 15000 }
+              at: { type: string, format: date-time }
+    LeadChange:
+      type: object
+      properties:
+        leadId: { type: string }
+        agentId: { type: string }
+        from: { type: string }
+        to: { type: string }
+        at: { type: string, format: date-time }
+paths:
+  /api/ops/daily-summary:
+    get:
+      summary: One agent's numbers for one day
+      parameters:
+        - { in: query, name: date, required: true, schema: { type: string, example: '2026-12-21' } }
+        - { in: query, name: agentId, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Summary (all zeros if the agent made no calls that day)
+          content: { application/json: { schema: { $ref: '#/components/schemas/DailySummary' } } }
+        '401': { description: Missing or wrong API key }
+        '404': { description: Unknown agent }
+  /api/ops/leads/changes:
+    get:
+      summary: Lead stage changes since a time (for the digest and future reports)
+      parameters:
+        - { in: query, name: since, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Changes, oldest first, at most 500
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  changes: { type: array, items: { $ref: '#/components/schemas/LeadChange' } }
+        '401': { description: Missing or wrong API key }
