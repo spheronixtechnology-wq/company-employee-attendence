@@ -14,7 +14,7 @@
     "@simplewebauthn/browser": "^10.0.0",
     "attendance-system-monorepo": "file:../..",
     "axios": "^1.7.3",
-    "date-fns": "^3.6.0",
+    "date-fns": "^4.4.0",
     "html5-qrcode": "^2.3.8",
     "lucide-react": "^0.414.0",
     "qrcode": "^1.5.4",
