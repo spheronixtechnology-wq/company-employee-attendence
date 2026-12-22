@@ -1,0 +1,65 @@
+The 62 security tests that failed on the code as it was before Milestone 1 (62 failed, 38 passed, 100 total).
+All 100 pass after it. Run them with: cd apps/api && npx jest tests/security
+
+● "autoCheckOut" sent by a phone does not skip the location or the daily log
+● A manager only acts on their own team › a manager without a team sees nobody
+● A manager only acts on their own team › overtime: cannot see or decide another team, and cannot approve twice
+● Changing the password › ends every other session and keeps this one signed in
+● Changing the password › needs the current password
+● Changing the password › refuses the weak password 1234567890
+● Changing the password › refuses the weak password onlyletters
+● Changing the password › refuses the weak password short1
+● Decisions › a manual approval for a past day is recorded as 09:30 Indian time
+● Decisions › editing a work log only changes attendance times with "Edit attendance times"
+● Decisions › several approvals of one leave request at the same moment count once
+● Fingerprint proof › belongs to one person and works once, also after a restart
+● Fingerprint proof › cannot be requested without naming the registered phone
+● Live updates › a session that was ended gets no live data
+● Several taps at the same moment › save one attendance record
+● Several taps at the same moment › start one break
+● Several taps at the same moment › the database itself refuses a second record for the day
+● The company decides how people check in › an admin can remove the backup methods
+● The company decides how people check in › an allowed backup method works, and the record shows which one was used
+● The company decides how people check in › the main method always works, even if it is missing from the backup list
+● Two-step login › a recovery code works once, even when sent twice at the same moment
+● Two-step login › an admin can reset a colleague but not themselves, and the old session ends
+● Two-step login › an admin password alone does not give a session
+● Two-step login › guessing codes is limited per account, even from many addresses
+● Two-step login › setup gives ten recovery codes once and stores nothing readable
+● Two-step login › the same code cannot be used twice
+● Whole API › localhost is only allowed outside production
+● Whole API › query operators are refused: ?status[$ne]=x
+● Whole API › search text is treated as text, not as a pattern
+● Whole API › the uploads folder is not public
+● a check-in is announced to its own team only, without location or address, and not logged
+● a manager with no saved permissions cannot change company settings
+● a wrong password gives the same answer for an unknown email and a deactivated account
+● attendance_unique_index.js › keeps the real record, sets the empty one aside, adds the rule, and can be undone
+● attendance_unique_index.js › never chooses between two records with real data
+● attendance_unique_index.js › only looks unless told otherwise, and needs a backup and the database name to write
+● canApproveLeaves controls post /api/manager/team/leave/<id>/decision
+● canApproveManualAttendance controls post /api/manager/team/manual-attendance/<id>/decision
+● canApproveOvertime controls post /api/manager/team/overtime/<id>/permission-decision
+● canApproveOvertime controls post /api/manager/team/overtime/<id>/work-decision
+● canManageCompanySettings controls delete /api/admin/office-locations/<id>
+● canManageCompanySettings controls delete /api/manager/office-locations/<id>
+● canManageCompanySettings controls patch /api/admin/attendance-method/heartbeat
+● canManageCompanySettings controls patch /api/admin/attendance-method/switch
+● canManageCompanySettings controls patch /api/admin/office-locations/<id>
+● canManageCompanySettings controls patch /api/manager/attendance-method/heartbeat
+● canManageCompanySettings controls patch /api/manager/attendance-method/switch
+● canManageCompanySettings controls patch /api/manager/office-locations/<id>
+● canManageCompanySettings controls post /api/admin/office-locations
+● canManageCompanySettings controls post /api/manager/office-locations
+● canManageDeviceRequests controls patch /api/manager/device-requests/<id>/decision
+● canManageLeaveQuotas controls put /api/manager/team/TEAM_A/leave-quotas
+● canManageLocationRequests controls patch /api/manager/location-requests/<id>/decision
+● canManageTeamMembers controls delete /api/manager/team/members/<id>
+● canManageTeamMembers controls post /api/manager/team/members
+● canReviewReactivations controls post /api/manager/session-reactivations/<id>/approve
+● canReviewReactivations controls post /api/manager/session-reactivations/<id>/decision
+● canReviewReactivations controls post /api/manager/session-reactivations/<id>/reject
+● reset_admin_mfa.js clears one admin and needs the database name
+● saving permissions changes only what was sent, ignores unknown names and writes history
+● seed.js › creates the admin once, never shows the password and never changes an existing account
+● seed.js › refuses without a password, with a weak one, or without the database name

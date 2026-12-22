@@ -61,7 +61,7 @@ export default function TeamMembersScreen({ navigation }) {
     email: '', companyEmail: '', mobileNumber: '', currentAddress: '',
     emergencyContactName: '', emergencyContactNumber: '', emergencyContactRelation: '',
     department: '', designation: '', jobType: 'Full-Time', dateOfJoining: '',
-    workLocation: '', country: '', officeBranch: '', teamShift: '',
+    workLocation: '', country: '', officeBranch: '',
     teamId: '', password: ''
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -136,7 +136,7 @@ export default function TeamMembersScreen({ navigation }) {
       email: '', companyEmail: '', mobileNumber: '', currentAddress: '',
       emergencyContactName: '', emergencyContactNumber: '', emergencyContactRelation: '',
       department: '', designation: '', jobType: 'Full-Time', dateOfJoining: '',
-      workLocation: '', country: '', officeBranch: '', teamShift: '',
+      workLocation: '', country: '', officeBranch: '',
       teamId: data.teams && data.teams.length > 0 ? data.teams[0]._id : '', password: ''
     });
   };
@@ -185,11 +185,11 @@ export default function TeamMembersScreen({ navigation }) {
   };
 
   const handleCreateMember = async () => {
-    if (!createForm.department || !createForm.designation || !createForm.jobType || !createForm.dateOfJoining || !createForm.workLocation || !createForm.country || !createForm.officeBranch || !createForm.teamShift) {
+    if (!createForm.department || !createForm.designation || !createForm.jobType || !createForm.dateOfJoining || !createForm.workLocation || !createForm.country || !createForm.officeBranch) {
       return Alert.alert('Validation Error', 'Please fill all required job information fields.');
     }
-    if (!createForm.password || createForm.password.length < 6) {
-      return Alert.alert('Validation Error', 'A temporary password of at least 6 characters is required.');
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(createForm.password || '')) {
+      return Alert.alert('Validation Error', 'The temporary password needs at least 8 characters with a letter and a number.');
     }
     if (data.teams && data.teams.length > 1 && !createForm.teamId) {
       return Alert.alert('Validation Error', 'Please select a team.');
@@ -509,21 +509,7 @@ export default function TeamMembersScreen({ navigation }) {
                       <Text style={styles.formLabelText}>Office Branch *</Text>
                       <TextInput style={styles.formInput} placeholder="e.g. Head Office" value={createForm.officeBranch} onChangeText={(v) => setCreateForm(f => ({ ...f, officeBranch: v }))} />
                     </View>
-                    <View style={styles.formGroup}>
-                      <Text style={styles.formLabelText}>Team Shift *</Text>
-                      <TouchableOpacity
-                        style={styles.formInputSelect}
-                        onPress={() => setSelectModal({
-                          field: 'teamShift',
-                          title: 'Select Team Shift',
-                          options: ['Morning (9 AM - 5 PM)', 'Evening (5 PM - 1 AM)', 'Night (1 AM - 9 AM)', 'Flexible']
-                        })}
-                      >
-                        <Text style={[styles.formInputSelectText, !createForm.teamShift && { color: '#94a3b8' }]}>
-                          {createForm.teamShift || 'Select Shift'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
+                    {/* Working hours follow the team. An admin can give someone their own shift on the website. */}
 
                     {data.teams && data.teams.length > 1 && (
                       <View style={styles.formGroup}>

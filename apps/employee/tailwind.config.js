@@ -1,3 +1,5 @@
+import readableColors from './src/shared/readableColors.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
@@ -59,5 +61,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [readableColors],
 }

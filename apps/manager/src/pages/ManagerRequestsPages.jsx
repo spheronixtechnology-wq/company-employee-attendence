@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { useSocket } from '../contexts/SocketContext';
 import {
   Smartphone, MapPin, CheckCircle, XCircle, Clock,
@@ -279,7 +280,7 @@ export function ManagerDeviceRequestsPage() {
               <p className="text-slate-600 text-xs">
                 {search.trim()
                   ? `No requests match "${search}". Try clearing your search query.`
-                  : `There are no ${statusFilter} device requests from your team.`}
+                  : `There are no ${statusFilter === 'all' ? '' : `${statusFilter} `}device requests from your team.`}
               </p>
               {statusFilter !== 'all' && counts.all > 0 && (
                 <button
@@ -388,7 +389,7 @@ export function ManagerDeviceRequestsPage() {
                       )}
                       <div className="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Submitted:</span>
-                        <span>{req.createdAt ? new Date(req.createdAt).toLocaleDateString('en-IN') : '—'}</span>
+                        <span>{req.createdAt ? fmtDay(req.createdAt) : '—'}</span>
                       </div>
                     </div>
                   )}
@@ -413,7 +414,7 @@ export function ManagerDeviceRequestsPage() {
                             <Clock size={12} className="text-amber-600" /> Access Until
                           </span>
                           <span className="text-slate-800 font-bold">
-                            {new Date(req.requestedUntil).toLocaleDateString('en-IN')}
+                            {fmtDay(req.requestedUntil)}
                           </span>
                         </div>
                       )}
@@ -459,8 +460,8 @@ export function ManagerDeviceRequestsPage() {
 
                     {req.requestType === 'temporary' && (
                       <div>
-                        <label className="text-[10px] text-slate-600 mb-0.5 block font-medium">Approve Access Until</label>
-                        <input
+                        <label htmlFor="managerrequestspages-f1" className="text-[10px] text-slate-600 mb-0.5 block font-medium">Approve Access Until</label>
+                        <input id="managerrequestspages-f1"
                           type="date"
                           value={approvedUntils[req._id] || ''}
                           onChange={(e) =>
@@ -761,7 +762,7 @@ export function ManagerLocationRequestsPage() {
               <p className="text-slate-600 text-xs">
                 {search.trim()
                   ? `No requests match "${search}". Try clearing your search query.`
-                  : `There are no ${statusFilter} location requests from your team.`}
+                  : `There are no ${statusFilter === 'all' ? '' : `${statusFilter} `}location requests from your team.`}
               </p>
               {statusFilter !== 'all' && counts.all > 0 && (
                 <button
@@ -846,7 +847,7 @@ export function ManagerLocationRequestsPage() {
                       <div className="flex items-center justify-between">
                         <span className="text-slate-600">From Date:</span>
                         <span className="text-slate-900 font-semibold">
-                          {new Date(req.requestedFrom).toLocaleDateString('en-IN')}
+                          {fmtDay(req.requestedFrom)}
                         </span>
                       </div>
                     )}
@@ -855,7 +856,7 @@ export function ManagerLocationRequestsPage() {
                       <div className="flex items-center justify-between">
                         <span className="text-slate-600">Until Date:</span>
                         <span className="text-slate-900 font-semibold">
-                          {new Date(req.requestedUntil).toLocaleDateString('en-IN')}
+                          {fmtDay(req.requestedUntil)}
                         </span>
                       </div>
                     )}
@@ -881,7 +882,7 @@ export function ManagerLocationRequestsPage() {
                       )}
                       <div className="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Submitted:</span>
-                        <span>{req.createdAt ? new Date(req.createdAt).toLocaleDateString('en-IN') : '—'}</span>
+                        <span>{req.createdAt ? fmtDay(req.createdAt) : '—'}</span>
                       </div>
                     </div>
                   )}

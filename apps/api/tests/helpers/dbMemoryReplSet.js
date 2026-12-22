@@ -1,49 +1,41 @@
 /**
- * In-Memory MongoDB Replica Set Test Helper
- * Provides a transactional MongoDB environment for integration tests using MongoMemoryReplSet.
+ * Database for integration tests: a temporary in-memory MongoDB replica set (transactions work),
+ * started once per run by globalSetup.js. Every test file gets its own database in it.
  */
-
-const { MongoMemoryReplSet } = require('mongodb-memory-server');
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 
-let replSet = null;
+let uri = null;
 
-/**
- * Starts an in-memory MongoDB replica set and connects Mongoose.
- * @returns {Promise<string>} Connection URI
- */
+/** Connects Mongoose to a fresh, empty database. @returns {Promise<string>} connection URI */
 const startReplSet = async () => {
-  if (!replSet) {
-    replSet = await MongoMemoryReplSet.create({
-      replSet: { count: 1, storageEngine: 'wiredTiger' },
-    });
-    const uri = replSet.getUri();
-    if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(uri);
-    }
-    return uri;
+  if (!uri) {
+    const url = new URL(process.env.TEST_REPL_SET_URI);
+    if (!['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('Tests only run against the temporary local MongoDB.');
+    url.pathname = `/test_${crypto.randomBytes(6).toString('hex')}`;
+    uri = url.toString();
   }
-  return replSet.getUri();
+  if (mongoose.connection.readyState === 0) await mongoose.connect(uri);
+  // Build the indexes first, so uniqueness rules apply from the first test on.
+  await Promise.all(Object.values(mongoose.models).map((m) => m.init().catch(() => {})));
+  return uri;
 };
 
-/**
- * Disconnects Mongoose and stops the in-memory replica set.
- */
+/** Deletes this file's database and disconnects. */
 const stopReplSet = async () => {
-  if (mongoose.connection.readyState !== 0) {
+  if (uri) {
+    await mongoose.connection.dropDatabase().catch(() => {});
     await mongoose.disconnect();
   }
-  if (replSet) {
-    await replSet.stop({ doCleanup: true, force: true });
-    replSet = null;
-  }
+  uri = null;
 };
 
 /**
- * Clears all documents from all collections between test cases.
+ * Clears all documents from all collections between test cases. It doesn't ask Mongoose whether it is
+ * connected: that answer depends on the clock, which helpers/clock.js moves.
  */
 const clearDatabase = async () => {
-  if (mongoose.connection.readyState !== 0) {
+  if (uri) {
     const collections = mongoose.connection.collections;
     for (const key in collections) {
       await collections[key].deleteMany({});
@@ -51,8 +43,4 @@ const clearDatabase = async () => {
   }
 };
 
-module.exports = {
-  startReplSet,
-  stopReplSet,
-  clearDatabase,
-};
+module.exports = { startReplSet, stopReplSet, clearDatabase };

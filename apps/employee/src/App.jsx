@@ -1,26 +1,40 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SocketProvider } from './contexts/SocketContext';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import DailyLogPage from './pages/DailyLogPage';
-import LeavePage from './pages/LeavePage';
-import DeviceOnboardingPage from './pages/DeviceOnboardingPage';
-import DeviceStatusPage from './pages/DeviceStatusPage';
 import OfficeDisplayPage from './pages/OfficeDisplayPage';
-import AttendanceHistoryPage from './pages/AttendanceHistoryPage';
-import ProfilePage from './pages/ProfilePage';
-import OvertimePage from './pages/OvertimePage';
-import MyDayPage from './ops/MyDayPage';
-import TestingPage from './ops/TestingPage';
+import PrivacyGate from './shared/PrivacyNotice';
+import { RequireOwnPassword } from './shared/ChangePassword';
+import ForgotPasswordPage from './shared/ForgotPasswordPage';
+import ResetPasswordPage from './shared/ResetPasswordPage';
+import sharedLogo from './images/company logo.png';
 import { Loader2, ClipboardList, CheckCircle, XCircle, Clock, Send } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from './lib/api';
+import { fmtDay } from './ops/opsUi';
+import Notifications from './shared/notify';
+import { RemoteToday } from './shared/RemoteWorkPage';
+import { Pages, lazyPage } from './shared/lazyPage';
+
+// Loaded when opened, so signing in stays fast
+const RemoteWorkPage = lazyPage(() => import('./shared/RemoteWorkPage'));
+const AnnouncementsPage = lazyPage(() => import('./shared/AnnouncementsPage'));
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage'));
+const DailyLogPage = lazyPage(() => import('./pages/DailyLogPage'));
+const LeavePage = lazyPage(() => import('./pages/LeavePage'));
+const DeviceOnboardingPage = lazyPage(() => import('./pages/DeviceOnboardingPage'));
+const DeviceStatusPage = lazyPage(() => import('./pages/DeviceStatusPage'));
+const AttendanceHistoryPage = lazyPage(() => import('./pages/AttendanceHistoryPage'));
+const ProfilePage = lazyPage(() => import('./pages/ProfilePage'));
+const OvertimePage = lazyPage(() => import('./pages/OvertimePage'));
+const MyDayPage = lazyPage(() => import('./ops/MyDayPage'));
+const TestingPage = lazyPage(() => import('./ops/TestingPage'));
+const PrivacyPage = lazyPage(() => import('./shared/PrivacyPage'));
 
 // Protected route wrapper
 const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
 
   if (loading) {
     return (
@@ -31,7 +45,11 @@ const ProtectedRoute = ({ children }) => {
   }
 
   if (!user) return <Navigate to="/login" replace />;
-  return children;
+  return (
+    <RequireOwnPassword>
+      <PrivacyGate onSignOut={logout}>{children}</PrivacyGate>
+    </RequireOwnPassword>
+  );
 };
 
 // Manual Attendance Request page
@@ -152,8 +170,8 @@ const ManualAttendancePage = () => {
             <p className="text-xs text-slate-400 mb-5">Fill in the details below and submit for manager review.</p>
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="label text-xs">Work Date *</label>
-                <input
+                <label htmlFor="app-f1" className="label text-xs">Work Date *</label>
+                <input id="app-f1"
                   type="date"
                   className="input text-sm"
                   required
@@ -163,8 +181,8 @@ const ManualAttendancePage = () => {
                 <p className="text-[11px] text-slate-400 mt-1.5">The day you were unable to check in.</p>
               </div>
               <div>
-                <label className="label text-xs">Reason *</label>
-                <textarea
+                <label htmlFor="app-f2" className="label text-xs">Reason *</label>
+                <textarea id="app-f2"
                   className="input text-sm resize-none"
                   rows={4}
                   required
@@ -219,7 +237,7 @@ const ManualAttendancePage = () => {
                   <div key={req._id} className="p-3 rounded-2xl border border-violet-50 bg-white/70 hover:bg-white hover:shadow-[0_6px_18px_-8px_rgba(139,92,246,0.35)] transition-all">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1 text-xs min-w-0">
-                        <p className="text-slate-800 font-bold font-mono">{req.requestDate}</p>
+                        <p className="text-slate-800 font-bold font-mono">{fmtDay(req.requestDate)}</p>
                         <p className="text-slate-500">{req.reason}</p>
                         {req.decisionNote && (
                           <p className="text-slate-400 text-[11px] italic">Note: {req.decisionNote}</p>
@@ -244,6 +262,7 @@ const ManualAttendancePage = () => {
 
 function AppRoutes() {
   const { user, loading } = useAuth();
+  const { pathname } = useLocation();
 
   if (loading) {
     return (
@@ -257,16 +276,21 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
       {/* Device Onboarding — full-screen, outside Layout */}
-      <Route path="/device-onboarding" element={<ProtectedRoute><DeviceOnboardingPage onComplete={() => window.location.href = '/dashboard'} /></ProtectedRoute>} />
+      <Route path="/device-onboarding" element={<ProtectedRoute><Pages><DeviceOnboardingPage onComplete={() => window.location.href = '/dashboard'} /></Pages></ProtectedRoute>} />
       {/* Office Display — PUBLIC kiosk page, no login required, no sidebar */}
       <Route path="/office-display" element={<OfficeDisplayPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage portalName="Spheronix Technology — Employee Portal" logo={sharedLogo} />} />
+      <Route path="/reset-password" element={<ResetPasswordPage portalName="Spheronix Technology — Employee Portal" logo={sharedLogo} />} />
       <Route
         path="/*"
         element={
           <ProtectedRoute>
             <Layout>
+              <Pages key={pathname}>
               <Routes>
-                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<><RemoteToday /><DashboardPage /></>} />
+                <Route path="/remote-work" element={<RemoteWorkPage />} />
+                <Route path="/announcements" element={<AnnouncementsPage />} />
                 {/* My Day picks its page by team: ticket board, marketing targets or the full plan */}
                 <Route path="/my-day" element={<MyDayPage />} />
                 <Route path="/testing" element={<TestingPage />} />
@@ -279,9 +303,11 @@ function AppRoutes() {
                 <Route path="/attendance" element={<AttendanceHistoryPage />} />
                 <Route path="/manual-attendance" element={<ManualAttendancePage />} />
                 <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>
+              </Pages>
             </Layout>
           </ProtectedRoute>
         }
@@ -296,6 +322,7 @@ export default function App() {
       <AuthProvider>
         <SocketProvider>
           <AppRoutes />
+          <Notifications />
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>

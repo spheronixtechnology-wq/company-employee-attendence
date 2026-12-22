@@ -1,4 +1,5 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { shares } from '../../ops/opsUi';
 import { ChevronRight } from 'lucide-react';
 
 export default function DonutChart({
@@ -8,6 +9,7 @@ export default function DonutChart({
   onItemClick,
 }) {
   const total = data.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const percent = shares(data.map((d) => d.value));
   const displayData = total === 0 ? [{ name: 'No Data', value: 1, color: '#e2e8f0' }] : data;
 
   const handleCellClick = (entry) => {
@@ -20,7 +22,7 @@ export default function DonutChart({
     <div className="flex flex-col sm:flex-row items-center justify-between gap-6 w-full h-full min-h-[190px]">
       <div className="relative w-44 h-44 flex-shrink-0 flex items-center justify-center">
         <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
+          <PieChart accessibilityLayer={false} aria-hidden="true">{/* the list beside it says the same in words */}
             <Tooltip
               content={({ active, payload }) => {
                 if (active && payload && payload.length) {
@@ -42,6 +44,7 @@ export default function DonutChart({
               }}
             />
             <Pie
+              rootTabIndex={-1}
               data={displayData}
               cx="50%"
               cy="50%"
@@ -75,7 +78,7 @@ export default function DonutChart({
 
       <div className="flex-1 w-full space-y-1.5 text-xs">
         {data.map((item, idx) => {
-          const pct = total > 0 ? Math.round(((item.value || 0) / total) * 100) : 0;
+          const pct = percent[idx];
           const isClickable = Boolean(onItemClick && item.name !== 'No Data');
 
           return (

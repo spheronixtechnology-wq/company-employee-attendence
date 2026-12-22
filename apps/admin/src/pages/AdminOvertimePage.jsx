@@ -5,6 +5,7 @@ import {
   Building2, ArrowUpDown
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import PageHeader from '../components/timechamp/PageHeader';
 import KpiTile from '../components/timechamp/KpiTile';
 import Panel from '../components/timechamp/Panel';
@@ -80,7 +81,7 @@ export default function AdminOvertimePage() {
         subtitle="Centralized audit trail: Stage 1 Permission Approvals, Stage 2 Verified Work Deliverables, and Cumulative Hours"
         badgeText={`${stats.totalRecords || 0} Total Sessions`}
         rightActions={
-          <button
+          <button aria-label="Refresh"
             type="button"
             onClick={() => fetchCompanyOvertime()}
             disabled={refreshing}
@@ -197,7 +198,7 @@ export default function AdminOvertimePage() {
                 {filteredRecords.map((r) => (
                   <tr key={r._id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                      {r.date}
+                      {fmtDay(r.date)}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <p className="font-bold text-slate-900">{r.userId?.name || 'Unknown'}</p>

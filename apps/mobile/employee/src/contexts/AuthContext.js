@@ -9,6 +9,7 @@ import {
   clearAllSessionData,
 } from '../lib/storage';
 import { getDeviceInfo } from '../lib/device';
+import { registerForPush, unregisterPush } from '../lib/push';
 
 const AuthContext = createContext(null);
 
@@ -54,6 +55,11 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     restoreSession();
   }, [restoreSession]);
+
+  // Once someone is signed in, turn on phone push notifications for them.
+  useEffect(() => {
+    if (user?._id || user?.id) registerForPush();
+  }, [user?._id, user?.id]);
 
   /**
    * Login user with device binding context
@@ -101,9 +107,14 @@ export const AuthProvider = ({ children }) => {
     return loggedUser;
   };
 
-  const verifyMfaLogin = async (tempToken, otp, extraData = {}) => {
-    const res = await api.post('/auth/mfa/verify', { tempToken, otp });
+  /**
+   * Second step after the password. proof is { otp } or { recoveryCode }. The first time (enrolled: false)
+   * it finishes the setup; onRecoveryCodes(codes) must then resolve once the person has saved them.
+   */
+  const verifyMfaLogin = async (tempToken, proof, extraData = {}) => {
+    const res = await api.post(extraData.enrolled === false ? '/auth/mfa/setup-verify' : '/auth/mfa/verify', { tempToken, ...proof });
     const data = res.data?.data;
+    if (data?.recoveryCodes?.length && extraData.onRecoveryCodes) await extraData.onRecoveryCodes(data.recoveryCodes);
     const loggedUser = data?.user;
     const token = data?.token;
     
@@ -133,6 +144,7 @@ export const AuthProvider = ({ children }) => {
    */
   const logout = async () => {
     try {
+      await unregisterPush();
       await api.post('/auth/logout').catch(() => {});
     } finally {
       await clearAllSessionData();

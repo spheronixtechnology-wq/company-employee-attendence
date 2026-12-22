@@ -22,12 +22,17 @@ const getAllowedOrigins = () => {
     'https://company-employee-attendence-manager.onrender.com',
     'https://company-employee-attendence-employee.onrender.com',
 
-    // Local development frontends
-    process.env.FRONTEND_ADMIN_LOCAL_URL || 'http://localhost:3000',
-    process.env.FRONTEND_MANAGER_LOCAL_URL || 'http://localhost:3001',
-    process.env.FRONTEND_EMPLOYEE_LOCAL_URL || 'http://localhost:3002',
-    'https://localhost:3002', // Local HTTPS for Employee WebAuthn / FIDO2 testing
   ];
+
+  // A page on someone's own computer has no business using the live API with a signed-in cookie.
+  if (process.env.NODE_ENV !== 'production') {
+    origins.push(
+      process.env.FRONTEND_ADMIN_LOCAL_URL || 'http://localhost:3000',
+      process.env.FRONTEND_MANAGER_LOCAL_URL || 'http://localhost:3001',
+      process.env.FRONTEND_EMPLOYEE_LOCAL_URL || 'http://localhost:3002',
+      'https://localhost:3002' // Local HTTPS for Employee WebAuthn / FIDO2 testing
+    );
+  }
 
   // Merge legacy or additional custom origins from CORS_ORIGINS
   if (process.env.CORS_ORIGINS) {
@@ -56,7 +61,7 @@ const corsOptions = {
     if (!origin || allowed.includes(origin) || allowed.includes(normalizedOrigin) || process.env.NODE_ENV === 'development') {
       callback(null, true);
     } else {
-      callback(new Error(`CORS: Origin ${origin} not allowed.`));
+      callback(Object.assign(new Error('This website is not allowed to use the API.'), { statusCode: 403 }));
     }
   },
   credentials: true, // Required for httpOnly JWT cookies to be sent cross-origin / cross-subdomain

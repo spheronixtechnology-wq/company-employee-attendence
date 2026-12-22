@@ -5,9 +5,11 @@ import {
   RefreshCw, Info, Calendar, Server, ShieldAlert, Users, Search, Sliders, Edit3
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { useAuth } from '../contexts/AuthContext';
 import SyncHealthBadge from '../components/integrations/SyncHealthBadge';
 import EmployeeAudiencePicker from '../components/integrations/EmployeeAudiencePicker';
+import { notify } from '../shared/notify';
 
 // Shared by Create Key and Edit Scopes. `sensitive` scopes expose personal or forensic data.
 const SCOPE_OPTIONS = [
@@ -189,7 +191,7 @@ export default function IntegrationsPage() {
       fetchSyncHealth();
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to generate integration key.');
+      notify.error(err.response?.data?.message || 'Failed to generate integration key.');
       return false;
     }
   };
@@ -220,7 +222,7 @@ export default function IntegrationsPage() {
         fetchSyncHealth();
         return true;
       } else {
-        alert(err.response?.data?.message || 'Failed to rotate integration key.');
+        notify.error(err.response?.data?.message || 'Failed to rotate integration key.');
         return false;
       }
     }
@@ -240,7 +242,7 @@ export default function IntegrationsPage() {
       fetchSyncHealth();
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to revoke integration key.');
+      notify.error(err.response?.data?.message || 'Failed to revoke integration key.');
       return false;
     }
   };
@@ -259,7 +261,7 @@ export default function IntegrationsPage() {
       await Promise.all([fetchKeys(), fetchSyncHealth()]);
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update key audience.');
+      notify.error(err.response?.data?.message || 'Failed to update key audience.');
       return false;
     }
   };
@@ -277,7 +279,7 @@ export default function IntegrationsPage() {
       await Promise.all([fetchKeys(), fetchSyncHealth()]);
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update key scopes.');
+      notify.error(err.response?.data?.message || 'Failed to update key scopes.');
       return false;
     }
   };
@@ -291,7 +293,7 @@ export default function IntegrationsPage() {
       await Promise.all([fetchKeys(), fetchSyncHealth()]);
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update sync poll interval.');
+      notify.error(err.response?.data?.message || 'Failed to update sync poll interval.');
       return false;
     }
   };
@@ -352,7 +354,7 @@ export default function IntegrationsPage() {
               <p className="mt-1 font-semibold text-rose-700">Old Key ID: {compromiseAlert.keyId} (Revoked)</p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={() => setCompromiseAlert(null)}
             className="text-rose-500 hover:text-rose-700 p-1"
           >
@@ -406,7 +408,7 @@ export default function IntegrationsPage() {
               {keys.length} total
             </span>
           </div>
-          <button
+          <button aria-label="Refresh list and sync health"
             onClick={() => {
               fetchKeys();
               fetchSyncHealth();
@@ -502,7 +504,7 @@ export default function IntegrationsPage() {
                             ))}
                           </div>
                           {isActive && (
-                            <button
+                            <button aria-label="Edit permission scopes"
                               type="button"
                               onClick={() => setEditScopesKey(k)}
                               className="p-1 rounded-lg text-slate-400 hover:text-violet-600 hover:bg-violet-50 transition-colors shrink-0"
@@ -533,7 +535,7 @@ export default function IntegrationsPage() {
                             </span>
                           )}
                           {isActive && (
-                            <button
+                            <button aria-label="Edit employee audience"
                               type="button"
                               onClick={() => {
                                 setEditAudienceKey(k);
@@ -576,7 +578,7 @@ export default function IntegrationsPage() {
 
                       <td className="py-3.5 px-4 text-slate-600">
                         <div className="flex flex-col">
-                          <span>{new Date(k.expiresAt).toLocaleDateString()}</span>
+                          <span>{fmtDay(k.expiresAt)}</span>
                           <span className="text-[10px] text-slate-400">
                             {new Date(k.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
@@ -585,7 +587,7 @@ export default function IntegrationsPage() {
 
                       <td className="py-3.5 px-4 text-slate-500">
                         {k.lastUsedAt ? (
-                          <span>{new Date(k.lastUsedAt).toLocaleDateString()}</span>
+                          <span>{fmtDay(k.lastUsedAt)}</span>
                         ) : (
                           <span className="text-slate-400 italic">Never used</span>
                         )}
@@ -831,7 +833,7 @@ function StepUpModal({ onClose, onSuccess, operation, targetKeyId, mfaEnabled })
             <Lock size={18} className="text-violet-600" />
             <h3 className="font-bold text-slate-900 text-base">Confirm Administrator Password</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600">
             <X size={18} />
           </button>
         </div>
@@ -848,8 +850,8 @@ function StepUpModal({ onClose, onSuccess, operation, targetKeyId, mfaEnabled })
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Account Password</label>
-            <input
+            <label htmlFor="integrationspage-f1" className="block text-xs font-semibold text-slate-700 mb-1">Account Password</label>
+            <input id="integrationspage-f1"
               type="password"
               required
               autoFocus
@@ -862,10 +864,10 @@ function StepUpModal({ onClose, onSuccess, operation, targetKeyId, mfaEnabled })
 
           {mfaEnabled && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="integrationspage-f2" className="block text-xs font-semibold text-slate-700 mb-1">
                 6-Digit Authenticator Code (MFA)
               </label>
-              <input
+              <input id="integrationspage-f2"
                 type="text"
                 required
                 maxLength={6}
@@ -944,7 +946,7 @@ function CreateKeyModal({ onClose, onSubmit }) {
     e.preventDefault();
     if (!name.trim()) return;
     if (employeeScope === 'restricted' && selectedEmployeeIds.length === 0) {
-      alert('Please select at least one employee for the restricted audience.');
+      notify.error('Please select at least one employee for the restricted audience.');
       return;
     }
 
@@ -969,7 +971,7 @@ function CreateKeyModal({ onClose, onSubmit }) {
             <KeyRound size={18} className="text-violet-600" />
             <h3 className="font-bold text-slate-900 text-base">Generate New Integration Key</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>
@@ -978,8 +980,8 @@ function CreateKeyModal({ onClose, onSubmit }) {
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 overflow-y-auto pr-1 flex-1">
           {/* Key Label */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Key Label / Name</label>
-            <input
+            <label htmlFor="integrationspage-f3" className="block text-xs font-semibold text-slate-700 mb-1">Key Label / Name</label>
+            <input id="integrationspage-f3"
               type="text"
               required
               value={name}
@@ -1142,7 +1144,7 @@ function EditAudienceModal({ keyRecord, onClose, onSubmit }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (employeeScope === 'restricted' && selectedEmployeeIds.length === 0) {
-      alert('Please select at least one employee for the restricted audience.');
+      notify.error('Please select at least one employee for the restricted audience.');
       return;
     }
     onSubmit({
@@ -1166,7 +1168,7 @@ function EditAudienceModal({ keyRecord, onClose, onSubmit }) {
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>
@@ -1250,7 +1252,7 @@ function EditScopesModal({ keyRecord, onClose, onSubmit }) {
               <p className="font-mono text-xs text-slate-400">Key: {keyRecord.name}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>
@@ -1318,7 +1320,7 @@ function ConfigurePollIntervalModal({ keyRecord, currentHealth, onClose, onSubmi
     e.preventDefault();
     const val = Number(minutes);
     if (isNaN(val) || val < 1 || val > 1440) {
-      alert('Poll interval must be between 1 and 1440 minutes.');
+      notify.error('Poll interval must be between 1 and 1440 minutes.');
       return;
     }
     setSubmitting(true);
@@ -1340,7 +1342,7 @@ function ConfigurePollIntervalModal({ keyRecord, currentHealth, onClose, onSubmi
               <p className="font-mono text-xs text-slate-400">Key: {keyRecord.name}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>
@@ -1371,10 +1373,10 @@ function ConfigurePollIntervalModal({ keyRecord, currentHealth, onClose, onSubmi
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="integrationspage-f4" className="block text-xs font-semibold text-slate-700 mb-1">
               Custom Interval (1 – 1440 Minutes)
             </label>
-            <input
+            <input id="integrationspage-f4"
               type="number"
               min={1}
               max={1440}
@@ -1448,7 +1450,7 @@ function RotateKeyModal({ keyRecord, onClose, onSubmit }) {
             <RotateCw size={18} className="text-violet-600" />
             <h3 className="font-bold text-slate-900 text-base">Rotate Integration Key</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600">
             <X size={18} />
           </button>
         </div>
@@ -1484,7 +1486,7 @@ function RotateKeyModal({ keyRecord, onClose, onSubmit }) {
               <label className="text-xs font-semibold text-slate-700">Overlap Duration (0 to 24 Hours)</label>
               <span className="text-xs font-bold text-violet-700">{overlapHours} Hours</span>
             </div>
-            <input
+            <input aria-label="Allowed distance in metres"
               type="range"
               min={0}
               max={24}
@@ -1504,8 +1506,8 @@ function RotateKeyModal({ keyRecord, onClose, onSubmit }) {
 
           {/* New Key Expiry */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">New Key Expiry (1 to 180 Days)</label>
-            <input
+            <label htmlFor="integrationspage-f5" className="block text-xs font-semibold text-slate-700 mb-1">New Key Expiry (1 to 180 Days)</label>
+            <input id="integrationspage-f5"
               type="number"
               min={1}
               max={180}
@@ -1561,8 +1563,8 @@ function RevokeConfirmModal({ keyRecord, onClose, onConfirm }) {
         </p>
 
         <div className="mt-4">
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Revocation Reason</label>
-          <select
+          <label htmlFor="integrationspage-f6" className="block text-xs font-semibold text-slate-700 mb-1">Revocation Reason</label>
+          <select id="integrationspage-f6"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none"
@@ -1737,7 +1739,7 @@ function KeyActivityDrawer({ keyId, onClose }) {
             <h3 className="font-bold text-slate-900 text-base">Integration Key Activity</h3>
             <span className="font-mono text-xs text-slate-400">keyId: {keyId}</span>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={20} />
           </button>
         </div>
@@ -1805,7 +1807,7 @@ function ViewRosterModal({ keyRecord, onClose }) {
               <p className="text-xs text-slate-500 font-mono">Key: {keyRecord.name} ({keyRecord.keyPrefix}...)</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>

@@ -204,7 +204,7 @@ const UploadDailyLogModal = ({ onClose, onSuccess, initialDate, targetUser, isEd
           </div>
 
           {/* Premium Circular Glass Close Button */}
-          <button
+          <button aria-label="Close dialog"
             type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-full bg-slate-100/90 hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition-all cursor-pointer flex items-center justify-center border border-slate-200/60 shadow-2xs hover:scale-105 active:scale-95 shrink-0"
@@ -324,11 +324,11 @@ const UploadDailyLogModal = ({ onClose, onSuccess, initialDate, targetUser, isEd
 
                 {/* Project Name */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                  <label htmlFor="uploaddailylogmodal-f1" className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
                     <Folder size={13} className="text-indigo-600 shrink-0" />
                     <span>Project Name</span>
                   </label>
-                  <input
+                  <input id="uploaddailylogmodal-f1"
                     type="text"
                     name="projectName"
                     value={form.projectName}
@@ -342,11 +342,11 @@ const UploadDailyLogModal = ({ onClose, onSuccess, initialDate, targetUser, isEd
 
             {/* Task / Update Title */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+              <label htmlFor="uploaddailylogmodal-f2" className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
                 <FileText size={13} className="text-primary-600" />
                 <span>Task / Update Title</span>
               </label>
-              <input
+              <input id="uploaddailylogmodal-f2"
                 type="text"
                 name="taskTitle"
                 value={form.taskTitle}
@@ -358,11 +358,11 @@ const UploadDailyLogModal = ({ onClose, onSuccess, initialDate, targetUser, isEd
 
             {/* Work Description */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+              <label htmlFor="uploaddailylogmodal-f3" className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
                 <Check size={13} className="text-emerald-600" />
                 <span>Work Description</span>
               </label>
-              <textarea
+              <textarea id="uploaddailylogmodal-f3"
                 name="description"
                 value={form.description}
                 onChange={handleChange}
@@ -374,14 +374,14 @@ const UploadDailyLogModal = ({ onClose, onSuccess, initialDate, targetUser, isEd
 
             {/* Blockers / Issues */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+              <label htmlFor="uploaddailylogmodal-f4" className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <AlertCircle size={13} className="text-amber-500" />
                   <span>Blockers / Issues</span>
                 </span>
                 <span className="text-[10px] text-slate-400 font-medium">Optional</span>
               </label>
-              <textarea
+              <textarea id="uploaddailylogmodal-f4"
                 name="blockers"
                 value={form.blockers}
                 onChange={handleChange}
@@ -422,7 +422,7 @@ const UploadDailyLogModal = ({ onClose, onSuccess, initialDate, targetUser, isEd
                       <p className="text-[10px] text-slate-500 font-medium">{formatFileSize(document.size)}</p>
                     </div>
                   </div>
-                  <button
+                  <button aria-label="Remove file"
                     type="button"
                     onClick={removeFile}
                     className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-100/80 transition-colors"

@@ -170,14 +170,14 @@ export default function SessionReactivationsPage() {
         <div className="flex items-center gap-2.5">
           <div className="flex items-center bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-xs">
             <CalendarIcon size={14} className="text-slate-400 mr-2" />
-            <input
+            <input aria-label="Date"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="text-xs font-semibold text-slate-700 bg-transparent focus:outline-none cursor-pointer"
             />
           </div>
-          <button
+          <button aria-label="Refresh"
             onClick={fetchRecords}
             disabled={loading}
             className="p-2.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-600 shadow-xs transition-colors"
@@ -589,7 +589,7 @@ export default function SessionReactivationsPage() {
                   </p>
                 </div>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={handleCloseActionModal}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
               >
@@ -620,10 +620,10 @@ export default function SessionReactivationsPage() {
 
             {/* Review Note */}
             <div className="mb-4">
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="sessionreactivationspage-f1" className="block text-xs font-bold text-slate-700 mb-1">
                 Management Note (Optional):
               </label>
-              <textarea
+              <textarea id="sessionreactivationspage-f1"
                 value={decisionNotes}
                 onChange={(e) => setDecisionNotes(e.target.value)}
                 placeholder={

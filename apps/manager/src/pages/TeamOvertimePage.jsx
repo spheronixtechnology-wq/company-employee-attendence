@@ -5,6 +5,7 @@ import {
   Calendar, ShieldAlert, ChevronRight, Info, AlertTriangle, Users
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import PageHeader from '../components/timechamp/PageHeader';
 import KpiTile from '../components/timechamp/KpiTile';
 import Panel from '../components/timechamp/Panel';
@@ -154,7 +155,7 @@ export default function TeamOvertimePage() {
         subtitle="Two-Stage Review: Stage 1 Permission Approval (Before OT) · Stage 2 Work Deliverables Verification (After OT)"
         badgeText={`${stats.pendingPermissionsCount || 0} Stage 1 · ${stats.pendingWorkVerificationsCount || 0} Stage 2`}
         rightActions={
-          <button
+          <button aria-label="Refresh"
             type="button"
             onClick={() => fetchTeamOvertime()}
             disabled={refreshing}
@@ -325,7 +326,7 @@ export default function TeamOvertimePage() {
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 font-medium">Date:</span>
-                      <span className="font-bold text-slate-900">{r.date}</span>
+                      <span className="font-bold text-slate-900">{fmtDay(r.date)}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 font-medium">Requested Window:</span>
@@ -422,7 +423,7 @@ export default function TeamOvertimePage() {
                           Stage 2: Work Review
                         </span>
                         <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-200">
-                          Date: {r.date}
+                          Date: {fmtDay(r.date)}
                         </span>
                       </div>
                     </div>
@@ -459,7 +460,7 @@ export default function TeamOvertimePage() {
                         <div className="pt-1 border-t border-slate-200">
                           <p className="text-slate-500">Permission Granted By:</p>
                           <p className="text-slate-800 font-medium">
-                            {r.permissionDecisionBy?.name || 'Manager'} on {r.permissionDecisionAt ? new Date(r.permissionDecisionAt).toLocaleDateString('en-IN') : 'N/A'}
+                            {r.permissionDecisionBy?.name || 'Manager'} on {r.permissionDecisionAt ? fmtDay(r.permissionDecisionAt) : 'N/A'}
                           </p>
                         </div>
                       </div>
@@ -611,7 +612,7 @@ export default function TeamOvertimePage() {
                   {historyQueue.map((r) => (
                     <tr key={r._id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                        {r.date}
+                        {fmtDay(r.date)}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-800 whitespace-nowrap">
                         {r.userId?.name || 'Unknown'}
@@ -689,10 +690,10 @@ export default function TeamOvertimePage() {
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
+              <label htmlFor="teamovertimepage-f1" className="block font-semibold text-slate-700 mb-1">
                 {stage1Modal.action === 'approve' ? 'Optional Approval Note' : 'Reason for Denial'}
               </label>
-              <textarea
+              <textarea id="teamovertimepage-f1"
                 rows={2}
                 value={stage1Note}
                 onChange={(e) => setStage1Note(e.target.value)}
@@ -785,8 +786,8 @@ export default function TeamOvertimePage() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Optional Manager Note</label>
-                  <textarea
+                  <label htmlFor="teamovertimepage-f2" className="block font-semibold text-slate-700 mb-1">Optional Manager Note</label>
+                  <textarea id="teamovertimepage-f2"
                     rows={2}
                     value={stage2Note}
                     onChange={(e) => setStage2Note(e.target.value)}
@@ -804,8 +805,8 @@ export default function TeamOvertimePage() {
                   </span>
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Reason for Rejection <span className="text-rose-500">*</span></label>
-                  <textarea
+                  <label htmlFor="teamovertimepage-f3" className="block font-semibold text-slate-700 mb-1">Reason for Rejection <span className="text-rose-500">*</span></label>
+                  <textarea id="teamovertimepage-f3"
                     rows={2}
                     value={stage2Note}
                     onChange={(e) => setStage2Note(e.target.value)}

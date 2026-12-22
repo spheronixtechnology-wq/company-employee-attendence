@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { useSocket } from '../contexts/SocketContext';
+import { notify, askFirst } from '../shared/notify';
 
 export default function OfficeLocationsPage() {
   const [locations, setLocations] = useState([]);
@@ -112,39 +113,39 @@ export default function OfficeLocationsPage() {
 
   const handleSave = async () => {
     if (!form.officeName || !form.latitude || !form.longitude || !form.radiusMeters) {
-      return alert('Office name, latitude, longitude, and radius are required');
+      return notify.error('Office name, latitude, longitude, and radius are required');
     }
 
     setSaving(true);
     try {
       if (editingId) {
         await api.patch(`/manager/office-locations/${editingId}`, form);
-        alert('Office location updated successfully');
+        notify.success('Office location updated successfully');
       } else {
         await api.post('/manager/office-locations', form);
-        alert('Office location added successfully');
+        notify.success('Office location added successfully');
       }
       resetForm();
       fetchLocations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to save location');
+      notify.error(err.response?.data?.message || 'Failed to save location');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this office location?')) return;
+    if (!(await askFirst('Delete this office? People can no longer check in there.', { yes: 'Delete' }))) return;
     try {
       await api.delete(`/manager/office-locations/${id}`);
       fetchLocations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete location');
+      notify.error(err.response?.data?.message || 'Failed to delete location');
     }
   };
 
   const autoDetectGps = () => {
-    if (!navigator.geolocation) return alert('Geolocation is not supported by your browser.');
+    if (!navigator.geolocation) return notify.error('Geolocation is not supported by your browser.');
     setDetecting(true);
     setGpsAccuracy(null);
     navigator.geolocation.getCurrentPosition(
@@ -158,7 +159,7 @@ export default function OfficeLocationsPage() {
         setDetecting(false);
       },
       (err) => {
-        alert('Failed to detect location. Please ensure location permissions are enabled in your browser.');
+        notify.error('Failed to detect location. Please ensure location permissions are enabled in your browser.');
         setDetecting(false);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -184,7 +185,7 @@ export default function OfficeLocationsPage() {
         });
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to detect current IP');
+      notify.error(err.response?.data?.message || 'Failed to detect current IP');
     } finally {
       setDetectingIp(false);
     }
@@ -275,8 +276,8 @@ export default function OfficeLocationsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="label">Office Name *</label>
-              <input
+              <label htmlFor="officelocationspage-f1" className="label">Office Name *</label>
+              <input id="officelocationspage-f1"
                 placeholder="e.g. Headquarters - Tech Park"
                 className="input"
                 value={form.officeName}
@@ -284,8 +285,8 @@ export default function OfficeLocationsPage() {
               />
             </div>
             <div>
-              <label className="label">Latitude *</label>
-              <input
+              <label htmlFor="officelocationspage-f2" className="label">Latitude *</label>
+              <input id="officelocationspage-f2"
                 type="number"
                 step="any"
                 placeholder="e.g. 12.9716"
@@ -295,8 +296,8 @@ export default function OfficeLocationsPage() {
               />
             </div>
             <div>
-              <label className="label">Longitude *</label>
-              <input
+              <label htmlFor="officelocationspage-f3" className="label">Longitude *</label>
+              <input id="officelocationspage-f3"
                 type="number"
                 step="any"
                 placeholder="e.g. 77.5946"
@@ -306,8 +307,8 @@ export default function OfficeLocationsPage() {
               />
             </div>
             <div>
-              <label className="label">Geofence Radius (meters) *</label>
-              <input
+              <label htmlFor="officelocationspage-f4" className="label">Geofence Radius (meters) *</label>
+              <input id="officelocationspage-f4"
                 type="number"
                 placeholder="e.g. 200"
                 className="input"
@@ -324,8 +325,8 @@ export default function OfficeLocationsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="label">Office WiFi SSID</label>
-                <input
+                <label htmlFor="officelocationspage-f5" className="label">Office WiFi SSID</label>
+                <input id="officelocationspage-f5"
                   placeholder="e.g. Spheronix-Office-5G"
                   className="input"
                   value={form.wifiSsid}
@@ -335,8 +336,8 @@ export default function OfficeLocationsPage() {
               </div>
 
               <div>
-                <label className="label">Allowed Public IPs / CIDR Subnets</label>
-                <input
+                <label htmlFor="officelocationspage-f6" className="label">Allowed Public IPs / CIDR Subnets</label>
+                <input id="officelocationspage-f6"
                   placeholder="e.g. 103.5.135.77, 103.5.135.64/28"
                   className="input font-mono text-xs"
                   value={form.allowedIps}
@@ -470,14 +471,14 @@ export default function OfficeLocationsPage() {
                 </a>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <button aria-label="Edit Location"
                     onClick={() => handleStartEdit(loc)}
                     className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors border border-slate-200"
                     title="Edit Location"
                   >
                     <Edit2 size={14} />
                   </button>
-                  <button
+                  <button aria-label="Delete Location"
                     onClick={() => handleDelete(loc._id)}
                     className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors border border-rose-200"
                     title="Delete Location"

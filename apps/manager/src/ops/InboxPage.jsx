@@ -127,7 +127,7 @@ export default function InboxPage({ leavePath = '/leave-requests' }) {
       <div className="flex flex-wrap gap-2" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'btn-primary text-xs px-3 py-1.5' : 'btn-ghost text-xs px-3 py-1.5'} onClick={() => setTab(k)}>
-            {label} {data && <span className="opacity-80">({k === 'all' ? total : data.counts[k]})</span>}
+            {label} {data && <span>({k === 'all' ? total : data.counts[k]})</span>}
           </button>
         ))}
       </div>

@@ -1,0 +1,105 @@
+name: Deploy to EC2
+
+# Builds the three websites here on GitHub (they need ~4 GB of memory to build, which the
+# small server doesn't have), copies them to the server, then updates and reloads the API.
+# Runs only when started by hand from the Actions tab, after CI has passed on main.
+#
+# Repository secrets needed (Settings → Secrets and variables → Actions):
+#   EC2_HOST      the server's Elastic IP or DNS name
+#   EC2_SSH_KEY   private key of a deploy-only key pair (its public key is in ~/.ssh/authorized_keys on the server)
+# Optional: SLACK_CI_WEBHOOK_URL to hear about the result.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to deploy
+        default: main
+        required: true
+
+concurrency:
+  group: deploy-ec2
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Shared screens are in sync
+        run: node scripts/sync-shared-ui.js --check
+      - name: Build the websites
+        run: |
+          for app in admin manager employee; do
+            (cd apps/$app && npm ci --no-audit --no-fund && npm run build)
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: websites
+          path: |
+            apps/admin/dist
+            apps/manager/dist
+            apps/employee/dist
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production # add required reviewers on this environment for a second approval
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: websites
+          path: web
+      - name: SSH key
+        env:
+          KEY: ${{ secrets.EC2_SSH_KEY }}
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          [ -n "$KEY" ] && [ -n "$HOST" ] || { echo "::error::Set EC2_HOST and EC2_SSH_KEY secrets first (docs/aws-launch.md)."; exit 1; }
+          mkdir -p ~/.ssh && echo "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+      - name: Update the API and reload it
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+          REF: ${{ inputs.ref }}
+        run: |
+          ssh -i ~/.ssh/id_deploy ubuntu@"$HOST" "set -e
+            cd /home/ubuntu/attendance-system
+            git fetch --quiet origin
+            git checkout --quiet '$REF' && (git pull --quiet --ff-only || true)
+            cd apps/api && npm ci --omit=dev --no-audit --no-fund
+            cd ../.. && pm2 startOrReload ecosystem.config.json --only attendance-api && pm2 save"
+      - name: Copy the websites
+        env:
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          for app in admin manager employee; do
+            rsync -az --delete -e "ssh -i ~/.ssh/id_deploy" "web/$app/dist/" ubuntu@"$HOST":/var/www/attendance/$app/
+          done
+      - name: Health check
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS https://api.spheronixtechnology.in/health && exit 0
+            sleep 10
+          done
+          echo "::error::The API did not answer /health after the deploy. Check: pm2 logs attendance-api"; exit 1
+      - name: Tell Slack
+        if: always()
+        env:
+          WEBHOOK: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
+          RESULT: ${{ job.status }}
+        run: |
+          [ -n "$WEBHOOK" ] || exit 0
+          curl -s -X POST -H 'Content-Type: application/json' \
+            -d "{\"text\":\"EC2 deploy of ${{ inputs.ref }}: $RESULT — $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID\"}" "$WEBHOOK"

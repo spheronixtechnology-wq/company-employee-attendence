@@ -1,7 +1,6 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('./models/User');
-const Team = require('./models/Team');
 const { corsOptions } = require('./config/cors');
 
 let io = null;
@@ -59,7 +58,8 @@ const initSocket = (server) => {
       }
 
       const user = await User.findById(decoded.id).populate('teamId', 'name leadUserId');
-      if (!user || !user.isActive) {
+      // Same rule as the API: a session ended by a password change or device swap gets no live data.
+      if (!user || !user.isActive || (decoded.tokenVersion || 0) !== (user.tokenVersion || 0)) {
         socket.isGuest = true;
         return next();
       }
@@ -73,14 +73,13 @@ const initSocket = (server) => {
     }
   });
 
-  io.on('connection', async (socket) => {
+  io.on('connection', (socket) => {
     // 0. Handle Unauthenticated / Guest Sockets
     if (socket.isGuest || !socket.user) {
       socket.on('join:device_request', (requestId) => {
         if (requestId) {
           const reqIdStr = requestId.toString();
           socket.join(`device_req:${reqIdStr}`);
-          console.log(`[Socket] Guest joined device request room: device_req:${reqIdStr}`);
         }
       });
       return;
@@ -92,43 +91,20 @@ const initSocket = (server) => {
     // 1. Personal Room
     socket.join(`user:${userIdStr}`);
 
-    // 2. User's primary team room
-    if (user.teamId) {
-      const teamIdStr = (user.teamId._id || user.teamId).toString();
-      socket.join(`team:${teamIdStr}`);
-    }
-
-    // 3. Role Room
-    if (user.role === 'manager') {
-      socket.join('managers');
-      // Also join rooms of all teams this manager leads
-      try {
-        const managedTeams = await Team.find({
-          leadUserId: user._id,
-          isActive: true
-        });
-        for (const t of managedTeams) {
-          socket.join(`team:${t._id.toString()}`);
-        }
-      } catch (err) {
-        console.error('[Socket] Error joining manager team rooms:', err.message);
-      }
-    } else if (user.role === 'admin') {
-      socket.join('admins');
-    } else {
-      socket.join('employees');
-    }
+    // 2. Role room. There is no room for a team: news about a person goes only to the people
+    // chosen in services/liveNotices.service.js.
+    socket.join({ manager: 'managers', admin: 'admins' }[user.role] || 'employees');
 
     socket.emit('socket:ready', { userId: userIdStr, role: user.role });
-    console.log(`[Socket] Connected: ${user.name} (${user.email}) [${user.role}] - Socket ID: ${socket.id}`);
-
-    socket.on('disconnect', () => {
-      console.log(`[Socket] Disconnected: ${user.name} (${socket.id})`);
-    });
   });
 
   console.log('⚡ Socket.io initialized successfully');
   return io;
+};
+
+/** Closes this person's live connections, for example after their sessions are revoked. */
+const disconnectUser = (userId) => {
+  if (io) io.in(`user:${userId.toString()}`).disconnectSockets(true);
 };
 
 const getIO = () => {
@@ -159,16 +135,8 @@ const emitToUser = (userId, event, data) => {
 };
 
 /**
- * Emit event to a team room.
- */
-const emitToTeam = (teamId, event, data) => {
-  if (!io || !teamId) return;
-  const idStr = teamId?._id ? teamId._id.toString() : teamId.toString();
-  io.to(`team:${idStr}`).emit(event, data);
-};
-
-/**
- * Emit event to all managers.
+ * Emit event to all managers. For company settings only: news about a person goes through
+ * services/liveNotices.service.js, which picks the managers who may act on them.
  */
 const emitToManagers = (event, data) => {
   if (!io) return;
@@ -192,20 +160,28 @@ const emitToDeviceRequest = (requestId, event, data) => {
   io.to(`device_req:${reqIdStr}`).emit(event, data);
 };
 
+/** Emit event to every employee. */
+const emitToEmployees = (event, data) => {
+  if (!io) return;
+  io.to('employees').emit(event, data);
+};
+
 /**
- * Emit event to all connected sockets.
+ * Emit event to everyone who is signed in. Visitors on the sign-in page are connected too, and get nothing.
  */
 const emitToAll = (event, data) => {
-  if (!io) return;
-  io.emit(event, data);
+  emitToEmployees(event, data);
+  emitToManagers(event, data);
+  emitToAdmins(event, data);
 };
 
 module.exports = {
   initSocket,
   getIO,
   getOnlineUserIds,
+  disconnectUser,
   emitToUser,
-  emitToTeam,
+  emitToEmployees,
   emitToManagers,
   emitToAdmins,
   emitToDeviceRequest,

@@ -2,8 +2,9 @@ const Attendance = require('../models/Attendance');
 const JobRunMarker = require('../models/JobRunMarker');
 const LeaveRequest = require('../models/LeaveRequest');
 const User = require('../models/User');
-const { isNonWorkingDay } = require('../config/holidays');
+const { isNonWorkingDay, isHolidayDate } = require('../config/holidays');
 const { getBusinessDateString, getBusinessEndOfDay } = require('../utils/dateUtils');
+const { rulesForUsers, isWorkingDayFor } = require('./workCalendar.service');
 
 const ABSENT_JOB = 'daily_absent_marking';
 const ABSENT_JOB_CUTOFF_IST = '18:35';
@@ -27,24 +28,33 @@ const isAbsentJobComplete = async (date) =>
  * @returns {Promise<{ date: string, skipped: boolean, reason?: string, processedCount: number, insertedCount: number }>}
  */
 const runDailyAbsentMarking = async (date) => {
-  const calendar = isNonWorkingDay(date);
-  if (calendar.isNonWorkingDay) {
-    return { date, skipped: true, reason: calendar.reason, processedCount: 0, insertedCount: 0 };
+  // Holidays apply to everyone. Weekly days off depend on each person's shift
+  // (personal shift > team shift > company working days), so a Monday–Saturday team is
+  // still marked on Saturday while everyone else is not.
+  if (isHolidayDate(date)) {
+    return { date, skipped: true, reason: 'holiday', processedCount: 0, insertedCount: 0 };
   }
 
-  const [users, leaves] = await Promise.all([
+  const [allUsers, leaves] = await Promise.all([
     User.find({
       role: { $in: ['employee', 'manager'] },
       isActive: true,
       deletedAt: null,
       joinedDate: { $lte: getBusinessEndOfDay(date) },
     })
-      .select('_id')
+      .select('_id teamId shiftId')
       .lean(),
     LeaveRequest.find({ status: 'approved', startDate: { $lte: date }, endDate: { $gte: date } })
       .populate('leaveTypeId', 'name')
       .lean(),
   ]);
+
+  const rules = await rulesForUsers(allUsers);
+  const users = allUsers.filter((u) => isWorkingDayFor(date, rules.get(String(u._id))));
+  if (users.length === 0 && (allUsers.length > 0 || isNonWorkingDay(date).isNonWorkingDay)) {
+    const calendar = isNonWorkingDay(date);
+    return { date, skipped: true, reason: calendar.reason || 'weekend', processedCount: 0, insertedCount: 0 };
+  }
 
   const leaveMap = new Map(leaves.map((l) => [String(l.userId), l]));
   const now = new Date();
@@ -130,10 +140,10 @@ const catchUpMissedAbsentRuns = async ({ referenceDate = new Date(), lookbackDay
   const processed = [];
   for (const date of candidates) {
     if (startDate && date < startDate) continue;
-    if (isNonWorkingDay(date).isNonWorkingDay) continue;
+    if (isHolidayDate(date)) continue;
     if (await isAbsentJobComplete(date)) continue;
-    await runDailyAbsentMarking(date);
-    processed.push(date);
+    const result = await runDailyAbsentMarking(date);
+    if (!result.skipped) processed.push(date);
   }
   return processed;
 };

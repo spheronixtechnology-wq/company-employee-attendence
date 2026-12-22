@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
 import { useSocket } from '../contexts/SocketContext';
 import {
@@ -13,6 +13,8 @@ import KpiTile from '../components/timechamp/KpiTile';
 import Panel from '../components/timechamp/Panel';
 import DonutChart from '../components/timechamp/DonutChart';
 import ManagerPunchCard from '../components/ManagerPunchCard';
+import { fmtDay } from '../ops/opsUi';
+import { useApprovalNotices } from '../shared/useApprovalCount';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -44,9 +46,7 @@ export default function DashboardPage() {
   const [currentPage, setCurrentPage] = useState(1);
 
   // Pending approvals list
-  const [pendingLeaves, setPendingLeaves] = useState([]);
-  const [pendingDevices, setPendingDevices] = useState([]);
-  const [actionProcessing, setActionProcessing] = useState(null);
+  const [waiting, setWaiting] = useState({ total: 0, items: [] }); // same list and count as the Approvals page
 
   const fetchDashboard = useCallback(() => {
     api.get(`/manager/dashboard?date=${dateStr}`)
@@ -66,14 +66,9 @@ export default function DashboardPage() {
   }, [dateStr]);
 
   const fetchPendingApprovals = useCallback(() => {
-    api.get('/manager/team/leave-requests?status=pending')
-      .then(res => setPendingLeaves(res.data.data?.requests?.slice(0, 3) || []))
-      .catch(() => {});
-
-    api.get('/manager/device-requests?status=pending')
-      .then(res => setPendingDevices(res.data.data?.requests?.slice(0, 3) || []))
-      .catch(() => {});
+    api.get('/approvals').then(res => setWaiting(res.data.data)).catch(() => {});
   }, []);
+  useApprovalNotices(fetchPendingApprovals);
 
   useEffect(() => {
     fetchDashboard();
@@ -138,32 +133,6 @@ export default function DashboardPage() {
     setCurrentDate(new Date());
   };
 
-  const handleLeaveDecision = async (id, status) => {
-    setActionProcessing(id);
-    try {
-      await api.post(`/manager/team/leave/${id}/decision`, { status });
-      fetchDashboard();
-      fetchPendingApprovals();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setActionProcessing(null);
-    }
-  };
-
-  const handleDeviceDecision = async (id, action) => {
-    setActionProcessing(id);
-    try {
-      await api.patch(`/manager/device-requests/${id}/decision`, { action });
-      fetchDashboard();
-      fetchPendingApprovals();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setActionProcessing(null);
-    }
-  };
-
   const tabs = [
     { id: 'overview', label: 'Overview' },
     { id: 'attendance', label: 'Team Attendance' },
@@ -187,7 +156,6 @@ export default function DashboardPage() {
       { name: 'Checked In / Active', value: data.checkedIn || 0, color: '#10b981', key: 'present' },
       { name: 'Not Checked In', value: data.notCheckedIn || 0, color: '#f43f5e', key: 'not_checked_in' },
       { name: 'On Approved Leave', value: data.onLeave || 0, color: '#f59e0b', key: 'leave' },
-      { name: 'Missing Daily Logs', value: data.missingDailyLogs || 0, color: '#8b5cf6', key: 'missing' },
     ];
   }, [data]);
 
@@ -240,7 +208,7 @@ export default function DashboardPage() {
         onViewModeChange={setViewMode}
         badgeText={`Active Mode: ${data?.activeAttendanceMethod?.replace('_', ' ').toUpperCase() || 'QR CODE'}`}
         rightActions={
-          <button
+          <button aria-label="Refresh statistics"
             onClick={() => {
               fetchDashboard();
               fetchMembers();
@@ -337,109 +305,31 @@ export default function DashboardPage() {
         <div className="lg:col-span-7 flex flex-col">
           <Panel
             title="Pending Team Approvals"
-            subtitle="Leave and device authorizations awaiting manager sign-off"
-            badge={String((pendingLeaves.length + pendingDevices.length) || 0)}
+            subtitle="Everything that waits for your decision, oldest first"
+            badge={String(waiting.total)}
             className="h-full"
           >
-            <div className="space-y-3">
-              {pendingLeaves.length === 0 && pendingDevices.length === 0 ? (
-                <div className="text-center py-10 text-slate-400">
-                  <CheckCircle size={32} className="mx-auto mb-2 text-emerald-500/60" />
-                  <p className="text-sm font-medium text-slate-700">All caught up!</p>
-                  <p className="text-xs text-slate-500 mt-0.5">No pending leaves or device approvals for your team.</p>
-                </div>
-              ) : (
-                <>
-                  {/* Pending Leaves */}
-                  {pendingLeaves.map((req) => (
-                    <div
-                      key={`leave-${req._id}`}
-                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center flex-shrink-0">
-                          <Calendar size={15} className="text-amber-600" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs font-bold text-slate-900 truncate">{req.userId?.name || 'Employee'}</p>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 font-semibold border border-amber-200">
-                              Leave: {req.leaveTypeId?.name || 'Leave'}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            {new Date(req.startDate).toLocaleDateString('en-IN')} – {new Date(req.endDate).toLocaleDateString('en-IN')} · {req.reason || 'No reason'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 self-end sm:self-center">
-                        <button
-                          type="button"
-                          disabled={actionProcessing === req._id}
-                          onClick={() => handleLeaveDecision(req._id, 'rejected')}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors"
-                        >
-                          Reject
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionProcessing === req._id}
-                          onClick={() => handleLeaveDecision(req._id, 'approved')}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors"
-                        >
-                          Approve
-                        </button>
-                      </div>
-                    </div>
+            {waiting.total === 0 ? (
+              <div className="text-center py-10">
+                <CheckCircle size={32} className="mx-auto mb-2 text-emerald-600" aria-hidden="true" />
+                <p className="text-sm font-medium text-slate-800">All caught up!</p>
+                <p className="text-xs text-slate-600 mt-0.5">Nothing of your team waits for a decision.</p>
+              </div>
+            ) : (
+              <>
+                <ul className="divide-y divide-slate-200">
+                  {waiting.items.slice(0, 5).map((item) => (
+                    <li key={`${item.kind}:${item.id}`} className="py-2.5">
+                      <p className="text-sm font-semibold text-slate-900">{item.person.name}</p>
+                      <p className="text-xs text-slate-600">
+                        {item.title}{item.from && ` · ${item.from === item.to ? fmtDay(item.from) : `${fmtDay(item.from)} to ${fmtDay(item.to)}`}`}{item.reason && ` · ${item.reason}`}
+                      </p>
+                    </li>
                   ))}
-
-                  {/* Pending Devices */}
-                  {pendingDevices.map((req) => (
-                    <div
-                      key={`dev-${req._id}`}
-                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-center flex-shrink-0">
-                          <Smartphone size={15} className="text-violet-600" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs font-bold text-slate-900 truncate">{req.userId?.name || 'Employee'}</p>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-violet-100 text-violet-800 font-semibold border border-violet-200">
-                              Device Reg
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                            {req.requestedDeviceLabel || 'Registered Hardware'} · {req.reason || 'New attendance phone'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 self-end sm:self-center">
-                        <button
-                          type="button"
-                          disabled={actionProcessing === req._id}
-                          onClick={() => handleDeviceDecision(req._id, 'reject')}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors"
-                        >
-                          Reject
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionProcessing === req._id}
-                          onClick={() => handleDeviceDecision(req._id, 'approve')}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors"
-                        >
-                          Approve
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
+                </ul>
+                <Link to="/approvals" className="btn-primary mt-3 inline-flex">{waiting.total > 5 ? `Decide all ${waiting.total} in Approvals` : 'Decide in Approvals'}</Link>
+              </>
+            )}
           </Panel>
         </div>
       </div>
@@ -550,7 +440,7 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-2 border-t border-slate-200 text-xs text-slate-600">
               <div className="flex items-center gap-2">
                 <span>Show</span>
-                <select
+                <select aria-label="Rows per page"
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value));

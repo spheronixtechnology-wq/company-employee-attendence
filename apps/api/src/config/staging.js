@@ -16,6 +16,8 @@ const stagingProblems = (env = process.env) => {
   if (env.COOKIE_DOMAIN) problems.push('COOKIE_DOMAIN must be empty, or staging logins would clash with production logins.');
   if (/^rzp_live/.test(env.RAZORPAY_KEY_ID || '')) problems.push('RAZORPAY_KEY_ID is a live key. Use a test key (rzp_test_...).');
   if (env.SUPABASE_URL && !TEST_NAME.test(env.SUPABASE_BUCKET_NAME || '')) problems.push('SUPABASE_BUCKET_NAME must be a separate bucket whose name contains staging, test or demo.');
+  const noAddress = ['FRONTEND_ADMIN_URL', 'FRONTEND_MANAGER_URL', 'FRONTEND_EMPLOYEE_URL'].filter((k) => !env[k]);
+  if (noAddress.length) problems.push(`${noAddress.join(', ')} must be set, or links in emails would open the live website.`);
   return problems;
 };
 

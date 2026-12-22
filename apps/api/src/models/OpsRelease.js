@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 /** One planned or finished production release of a project. */
 const schema = new mongoose.Schema(
   {
-    project: { type: String, enum: ['Ops Portal', 'LMS'], required: true },
+    project: { type: String, required: true, trim: true, maxlength: 40 }, // names come from the releases.projects setting
     repo: { type: String, required: true },
     commit: { type: String, required: true }, // newest merged pull request when the list was last refreshed
     includesUntil: { type: Date, required: true }, // when that pull request was merged

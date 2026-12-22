@@ -127,7 +127,7 @@ const mobileVerify = async (req, res) => {
       return badRequest(res, 'No active registered device found for this account.');
     }
 
-    if (activeDevice.deviceFingerprint && currentFingerprint && activeDevice.deviceFingerprint !== currentFingerprint) {
+    if (!currentFingerprint || (activeDevice.deviceFingerprint && activeDevice.deviceFingerprint !== currentFingerprint)) {
       return badRequest(res, 'Device mismatch: Biometrics must be authenticated from your registered mobile device.');
     }
 

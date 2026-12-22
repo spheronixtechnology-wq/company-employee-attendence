@@ -46,7 +46,7 @@ const visibleUsers = async (viewer, { includeInactive = false } = {}) => {
     query = { _id: viewer._id };
   }
   return User.find(query)
-    .select('name email role teamId designation isActive jiraAccountId githubUsername callsAgentId employeeId')
+    .select('name email role teamId shiftId designation isActive jiraAccountId githubUsername callsAgentId employeeId')
     .populate('teamId', 'name leadUserId')
     .sort({ name: 1 })
     .lean();

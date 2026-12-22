@@ -57,10 +57,8 @@ const geofenceSessionSchema = new mongoose.Schema(
       configVersion: { type: String, default: null },
     },
 
-    /** Latest GPS reading received from the client */
+    /** How far away the last reading was. The position itself is not kept: nothing needs it. */
     latestLocation: {
-      latitude:   { type: Number, default: null },
-      longitude:  { type: Number, default: null },
       accuracy:   { type: Number, default: null },
       distance:   { type: Number, default: null },
       recordedAt: { type: Date,   default: null },

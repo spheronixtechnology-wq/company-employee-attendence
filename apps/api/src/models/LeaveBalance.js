@@ -27,6 +27,10 @@ const leaveBalanceSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    // allocated = carriedForward + earned so far (full quota, or monthly accrual) + extra
+    entitlement: { type: Number, default: null, min: 0 }, // the year's full quota for this person
+    carriedForward: { type: Number, default: 0, min: 0 }, // unused days brought from last year
+    extra: { type: Number, default: 0, min: 0 }, // comp-off days earned (and not expired)
   },
   {
     timestamps: true,

@@ -12,11 +12,14 @@ const {
   toDateString,
   finalizeAttendanceCheckout,
   calcAttendanceStatus,
+  autoCloseTimeFor,
 } = require('../utils/dateUtils');
 const { autoSubmitMissingDailyLog } = require('../services/dailyLog.service');
 const { runDailyAbsentMarking, catchUpMissedAbsentRuns } = require('../services/attendanceAbsence.service');
 const { writeAuditLog } = require('../services/audit.service');
-const { emitToUser, emitToManagers, emitToTeam } = require('../socket');
+const { emitToUser } = require('../socket');
+const { tellAbout } = require('../services/liveNotices.service');
+const { forBroadcast } = require('../utils/attendanceBroadcast');
 
 /**
  * Executes 6:30 PM IST automatic checkout for all active accounts.
@@ -29,7 +32,6 @@ const { emitToUser, emitToManagers, emitToTeam } = require('../socket');
 const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
   try {
     const today = getTodayDateString('Asia/Kolkata');
-    const shiftEndLimit = new Date(`${today}T18:30:00.000+05:30`);
 
     // Find all active attendance records for today (checked-in, no checkout yet)
     const activeSessions = await Attendance.find({
@@ -50,7 +52,7 @@ const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
         const user = att.userId;
         if (!user) continue;
 
-        const checkoutTimestamp = shiftEndLimit;
+        const checkoutTimestamp = autoCloseTimeFor(att); // 6:30 PM, or the check-in if it came later
 
         // 1. Auto-close any unended breaks & finalize metrics
         const metrics = finalizeAttendanceCheckout(att, checkoutTimestamp);
@@ -85,21 +87,12 @@ const runShiftEndAutoCheckout = async (referenceDate = new Date()) => {
         });
 
         const teamId = user.teamId?._id || user.teamId;
-        if (teamId) {
-          emitToTeam(teamId, 'attendance:update', {
-            type: 'check_out',
-            userId: user._id,
-            userName: user.name,
-            teamId,
-            attendance: att,
-          });
-        }
-        emitToManagers('attendance:update', {
+        await tellAbout(user, 'attendance:update', {
           type: 'check_out',
           userId: user._id,
           userName: user.name,
           teamId,
-          attendance: att,
+          attendance: forBroadcast(att),
         });
 
         // 5. Audit log
@@ -254,7 +247,7 @@ const runMidnightAutoCheckout = async (referenceDate = new Date()) => {
         if (!user) continue;
 
         // 1. Determine shift end checkout time (18:30:00.000 IST on attendance date)
-        const autoCheckOutTime = new Date(`${att.date}T18:30:00.000+05:30`);
+        const autoCheckOutTime = autoCloseTimeFor(att); // never before the check-in
 
         // 2. Reuse single-source checkout duration & break calculation
         finalizeAttendanceCheckout(att, autoCheckOutTime);
@@ -272,7 +265,7 @@ const runMidnightAutoCheckout = async (referenceDate = new Date()) => {
             logDate: att.date,
           });
         } catch (logErr) {
-          console.warn('[CRON] Daily log auto-submit warning for', user.email || user._id, logErr.message);
+          console.warn('[CRON] Daily log auto-submit warning for', String(user._id), logErr.message);
         }
 
         // 4. Invalidate user active session (forces clean login on next workday)
@@ -305,7 +298,7 @@ const runMidnightAutoCheckout = async (referenceDate = new Date()) => {
       }
     }
 
-    console.log(`[CRON] Auto-checked out ${incomplete.length} employee(s) at midnight:`, autoCheckedOutUsers);
+    console.log(`[CRON] Auto-checked out ${incomplete.length} employee(s) at midnight.`);
     return { processedCount: incomplete.length, autoCheckedOutUsers };
   } catch (err) {
     console.error('[CRON] Midnight auto-checkout job failed:', err);
@@ -358,8 +351,7 @@ const startTemporaryAccessCleanupJob = () => {
  * - Warns once at halfway point (4 minutes).
  * - Auto-checkouts at >= timeoutMinutes with reason HEARTBEAT_TIMEOUT.
  */
-const startPresenceMonitoringJob = () => {
-  cron.schedule('* * * * *', async () => {
+const runPresenceMonitoring = async (now = new Date()) => {
     try {
       // 1. Live authoritative singleton query
       const activeSetting = await AttendanceMethodSetting.getActiveSetting();
@@ -370,8 +362,7 @@ const startPresenceMonitoringJob = () => {
         return;
       }
 
-      const today = getTodayDateString('Asia/Kolkata');
-      const now = new Date();
+      const today = getBusinessDateString(now, 'Asia/Kolkata');
       const currentHourIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false }).format(now);
       const currentIstTime = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Kolkata',
@@ -390,6 +381,7 @@ const startPresenceMonitoringJob = () => {
         date: today,
         checkInTime: { $ne: null },
         checkOutTime: null,
+        checkInMethod: { $ne: 'remote' }, // no signal from the office is expected
       }).populate('userId');
 
       if (!activeSessions || activeSessions.length === 0) {
@@ -480,7 +472,7 @@ const startPresenceMonitoringJob = () => {
 
         // I. State: TIMED_OUT (>= timeoutMinutes)
         if (minutesSinceBaseline >= timeoutMinutes) {
-          const autoCheckOutTime = new Date();
+          const autoCheckOutTime = now;
           finalizeAttendanceCheckout(att, autoCheckOutTime);
           att.status = 'present';
           att.autoCheckedOut = true;
@@ -497,7 +489,7 @@ const startPresenceMonitoringJob = () => {
           att.heartbeatMonitoringGraceUntil = null;
           await att.save();
 
-          console.log(`[CRON] Auto-checked out ${att.userId?.email || att.userId} due to HEARTBEAT_TIMEOUT (${Math.floor(minutesSinceBaseline)}m >= ${timeoutMinutes}m).`);
+          console.log(`[CRON] Auto-checked out ${att.userId?._id || att.userId} due to HEARTBEAT_TIMEOUT (${Math.floor(minutesSinceBaseline)}m >= ${timeoutMinutes}m).`);
 
           await writeAuditLog({
             action: 'AUTO_CHECKOUT_HEARTBEAT_TIMEOUT',
@@ -517,7 +509,10 @@ const startPresenceMonitoringJob = () => {
     } catch (err) {
       console.error('[CRON] Presence monitoring failed:', err.message);
     }
-  });
+};
+
+const startPresenceMonitoringJob = () => {
+  cron.schedule('* * * * *', () => runPresenceMonitoring());
   console.log('✅ Presence monitoring job scheduled (every minute)');
 };
 
@@ -528,7 +523,9 @@ const startPresenceMonitoringJob = () => {
  * feeds carry explicit absences. Holidays are skipped inside runDailyAbsentMarking.
  */
 const startDailyAbsentMarkingJob = () => {
-  cron.schedule('35 18 * * 1-5', async () => {
+  // Every day: each person's own shift decides whether the day is a working day for them
+  // (a Monday–Saturday team is marked on Saturday too). Holidays are skipped for everyone.
+  cron.schedule('35 18 * * *', async () => {
     try {
       const today = getTodayDateString('Asia/Kolkata');
       const result = await runDailyAbsentMarking(today);
@@ -543,7 +540,37 @@ const startDailyAbsentMarkingJob = () => {
     .then((dates) => dates.length && console.log('[startup] Absence marking caught up:', dates))
     .catch((err) => console.error('[startup] Absence catch-up error:', err.message));
 
-  console.log('✅ EOD absence marking job scheduled (Mon-Fri at 6:35 PM IST)');
+  console.log('✅ EOD absence marking job scheduled (daily at 6:35 PM IST, per-person working days)');
+};
+
+/**
+ * Job 6: Leave rules
+ * 00:15 IST daily: monthly accrual (changes only on the 1st) and expiry of unused comp-offs.
+ */
+const startLeaveRulesJob = () => {
+  const run = async () => {
+    const rules = require('../services/leaveRules.service');
+    const accrual = await rules.recalcAccruals();
+    const comp = await rules.expireCompOffs();
+    if (accrual.updated || comp.removed) console.log('[CRON] Leave rules:', { accrual, comp });
+  };
+  cron.schedule('15 0 * * *', () => run().catch((err) => console.error('[CRON] Leave rules failed:', err.message)), { timezone: 'Asia/Kolkata' });
+  run().catch((err) => console.error('[startup] Leave rules error:', err.message));
+  console.log('✅ Leave rules job scheduled (daily at 12:15 AM IST)');
+};
+
+/**
+ * Job 7: Privacy
+ * 01:30 IST daily: removes positions and internet addresses from old attendance records, if HR
+ * has set a period on the Privacy screen. Off until then.
+ */
+const startLocationRetentionJob = () => {
+  const run = async () => {
+    const { records } = await require('../services/privacy.service').applyRetention();
+    if (records) console.log(`[CRON] Privacy: location data removed from ${records} old attendance record(s).`);
+  };
+  cron.schedule('30 1 * * *', () => run().catch((err) => console.error('[CRON] Location retention failed:', err.message)), { timezone: 'Asia/Kolkata' });
+  console.log('✅ Location retention job scheduled (daily at 1:30 AM IST, if a period is set)');
 };
 
 /**
@@ -558,6 +585,8 @@ const initCronJobs = () => {
   startTemporaryAccessCleanupJob();
   startPresenceMonitoringJob();
   startDailyAbsentMarkingJob();
+  startLeaveRulesJob();
+  startLocationRetentionJob();
   require('./opsJobs').initOpsJobs(); // Ops Portal (does nothing until switched on in Ops Settings)
   console.log('✅ All cron jobs initialized.');
 };
@@ -572,5 +601,6 @@ module.exports = {
   runMidnightAutoCheckout,
   startTemporaryAccessCleanupJob,
   startPresenceMonitoringJob,
+  runPresenceMonitoring,
   startDailyAbsentMarkingJob,
 };

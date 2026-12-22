@@ -1,13 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import api from '../lib/api';
+import { errText, fmtDay } from '../ops/opsUi';
+import { askFirst, notify } from '../shared/notify';
 import { Calendar, Plus, Loader2, CheckCircle, XCircle, CalendarDays } from 'lucide-react';
 
 const statusPill = {
-  pending: 'bg-amber-50 text-amber-600',
-  approved: 'bg-emerald-50 text-emerald-600',
-  rejected: 'bg-rose-50 text-rose-600',
+  pending: 'bg-amber-50 text-amber-800',
+  approved: 'bg-emerald-50 text-emerald-800',
+  rejected: 'bg-rose-50 text-rose-700',
+  cancelled: 'bg-slate-100 text-slate-700',
 };
+const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
+const period = (from, to) => (from === to ? fmtDay(from) : `${fmtDay(from)} to ${fmtDay(to)}`);
 
 export default function LeavePage() {
   const [balances, setBalances] = useState([]);
@@ -16,7 +21,33 @@ export default function LeavePage() {
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
-  const { register, handleSubmit, reset, formState: { errors } } = useForm();
+  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm();
+  const [count, setCount] = useState(null); // how many days this request would take
+  const [startDate, endDate] = watch(['startDate', 'endDate']);
+
+  useEffect(() => {
+    setCount(null);
+    if (!startDate || !endDate || endDate < startDate) return undefined;
+    let current = true;
+    api.get('/employee/leave/days', { params: { startDate, endDate } }).then((res) => current && setCount(res.data.data)).catch(() => {});
+    return () => { current = false; };
+  }, [startDate, endDate]);
+
+  const closeForm = () => {
+    setShowForm(false);
+    reset(); // the next request starts empty
+  };
+
+  const cancel = async (request) => {
+    if (!(await askFirst(`Cancel your leave request for ${period(request.startDate, request.endDate)}?`, { yes: 'Cancel request', no: 'Keep it' }))) return;
+    try {
+      await api.post(`/employee/leave/${request._id}/cancel`);
+      notify.success('Your leave request was cancelled.');
+    } catch (err) {
+      notify.error(errText(err));
+    }
+    fetchData();
+  };
 
   const fetchData = async () => {
     try {
@@ -56,11 +87,10 @@ export default function LeavePage() {
     try {
       await api.post('/employee/leave/apply', data);
       setMessage({ type: 'success', text: 'Leave request submitted successfully!' });
-      setShowForm(false);
-      reset();
+      closeForm();
       fetchData();
     } catch (err) {
-      setMessage({ type: 'error', text: err.response?.data?.message || 'Failed to apply for leave.' });
+      setMessage({ type: 'error', text: errText(err) });
     } finally {
       setSubmitting(false);
     }
@@ -96,7 +126,7 @@ export default function LeavePage() {
           </div>
           <button
             id="apply-leave-btn"
-            onClick={() => setShowForm(!showForm)}
+            onClick={() => (showForm ? closeForm() : setShowForm(true))}
             className="btn-primary"
           >
             <Plus size={16} /> Apply
@@ -144,12 +174,12 @@ export default function LeavePage() {
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="label text-xs !mb-0">Leave Type *</label>
+                    <label htmlFor="leave-leaveTypeId" className="label text-xs !mb-0">Leave Type *</label>
                     {errors.leaveTypeId && (
                       <span className="text-[11px] text-rose-500 font-medium">{errors.leaveTypeId.message}</span>
                     )}
                   </div>
-                  <select
+                  <select id="leave-leaveTypeId"
                     className={`input text-sm ${errors.leaveTypeId ? 'border-rose-300 focus:ring-rose-300' : ''}`}
                     {...register('leaveTypeId', { required: 'Please select a leave type' })}
                   >
@@ -165,12 +195,12 @@ export default function LeavePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="label text-xs !mb-0">Start Date *</label>
+                      <label htmlFor="leave-startDate" className="label text-xs !mb-0">Start Date *</label>
                       {errors.startDate && (
                         <span className="text-[11px] text-rose-500 font-medium">{errors.startDate.message}</span>
                       )}
                     </div>
-                    <input
+                    <input id="leave-startDate"
                       type="date"
                       className={`input text-sm ${errors.startDate ? 'border-rose-300 focus:ring-rose-300' : ''}`}
                       {...register('startDate', { required: 'Start date is required' })}
@@ -178,12 +208,12 @@ export default function LeavePage() {
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="label text-xs !mb-0">End Date *</label>
+                      <label htmlFor="leave-endDate" className="label text-xs !mb-0">End Date *</label>
                       {errors.endDate && (
                         <span className="text-[11px] text-rose-500 font-medium">{errors.endDate.message}</span>
                       )}
                     </div>
-                    <input
+                    <input id="leave-endDate"
                       type="date"
                       className={`input text-sm ${errors.endDate ? 'border-rose-300 focus:ring-rose-300' : ''}`}
                       {...register('endDate', {
@@ -197,12 +227,12 @@ export default function LeavePage() {
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="label text-xs !mb-0">Reason *</label>
+                    <label htmlFor="leave-reason" className="label text-xs !mb-0">Reason *</label>
                     {errors.reason && (
                       <span className="text-[11px] text-rose-500 font-medium">{errors.reason.message}</span>
                     )}
                   </div>
-                  <textarea
+                  <textarea id="leave-reason"
                     className={`input text-sm resize-none ${errors.reason ? 'border-rose-300 focus:ring-rose-300' : ''}`}
                     rows={3}
                     placeholder="Briefly describe your reason..."
@@ -213,11 +243,18 @@ export default function LeavePage() {
                   />
                 </div>
 
+                {count && (
+                  <p role="status" className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                    {count.days ? `This takes ${days(count.days)} from your balance.` : 'These days are already days off, so you don’t need leave.'}
+                    {count.days > 0 && count.daysOff.length > 0 && !count.countsDaysOff && ` ${days(count.daysOff.length)} off in between ${count.daysOff.length === 1 ? 'is' : 'are'} not counted.`}
+                  </p>
+                )}
+
                 <div className="flex gap-3 pt-1">
                   <button
                     type="submit"
                     id="submit-leave-request-btn"
-                    disabled={submitting}
+                    disabled={submitting || count?.days === 0}
                     className="btn-primary flex-1 py-2.5 flex items-center justify-center gap-2 font-medium"
                   >
                     {submitting && <Loader2 size={16} className="animate-spin" />}
@@ -225,7 +262,7 @@ export default function LeavePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowForm(false)}
+                    onClick={closeForm}
                     className="btn-ghost flex-1 py-2.5"
                   >
                     Cancel
@@ -247,10 +284,12 @@ export default function LeavePage() {
                 <div key={req._id} className="flex items-start justify-between p-3 rounded-2xl border border-violet-50 bg-white/70 hover:bg-white hover:shadow-[0_6px_18px_-8px_rgba(139,92,246,0.35)] transition-all">
                   <div>
                     <p className="text-sm font-bold text-slate-800">{req.leaveTypeId?.name}</p>
-                    <p className="text-xs text-slate-500 mt-0.5 font-medium font-mono">{req.startDate} → {req.endDate} ({req.totalDays} day{req.totalDays > 1 ? 's' : ''})</p>
-                    <p className="text-xs text-slate-400 mt-0.5">{req.reason}</p>
+                    <p className="text-xs text-slate-600 mt-0.5 font-medium">{period(req.startDate, req.endDate)} · {days(req.totalDays)}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">{req.reason}</p>
+                    {(req.overrideReason || req.decisionNote) && <p className="mt-1 text-xs font-medium text-slate-800">{req.status === 'rejected' ? 'Why it was rejected' : 'Note'}: {req.overrideReason || req.decisionNote}</p>}
+                    {req.status === 'pending' && <button type="button" onClick={() => cancel(req)} className="mt-1 min-h-[36px] text-xs font-semibold text-rose-700 underline">Cancel request</button>}
                   </div>
-                  <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full capitalize flex-shrink-0 ${statusPill[req.status] || 'bg-slate-100 text-slate-600'}`}>
+                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full capitalize flex-shrink-0 ${statusPill[req.status] || 'bg-slate-100 text-slate-600'}`}>
                     {req.status}
                   </span>
                 </div>

@@ -7,7 +7,8 @@ import {
   Calendar, ChevronRight, Filter, Smartphone, Trash2, AlertTriangle, ShieldAlert
 } from 'lucide-react';
 import EmployeeProfileModal from '../components/EmployeeProfileModal';
-import EmployeeCreationModal from '../components/EmployeeCreationModal';
+import EmployeeCreationModal from '../shared/EmployeeCreationModal';
+import { askFirst, notify } from '../shared/notify';
 
 export default function EmployeesPage() {
   const navigate = useNavigate();
@@ -24,6 +25,7 @@ export default function EmployeesPage() {
   const [showEditForm, setShowEditForm] = useState(false);
   const [editUser, setEditUser] = useState(null);
   const [form, setForm] = useState({ name: '', email: '', employeeId: '', password: '', role: 'employee', teamId: '', designation: '', phone: '' });
+  const [shifts, setShifts] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -51,6 +53,10 @@ export default function EmployeesPage() {
   useEffect(() => {
     fetchData();
   }, [search]);
+
+  useEffect(() => {
+    api.get('/calendar/hours').then((res) => setShifts(res.data.data.shifts || [])).catch(() => {});
+  }, []);
 
   // Client-side filtering for team, role, and live status
   const filteredEmployees = useMemo(() => {
@@ -93,7 +99,9 @@ export default function EmployeesPage() {
     setMessage(null);
     try {
       if (editUser) {
-        await api.patch(`/admin/users/${editUser._id}`, form);
+        const { shiftId, ...details } = form;
+        await api.patch(`/admin/users/${editUser._id}`, details);
+        if (shiftId !== (editUser.shiftId || '')) await api.put(`/calendar/users/${editUser._id}/shift`, { shiftId: shiftId || null });
         setMessage({ type: 'success', text: 'User updated successfully.' });
       } else {
         await api.post('/admin/users', form);
@@ -113,8 +121,11 @@ export default function EmployeesPage() {
 
   const toggleActive = async (user, e) => {
     if (e) e.stopPropagation();
+    // They are signed out at once and cannot check in, so a wrong click on a small icon must not do it.
+    if (user.isActive && !(await askFirst(`Deactivate ${user.name}? They are signed out now and cannot log in or check in until you activate them again.`, { yes: 'Deactivate' }))) return;
     try {
       await api.patch(`/admin/users/${user._id}`, { isActive: !user.isActive });
+      notify.success(`${user.name} is now ${user.isActive ? 'deactivated' : 'active'}.`);
       fetchData();
     } catch (err) {
       setMessage({ type: 'error', text: 'Failed to update user status.' });
@@ -154,6 +165,7 @@ export default function EmployeesPage() {
       teamId: user.teamId?._id || user.teamId || '',
       designation: user.designation || '',
       phone: user.phone || '',
+      shiftId: user.shiftId || '',
     });
     setShowPassword(false);
     setShowEditForm(true);
@@ -369,7 +381,7 @@ export default function EmployeesPage() {
           message.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
         }`}>
           <span>{message.text}</span>
-          <button onClick={() => setMessage(null)} className="text-slate-400 hover:text-slate-600 p-0.5"><X size={14} /></button>
+          <button aria-label="Close" onClick={() => setMessage(null)} className="text-slate-400 hover:text-slate-600 p-0.5"><X size={14} /></button>
         </div>
       )}
 
@@ -386,15 +398,15 @@ export default function EmployeesPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
           {search && (
-            <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <button aria-label="Clear the search" onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
               <X size={14} />
             </button>
           )}
         </div>
 
         {/* Team Filter */}
-        <div className="flex items-center gap-2">
-          <select
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Team"
             value={teamFilter}
             onChange={(e) => setTeamFilter(e.target.value)}
             className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-violet-400 cursor-pointer"
@@ -406,7 +418,7 @@ export default function EmployeesPage() {
           </select>
 
           {/* Role Filter */}
-          <select
+          <select aria-label="Role"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-violet-400 cursor-pointer"
@@ -417,7 +429,7 @@ export default function EmployeesPage() {
           </select>
 
           {/* Status Filter */}
-          <select
+          <select aria-label="Status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-violet-400 cursor-pointer"
@@ -503,28 +515,21 @@ export default function EmployeesPage() {
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="text-sm font-extrabold text-slate-900 truncate group-hover:text-violet-600 transition-colors leading-tight">
+                          <h3 className="text-sm font-extrabold text-slate-900 break-words group-hover:text-violet-600 transition-colors leading-tight">
                             {emp.name}
                           </h3>
-                          {emp.employeeId && (
-                            <span className="font-mono text-[10px] font-bold text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded border border-violet-200 flex-shrink-0">
-                              #{emp.employeeId}
-                            </span>
-                          )}
                         </div>
                         <p className="text-[11px] text-slate-500 truncate mt-0.5">
                           {emp.designation || 'Team Member'}
                         </p>
                       </div>
                     </div>
-
-                    <div className="flex-shrink-0">
-                      {getStatusBadge(emp)}
-                    </div>
                   </div>
 
                   {/* Team & Role Pills */}
                   <div className="flex flex-wrap items-center gap-1.5 mt-3.5">
+                    {getStatusBadge(emp)}
+                    {emp.employeeId && <span className="rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 font-mono text-[10px] font-bold text-violet-700">#{emp.employeeId}</span>}
                     <span className="px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200 text-[10px] font-bold">
                       Team: {emp.teamId?.name || 'Unassigned'}
                     </span>
@@ -596,30 +601,30 @@ export default function EmployeesPage() {
                   </span>
 
                   <div className="flex items-center gap-1">
-                    <button
+                    <button aria-label="Edit User"
                       onClick={(e) => openEdit(emp, e)}
-                      className="p-1.5 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
+                      className="p-2.5 text-slate-500 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
                       title="Edit User"
                     >
-                      <Pencil size={13} />
+                      <Pencil size={15} />
                     </button>
                     <button
                       onClick={(e) => toggleActive(emp, e)}
-                      className={`p-1.5 rounded-lg transition-colors ${
+                      className={`p-2.5 rounded-lg transition-colors ${
                         emp.isActive
-                          ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
-                          : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
+                          ? 'text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                          : 'text-slate-500 hover:text-emerald-600 hover:bg-emerald-50'
                       }`}
                       title={emp.isActive ? 'Deactivate User' : 'Activate User'}
                     >
-                      {emp.isActive ? <UserX size={13} /> : <UserCheck size={13} />}
+                      {emp.isActive ? <UserX size={15} /> : <UserCheck size={15} />}
                     </button>
-                    <button
+                    <button aria-label="Archive User"
                       onClick={(e) => openDelete(emp, e)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                      className="p-2.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                       title="Archive User"
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
@@ -718,34 +723,34 @@ export default function EmployeesPage() {
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
-                          <button
+                          <button aria-label="View 360° Profile & Records"
                             onClick={() => setSelectedMemberId(emp._id)}
-                            className="p-1.5 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
+                            className="p-2.5 text-slate-500 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
                             title="View 360° Profile & Records"
                           >
                             <Eye size={15} />
                           </button>
-                          <button
+                          <button aria-label="Edit User"
                             onClick={(e) => openEdit(emp, e)}
-                            className="p-1.5 text-slate-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                            className="p-2.5 text-slate-500 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
                             title="Edit User"
                           >
                             <Pencil size={14} />
                           </button>
                           <button
                             onClick={(e) => toggleActive(emp, e)}
-                            className={`p-1.5 rounded-lg transition-colors ${
+                            className={`p-2.5 rounded-lg transition-colors ${
                               emp.isActive
-                                ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
-                                : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
+                                ? 'text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                                : 'text-slate-500 hover:text-emerald-600 hover:bg-emerald-50'
                             }`}
                             title={emp.isActive ? 'Deactivate User' : 'Activate User'}
                           >
                             {emp.isActive ? <UserX size={14} /> : <UserCheck size={14} />}
                           </button>
-                          <button
+                          <button aria-label="Archive User"
                             onClick={(e) => openDelete(emp, e)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                            className="p-2.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                             title="Archive User"
                           >
                             <Trash2 size={14} />
@@ -767,16 +772,16 @@ export default function EmployeesPage() {
           <div className="bg-white border border-slate-200 rounded-3xl p-6 w-full max-w-md shadow-2xl animate-slide-up">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-black text-slate-900">Edit User Details</h2>
-              <button onClick={() => setShowEditForm(false)} className="text-slate-400 hover:text-slate-700 p-1"><X size={18} /></button>
+              <button aria-label="Close" onClick={() => setShowEditForm(false)} className="text-slate-400 hover:text-slate-700 p-1"><X size={18} /></button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="label font-bold text-slate-700 mb-1">Full Name *</label>
-                <input className="input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+                <label htmlFor="employeespage-f1" className="label font-bold text-slate-700 mb-1">Full Name *</label>
+                <input id="employeespage-f1" className="input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
               </div>
               <div>
-                <label className="label font-bold text-slate-700 mb-1">Email Address *</label>
-                <input type="email" className="input" required value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
+                <label htmlFor="employeespage-f2" className="label font-bold text-slate-700 mb-1">Email Address *</label>
+                <input id="employeespage-f2" type="email" className="input" required value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -791,8 +796,8 @@ export default function EmployeesPage() {
                 />
               </div>
               <div>
-                <label className="label font-bold text-slate-700 mb-1">Phone Number</label>
-                <input type="tel" className="input" placeholder="+91 98765 43210" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+                <label htmlFor="employeespage-f3" className="label font-bold text-slate-700 mb-1">Phone Number</label>
+                <input id="employeespage-f3" type="tel" className="input" placeholder="+91 98765 43210" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
               </div>
               <div>
                 <label className="label font-bold text-slate-700 mb-1">{editUser ? 'New Password (leave blank to keep current)' : 'Password *'}</label>
@@ -817,24 +822,31 @@ export default function EmployeesPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label font-bold text-slate-700 mb-1">Role *</label>
-                  <select className="input" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
+                  <label htmlFor="employeespage-f4" className="label font-bold text-slate-700 mb-1">Role *</label>
+                  <select id="employeespage-f4" className="input" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
                     <option value="employee">Employee</option>
                     <option value="manager">Manager</option>
                     <option value="admin">Admin</option>
                   </select>
                 </div>
                 <div>
-                  <label className="label font-bold text-slate-700 mb-1">Team</label>
-                  <select className="input" value={form.teamId} onChange={e => setForm({ ...form, teamId: e.target.value })}>
+                  <label htmlFor="employeespage-f5" className="label font-bold text-slate-700 mb-1">Team</label>
+                  <select id="employeespage-f5" className="input" value={form.teamId} onChange={e => setForm({ ...form, teamId: e.target.value })}>
                     <option value="">No Team</option>
                     {teams.map(t => <option key={t._id} value={t._id}>{t.name}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="label font-bold text-slate-700 mb-1">Designation</label>
-                <input className="input" placeholder="e.g. Software Developer, Tech Lead" value={form.designation} onChange={e => setForm({ ...form, designation: e.target.value })} />
+                <label htmlFor="employeespage-f6" className="label font-bold text-slate-700 mb-1">Working hours</label>
+                <select id="employeespage-f6" className="input" value={form.shiftId || ''} onChange={e => setForm({ ...form, shiftId: e.target.value })}>
+                  <option value="">Same as the team</option>
+                  {shifts.filter(s => s.isActive !== false || s._id === form.shiftId).map(s => <option key={s._id} value={s._id}>{s.name}, {s.startTime} to {s.endTime}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="employeespage-f7" className="label font-bold text-slate-700 mb-1">Designation</label>
+                <input id="employeespage-f7" className="input" placeholder="e.g. Software Developer, Tech Lead" value={form.designation} onChange={e => setForm({ ...form, designation: e.target.value })} />
               </div>
               <div className="flex gap-3 pt-3">
                 <button type="submit" disabled={submitting} className="btn bg-violet-600 hover:bg-violet-700 text-white font-bold flex-1 py-2.5 rounded-xl shadow-xs">

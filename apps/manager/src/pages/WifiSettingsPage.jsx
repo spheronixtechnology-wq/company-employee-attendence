@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../lib/api';
+import { notify } from '../shared/notify';
 
 // Helper Haversine distance calculator for on-page simulation
 const calculateDistanceMeters = (lat1, lon1, lat2, lon2) => {
@@ -354,7 +355,7 @@ export default function WifiSettingsPage() {
   // ── 4. Live GPS Location Capture ────────────────────────────────────────────
   const handleDetectGps = () => {
     if (!navigator.geolocation) {
-      return alert('Geolocation is not supported by your browser.');
+      return notify.error('Geolocation is not supported by your browser.');
     }
     setDetectingGps(true);
     setGpsAccuracy(null);
@@ -373,7 +374,7 @@ export default function WifiSettingsPage() {
       },
       (err) => {
         setDetectingGps(false);
-        alert(err.message || 'Failed to detect location. Please ensure location permissions are granted.');
+        notify.error(err.message || 'Failed to detect location. Please ensure location permissions are granted.');
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -382,7 +383,7 @@ export default function WifiSettingsPage() {
   // ── 5. Save Office Location & Network Settings ──────────────────────────────
   const handleSave = async () => {
     if (!form.officeName || form.latitude === '' || form.longitude === '' || !form.radiusMeters) {
-      return alert('Please fill in Office Name, Latitude, Longitude, and Radius.');
+      return notify.error('Please fill in Office Name, Latitude, Longitude, and Radius.');
     }
 
     setSaving(true);
@@ -435,7 +436,7 @@ export default function WifiSettingsPage() {
   // ── 7. Live Check-In Simulator ──────────────────────────────────────────────
   const handleRunSimulation = async () => {
     if (!navigator.geolocation) {
-      return alert('Geolocation is not supported in this browser.');
+      return notify.error('Geolocation is not supported in this browser.');
     }
 
     setSimulating(true);
@@ -477,7 +478,7 @@ export default function WifiSettingsPage() {
       },
       (err) => {
         setSimulating(false);
-        alert('Simulation failed: ' + err.message);
+        notify.error('Simulation failed: ' + err.message);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -610,13 +611,13 @@ export default function WifiSettingsPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-slate-600">Device IP (ipconfig):</span>
                   <span className="font-mono text-xs font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-sm">
-                    {localWifi?.ip || 'Detecting...'}
+                    {localWifi?.ip || (detectingIp ? 'Detecting...' : 'Only with an office server')}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-slate-600">Wi-Fi Subnet:</span>
                   <span className="font-mono text-xs font-bold text-emerald-700 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-sm">
-                    {localWifi?.subnet || 'Detecting...'}
+                    {localWifi?.subnet || (detectingIp ? 'Detecting...' : 'Only with an office server')}
                   </span>
                 </div>
               </div>
@@ -674,7 +675,7 @@ export default function WifiSettingsPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-slate-600">Public IPv4:</span>
                   <span className="font-mono text-xs font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-sm">
-                    {publicIpv4 || 'Detecting...'}
+                    {publicIpv4 || (detectingIp ? 'Detecting...' : 'No IPv4 address')}
                   </span>
                   {isPublicIpv4InAllowedList && (
                     <span className="text-[10px] text-emerald-600 font-semibold">✓</span>
@@ -746,7 +747,7 @@ export default function WifiSettingsPage() {
             </div>
 
             <div className="flex gap-3">
-              <select
+              <select aria-label="Office"
                 className="select flex-1 font-medium text-sm border-slate-200 bg-white text-slate-800 shadow-sm"
                 value={selectedOfficeId}
                 onChange={handleOfficeSelect}
@@ -771,8 +772,8 @@ export default function WifiSettingsPage() {
             {/* Office Name & SSID */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="label text-slate-700 font-semibold">Office Name</label>
-                <input
+                <label htmlFor="wifisettingspage-f1" className="label text-slate-700 font-semibold">Office Name</label>
+                <input id="wifisettingspage-f1"
                   type="text"
                   placeholder="e.g. Main Headquarters"
                   className="input text-sm border-slate-200 bg-white text-slate-900"
@@ -782,8 +783,8 @@ export default function WifiSettingsPage() {
               </div>
 
               <div>
-                <label className="label text-slate-700 font-semibold">Office WiFi Name (SSID)</label>
-                <input
+                <label htmlFor="wifisettingspage-f2" className="label text-slate-700 font-semibold">Office WiFi Name (SSID)</label>
+                <input id="wifisettingspage-f2"
                   type="text"
                   placeholder="e.g. Spheronix-Office-5G"
                   className="input text-sm border-slate-200 bg-white text-slate-900"
@@ -849,7 +850,7 @@ export default function WifiSettingsPage() {
                             You
                           </span>
                         )}
-                        <button
+                        <button aria-label="Remove IP"
                           type="button"
                           onClick={() => handleRemoveIp(ip)}
                           className="text-slate-400 hover:text-rose-600 ml-1 transition-colors"
@@ -929,8 +930,8 @@ export default function WifiSettingsPage() {
             {/* Lat / Lng Inputs */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label text-slate-700 font-semibold">Latitude</label>
-                <input
+                <label htmlFor="wifisettingspage-f3" className="label text-slate-700 font-semibold">Latitude</label>
+                <input id="wifisettingspage-f3"
                   type="number"
                   step="any"
                   placeholder="e.g. 17.4325"
@@ -941,8 +942,8 @@ export default function WifiSettingsPage() {
               </div>
 
               <div>
-                <label className="label text-slate-700 font-semibold">Longitude</label>
-                <input
+                <label htmlFor="wifisettingspage-f4" className="label text-slate-700 font-semibold">Longitude</label>
+                <input id="wifisettingspage-f4"
                   type="number"
                   step="any"
                   placeholder="e.g. 78.3872"
@@ -960,7 +961,7 @@ export default function WifiSettingsPage() {
                 <span className="text-xs font-bold text-primary-700">{form.radiusMeters} meters</span>
               </div>
 
-              <input
+              <input aria-label="Allowed distance in metres"
                 type="range"
                 min="20"
                 max="1000"

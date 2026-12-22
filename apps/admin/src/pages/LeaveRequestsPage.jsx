@@ -6,6 +6,7 @@ import {
   ShieldCheck, FileText
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { useSocket } from '../contexts/SocketContext';
 
 export default function LeaveRequestsPage() {
@@ -255,7 +256,7 @@ export default function LeaveRequestsPage() {
                 onClick={() => setFilter(tab.key)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all flex-shrink-0 ${
                   active
-                    ? 'bg-primary-600 text-white shadow-sm'
+                    ? 'bg-primary-700 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white'
                 }`}
               >
@@ -279,7 +280,7 @@ export default function LeaveRequestsPage() {
           {/* Team dropdown */}
           <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-sm">
             <Filter size={13} className="text-slate-500 flex-shrink-0" />
-            <select
+            <select aria-label="Team"
               value={selectedTeam}
               onChange={(e) => setSelectedTeam(e.target.value)}
               className="bg-transparent text-slate-800 text-xs font-medium outline-none border-none cursor-pointer"
@@ -322,7 +323,7 @@ export default function LeaveRequestsPage() {
           <p className="text-slate-500 text-xs mt-1">
             {search
               ? `No requests matching "${search}"`
-              : `There are no ${filter !== 'all' ? filter : ''} leave requests to display.`}
+              : `There are no ${filter !== 'all' ? `${filter} ` : ''}leave requests to display.`}
           </p>
         </div>
       ) : (
@@ -371,7 +372,7 @@ export default function LeaveRequestsPage() {
                         {req.leaveTypeId?.name || 'Leave'}
                       </span>
                       <span className="font-bold text-slate-900">
-                        {req.startDate} <span className="text-slate-400">→</span> {req.endDate}
+                        {fmtDay(req.startDate)}{req.endDate !== req.startDate && ` to ${fmtDay(req.endDate)}`}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
                         {req.totalDays} {req.totalDays === 1 ? 'day' : 'days'}

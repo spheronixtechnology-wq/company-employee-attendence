@@ -11,7 +11,7 @@ const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000; // 5 minutes max future clock skew
 // employees:read. phone/gender/dob stay here because Frappe's Employee DocType requires
 // gender and date_of_birth, and existing connectors already map all three.
 const EMPLOYEE_STANDARD_FIELDS =
-  '_id employeeId name email companyEmail role phone department designation jobType workLocation officeBranch country teamShift teamId reportingManager gender dob joinedDate isActive deletedAt updatedAt';
+  '_id employeeId name firstName email companyEmail role phone department designation jobType workLocation officeBranch country teamShift teamId reportingManager gender dob joinedDate isActive deletedAt updatedAt';
 // employees:pii:read (additive)
 const EMPLOYEE_PII_FIELDS =
   'middleName lastName currentAddress emergencyContactName emergencyContactRelation emergencyContactNumber avatarUrl';
@@ -37,7 +37,7 @@ function toEmployeeFeedItem(rec, { includePii, credential }) {
   const item = {
     _id: rec._id,
     employeeId: rec.employeeId || null,
-    name: rec.name,
+    name: rec.firstName || rec.name, // connectors join this with middleName and lastName
     email: rec.email,
     companyEmail: rec.companyEmail ?? null,
     role: rec.role,

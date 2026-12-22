@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { getDeviceFingerprint } from '../lib/fingerprint';
 import {
   LogIn, LogOut, Coffee, Timer, FileText, Bell,
@@ -17,7 +18,6 @@ import {
   authenticateBiometric,
   formatWebAuthnError
 } from '../lib/webauthn';
-import { Html5Qrcode } from 'html5-qrcode';
 import QRCode from 'qrcode';
 import { useSocket } from '../contexts/SocketContext';
 import DailyLogModal from '../components/checkout/DailyLogModal';
@@ -100,6 +100,8 @@ const CameraQrScanner = ({
         // Wipe any leftovers from previous attempts
         el.innerHTML = '';
 
+        const { Html5Qrcode } = await import('html5-qrcode'); // only needed when scanning
+        if (isCancelled) return;
         html5QrCode = new Html5Qrcode(scannerId);
         el.__html5QrCode = html5QrCode;
 
@@ -815,7 +817,7 @@ const DeviceStatusCard = ({ deviceStatus, navigate }) => {
 
   const cfg = {
     active:    { dot: 'bg-emerald-400', color: 'text-emerald-500', desc: 'This device is registered and authorized for attendance.' },
-    temporary: { dot: 'bg-amber-400',   color: 'text-amber-500',   desc: `Temporary access expires ${device?.temporaryUntil ? new Date(device.temporaryUntil).toLocaleDateString('en-IN') : 'soon'}.` },
+    temporary: { dot: 'bg-amber-400',   color: 'text-amber-500',   desc: `Temporary access expires ${device?.temporaryUntil ? fmtDay(device.temporaryUntil) : 'soon'}.` },
     pending:   { dot: 'bg-sky-400',    color: 'text-sky-500',    desc: 'Your registration is awaiting admin approval.' },
     registered_other_device: { dot: 'bg-rose-400', color: 'text-rose-500', desc: 'You already have another device registered. Request a replacement to use this one.' },
     pending_other_device: { dot: 'bg-amber-400', color: 'text-amber-500', desc: 'You have a pending registration on another device.' },
@@ -1562,6 +1564,7 @@ export default function EmployeeDashboard() {
 
   const att = dashboard?.attendance;
   const todayAtt = att?.attendance || null;
+  const isRemoteDay = todayAtt?.checkInMethod === 'remote'; // approved work elsewhere: checked in and out in the box at the top
   const isCheckedIn = !!(todayAtt?.checkInTime);
   const isCheckedOut = !!(todayAtt?.checkOutTime);
   const hasActiveBreak = !!(att?.activeBreak);
@@ -2027,7 +2030,7 @@ export default function EmployeeDashboard() {
         onViewModeChange={setViewMode}
         badgeText={`Active Mode: ${activeMethod?.replace('_', ' ').toUpperCase() || 'QR CODE'}`}
         rightActions={
-          <button
+          <button aria-label="Refresh statistics"
             onClick={handleRefreshAll}
             className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 shadow-sm transition-colors"
             title="Refresh statistics"
@@ -2157,7 +2160,7 @@ export default function EmployeeDashboard() {
               {isSuccess ? <CheckCircle size={16} /> : isInfo ? <Info size={16} /> : <AlertTriangle size={16} />}
             </div>
             <span className="flex-1 font-medium mt-0.5 leading-relaxed">{message.text}</span>
-            <button
+            <button aria-label="Close"
               onClick={() => setMessage(null)}
               className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
             >
@@ -2682,7 +2685,7 @@ export default function EmployeeDashboard() {
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-bold text-slate-800 tracking-wide flex items-center gap-2">
                     <span>Attendance Method:</span>
-                    <span className="text-violet-600 uppercase font-mono">{activeMethod?.replace('_', ' ') || 'QR CODE'}</span>
+                    <span className="text-violet-600 uppercase font-mono">{isRemoteDay ? 'Elsewhere, approved' : activeMethod?.replace('_', ' ') || 'QR CODE'}</span>
                   </h3>
                   <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-violet-100/80 text-violet-600 font-medium shadow-[inset_0_1px_2px_rgba(139,92,246,0.15)]">
                     {isCheckedIn ? '🟢 Session Active' : 'Ready to Punch'}
@@ -2812,7 +2815,7 @@ export default function EmployeeDashboard() {
                             You can also tap any method tab above to switch manually.
                           </p>
                         </div>
-                        <button
+                        <button aria-label="Close"
                           type="button"
                           onClick={() => setFallbackBanner(null)}
                           className="text-amber-500 hover:text-amber-800 p-0.5"
@@ -2992,7 +2995,7 @@ export default function EmployeeDashboard() {
                     </div>
                     <div className="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-100 flex items-center gap-2 text-xs text-emerald-600 font-medium">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>Authorized Office Attendance Active</span>
+                      <span>{isRemoteDay ? 'Working elsewhere, with approval' : 'Authorized Office Attendance Active'}</span>
                     </div>
                   </div>
                 )}
@@ -3067,7 +3070,9 @@ export default function EmployeeDashboard() {
                       </span>
                     </div>
 
-                    {!isLogSubmitted ? (
+                    {isRemoteDay ? (
+                      <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">Use <strong>Check out</strong> in the box at the top of this page.</p>
+                    ) : !isLogSubmitted ? (
                       <div>
                         <button
                           id="check-out-btn-blocked"
@@ -3228,7 +3233,7 @@ export default function EmployeeDashboard() {
                         return (
                           <tr key={rec._id || rec.date} className="hover:bg-violet-50/40 transition-colors">
                             <td className="py-3.5 pl-2 font-medium text-slate-800 font-mono align-middle">
-                              {rec.date}
+                              {fmtDay(rec.date)}
                             </td>
                             <td className="py-3.5 align-middle">
                               <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${st.color}`}>
@@ -3311,7 +3316,7 @@ export default function EmployeeDashboard() {
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-2 border-t border-violet-100/70 text-xs text-slate-500">
                   <div className="flex items-center gap-2">
                     <span>Show</span>
-                    <select
+                    <select aria-label="Rows per page"
                       value={historyPageSize}
                       onChange={(e) => {
                         setHistoryPageSize(Number(e.target.value));
@@ -3331,7 +3336,7 @@ export default function EmployeeDashboard() {
                       Page {historyPage} of {totalHistoryPages}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <button
+                      <button aria-label="Previous page"
                         onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                         disabled={historyPage === 1}
                         className="p-1.5 rounded-full bg-white border border-violet-100 text-slate-500 hover:text-violet-600 hover:border-violet-200 hover:shadow-[0_4px_12px_-4px_rgba(139,92,246,0.4)] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
@@ -3339,7 +3344,7 @@ export default function EmployeeDashboard() {
                       >
                         <ChevronLeft size={14} />
                       </button>
-                      <button
+                      <button aria-label="Next page"
                         onClick={() => setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))}
                         disabled={historyPage === totalHistoryPages}
                         className="p-1.5 rounded-full bg-white border border-violet-100 text-slate-500 hover:text-violet-600 hover:border-violet-200 hover:shadow-[0_4px_12px_-4px_rgba(139,92,246,0.4)] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
@@ -3370,7 +3375,7 @@ export default function EmployeeDashboard() {
                   <p className="text-[11px] text-slate-400">Point at the QR code at your office entrance</p>
                 </div>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={() => setShowScanner(false)}
                 className="w-8 h-8 rounded-full bg-slate-100/80 text-slate-400 hover:text-violet-600 hover:bg-violet-50 flex items-center justify-center transition-colors"
               >
@@ -3510,10 +3515,10 @@ export default function EmployeeDashboard() {
                       You were automatically checked out due to presence validation failure. Submit an explanation to request session reactivation.
                     </p>
                     <div className="mb-4 text-left">
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label htmlFor="dashboardpage-f1" className="block text-xs font-bold text-slate-700 mb-1">
                         Reason for leaving premises / silence:
                       </label>
-                      <textarea 
+                      <textarea id="dashboardpage-f1" 
                         value={outOfBoundsReason}
                         onChange={(e) => setOutOfBoundsReason(e.target.value)}
                         className="w-full text-xs p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none"

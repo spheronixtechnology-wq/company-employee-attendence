@@ -13,6 +13,7 @@ import ServicesHubScreen from '../screens/employee/ServicesHubScreen';
 import ProfileScreen from '../screens/employee/ProfileScreen';
 import DiagnosticsScreen from '../screens/employee/DiagnosticsScreen';
 import NotificationsScreen from '../screens/employee/NotificationsScreen';
+import PrivacyNoticeScreen from '../screens/PrivacyNoticeScreen';
 
 export default function EmployeeNavigation() {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -72,6 +73,9 @@ export default function EmployeeNavigation() {
         )}
         {activeTab === 'diagnostic' && (
           <DiagnosticsScreen onBack={handleBack} />
+        )}
+        {activeTab === 'privacy' && (
+          <PrivacyNoticeScreen onBack={handleBack} />
         )}
         {activeTab === 'notifications' && (
           <NotificationsScreen onBack={handleBack} />

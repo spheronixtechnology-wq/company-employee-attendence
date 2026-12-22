@@ -10,23 +10,12 @@ const jwt = require('jsonwebtoken');
 const BiometricCredential = require('../models/BiometricCredential');
 const RegisteredDevice = require('../models/RegisteredDevice');
 const { writeAuditLog } = require('./audit.service');
+const ephemeralStore = require('./ephemeralStore');
 
-// In-memory challenge store: Map<userIdStr, { challenge: string, type: 'registration'|'authentication', expiresAt: number }>
-const challengeStore = new Map();
-
-// In-memory consumed token JTI store: Map<jtiString, expiresAtNumber>
-const consumedJtis = new Map();
-
-// Periodic cleanup every 60s
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, val] of challengeStore.entries()) {
-    if (val.expiresAt < now) challengeStore.delete(key);
-  }
-  for (const [jti, exp] of consumedJtis.entries()) {
-    if (exp < now) consumedJtis.delete(jti);
-  }
-}, 60000).unref();
+// Challenges and used tokens are kept in the database, so they survive a restart and are shared
+// by every API process. MongoDB removes them by itself once they expire.
+const CHALLENGE_MS = 5 * 60 * 1000;
+const challengeKey = (type, userId) => `webauthn:${type}:${userId}`;
 
 const getRpId = (req) => {
   if (process.env.RP_ID) return process.env.RP_ID;
@@ -63,8 +52,9 @@ const getAllowedWebAuthnOrigins = () => {
   const origins = [
     process.env.EXPECTED_ORIGIN,
     process.env.FRONTEND_EMPLOYEE_URL || 'https://employee.spheronixtechnology.in',
-    process.env.FRONTEND_EMPLOYEE_LOCAL_URL || 'http://localhost:3002',
-    'https://localhost:3002', // Local HTTPS for Employee WebAuthn / FIDO2 testing
+    ...(process.env.NODE_ENV === 'production'
+      ? []
+      : [process.env.FRONTEND_EMPLOYEE_LOCAL_URL || 'http://localhost:3002', 'https://localhost:3002']), // HTTPS for passkey testing
   ];
 
   return Array.from(new Set(origins.filter(Boolean)));
@@ -119,22 +109,11 @@ const generateEnrollmentOptionsForUser = async (user, registeredDevice, req) => 
   // WebAuthn L3 hint to prioritize local platform authenticator
   options.hints = ['client-device'];
 
-  console.log('\n--- WEBAUTHN DEBUG (ENROLL) ---');
-  console.log('Headers Origin:', req.headers['origin']);
-  console.log('Headers Referer:', req.headers['referer']);
-  console.log('req.hostname:', req.hostname);
-  console.log('Generated RP_ID:', rpID);
-  console.log('Generated expectedOrigin:', expectedOrigin);
-  console.log('-------------------------------\n');
-
-  challengeStore.set(userIdStr, {
-    challenge: options.challenge,
-    type: 'registration',
-    rpID,
-    expectedOrigin,
-    registeredDeviceId: registeredDevice._id,
-    expiresAt: Date.now() + 300000,
-  });
+  await ephemeralStore.put(
+    challengeKey('registration', userIdStr),
+    { challenge: options.challenge, rpID, expectedOrigin, registeredDeviceId: String(registeredDevice._id) },
+    CHALLENGE_MS
+  );
 
   return options;
 };
@@ -144,14 +123,8 @@ const generateEnrollmentOptionsForUser = async (user, registeredDevice, req) => 
  */
 const verifyEnrollmentResponseForUser = async (user, response, req) => {
   const userIdStr = user._id.toString();
-  const stored = challengeStore.get(userIdStr);
-
-  if (!stored || stored.type !== 'registration' || Date.now() > stored.expiresAt) {
-    challengeStore.delete(userIdStr);
-    throw new Error('Enrollment challenge expired or not found. Please try again.');
-  }
-
-  challengeStore.delete(userIdStr);
+  const stored = await ephemeralStore.take(challengeKey('registration', userIdStr));
+  if (!stored) throw new Error('Enrollment challenge expired or not found. Please try again.');
 
   const verification = await verifyRegistrationResponse({
     response,
@@ -246,12 +219,7 @@ const generateAuthOptionsForUser = async (user, activeDeviceId, req) => {
   // WebAuthn L3 hint to prioritize local platform authenticator
   options.hints = ['client-device'];
 
-  challengeStore.set(userIdStr, {
-    challenge: options.challenge,
-    type: 'authentication',
-    activeDeviceId,
-    expiresAt: Date.now() + 300000,
-  });
+  await ephemeralStore.put(challengeKey('authentication', userIdStr), { challenge: options.challenge }, CHALLENGE_MS);
 
   return options;
 };
@@ -261,14 +229,8 @@ const generateAuthOptionsForUser = async (user, activeDeviceId, req) => {
  */
 const verifyAuthResponseForUser = async (user, response, activeDeviceId, req) => {
   const userIdStr = user._id.toString();
-  const stored = challengeStore.get(userIdStr);
-
-  if (!stored || stored.type !== 'authentication' || Date.now() > stored.expiresAt) {
-    challengeStore.delete(userIdStr);
-    throw new Error('Authentication challenge expired or not found. Please try again.');
-  }
-
-  challengeStore.delete(userIdStr);
+  const stored = await ephemeralStore.take(challengeKey('authentication', userIdStr));
+  if (!stored) throw new Error('Authentication challenge expired or not found. Please try again.');
 
   // Defense-in-depth: find credential for user on this ACTIVE device
   const credential = await BiometricCredential.findOne({
@@ -348,7 +310,7 @@ const verifyAuthResponseForUser = async (user, response, activeDeviceId, req) =>
 /**
  * Verify & Consume Biometric Token at check-in (Single-use replay protection)
  */
-const verifyAndConsumeBiometricToken = (token, expectedUserId) => {
+const verifyAndConsumeBiometricToken = async (token, expectedUserId) => {
   if (!token) return null;
 
   try {
@@ -357,15 +319,11 @@ const verifyAndConsumeBiometricToken = (token, expectedUserId) => {
     if (decoded.purpose !== 'attendance_biometric') return null;
     if (decoded.userId !== expectedUserId.toString()) return null;
 
-    // Check single-use replay protection
-    if (consumedJtis.has(decoded.jti)) {
-      console.warn(`[Replay Attack Blocked] biometricToken jti ${decoded.jti} already consumed!`);
+    // Single use: the first request to record this token wins, even if two arrive together.
+    if (!decoded.jti || !(await ephemeralStore.useOnce(`biometric:${decoded.jti}`, 5 * 60 * 1000))) {
+      console.warn('[Biometric] A check-in token was used twice and refused.');
       return null;
     }
-
-    // Mark as consumed until its expiry
-    const expMs = (decoded.exp || Math.floor(Date.now() / 1000) + 120) * 1000;
-    consumedJtis.set(decoded.jti, expMs);
 
     return decoded;
   } catch (err) {

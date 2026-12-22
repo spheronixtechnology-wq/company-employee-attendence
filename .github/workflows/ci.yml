@@ -46,6 +46,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Shared screens are in sync with apps/shared-ui
+        run: npm run check:shared-ui
       # Warning only, until the existing files have been formatted once.
       - run: npm run format:check
         continue-on-error: true

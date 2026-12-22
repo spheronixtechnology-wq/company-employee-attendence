@@ -109,7 +109,7 @@ export default function Member360ProfileModal({ visible, member, onClose }) {
         {/* Personal Information */}
         <View style={styles.infoCard}>
           <Text style={styles.sectionTitle}>Personal Information</Text>
-          <View style={styles.infoRow}><Text style={styles.infoLabel}>Full Name</Text><Text style={styles.infoValue}>{[fullMember?.name, fullMember?.middleName, fullMember?.lastName].filter(Boolean).join(' ') || '—'}</Text></View>
+          <View style={styles.infoRow}><Text style={styles.infoLabel}>Full Name</Text><Text style={styles.infoValue}>{fullMember?.fullName || fullMember?.name || '—'}</Text></View>
           <View style={styles.infoRow}><Text style={styles.infoLabel}>Date of Birth</Text><Text style={styles.infoValue}>{fullMember.dob ? new Date(fullMember.dob).toLocaleDateString() : '—'}</Text></View>
           <View style={styles.infoRow}><Text style={styles.infoLabel}>Gender</Text><Text style={styles.infoValue}>{fullMember.gender || '—'}</Text></View>
           <View style={styles.infoRow}><Text style={styles.infoLabel}>Current Address</Text><Text style={styles.infoValue}>{fullMember.currentAddress || '—'}</Text></View>
@@ -388,7 +388,7 @@ export default function Member360ProfileModal({ visible, member, onClose }) {
                 <View style={[styles.activeDot, { backgroundColor: statusColor }]} />
               </View>
               <View style={styles.summaryInfo}>
-                <Text style={styles.summaryName}>{member.name}</Text>
+                <Text style={styles.summaryName}>{member.fullName || member.name}</Text>
                 <Text style={styles.summaryRole}>{member.designation || 'Team Member'}</Text>
                 <Text style={styles.summaryTeam}>{member.teamId?.name || 'Unassigned Team'}</Text>
               </View>

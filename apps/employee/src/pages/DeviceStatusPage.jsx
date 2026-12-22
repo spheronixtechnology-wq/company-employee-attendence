@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { getDeviceFingerprint } from '../lib/fingerprint';
 import { useSocket } from '../contexts/SocketContext';
 import {
@@ -127,7 +128,7 @@ export default function DeviceStatusPage() {
       </div>
 
       <div className="flex items-center gap-3 mb-2">
-        <button onClick={() => navigate('/dashboard')} className="btn-ghost p-2.5">
+        <button aria-label="Back" onClick={() => navigate('/dashboard')} className="btn-ghost p-2.5">
           <ArrowLeft size={18} />
         </button>
         <div>
@@ -161,7 +162,7 @@ export default function DeviceStatusPage() {
             </div>
             <p className="text-sm text-slate-500">
               {statusType === 'active' && 'This device is registered and authorized for attendance.'}
-              {statusType === 'temporary' && `Temporary access until ${device?.temporaryUntil ? new Date(device.temporaryUntil).toLocaleDateString('en-IN') : 'N/A'}`}
+              {statusType === 'temporary' && `Temporary access until ${device?.temporaryUntil ? fmtDay(device.temporaryUntil) : 'N/A'}`}
               {statusType === 'pending' && 'Your device registration is awaiting admin approval.'}
               {statusType === 'none' && 'You have no registered device. Register your mobile phone to mark attendance.'}
             </p>
@@ -176,18 +177,18 @@ export default function DeviceStatusPage() {
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-slate-400">Registered</span>
-              <span className="text-slate-800 font-semibold">{new Date(device.registeredAt).toLocaleDateString('en-IN')}</span>
+              <span className="text-slate-800 font-semibold">{fmtDay(device.registeredAt)}</span>
             </div>
             {device.lastUsedAt && (
               <div className="flex justify-between text-sm">
                 <span className="text-slate-400">Last Used</span>
-                <span className="text-slate-800 font-semibold">{new Date(device.lastUsedAt).toLocaleDateString('en-IN')}</span>
+                <span className="text-slate-800 font-semibold">{fmtDay(device.lastUsedAt)}</span>
               </div>
             )}
             {device.temporaryUntil && (
               <div className="flex justify-between text-sm">
                 <span className="text-slate-400">Access Until</span>
-                <span className="text-amber-600 font-semibold">{new Date(device.temporaryUntil).toLocaleDateString('en-IN')}</span>
+                <span className="text-amber-600 font-semibold">{fmtDay(device.temporaryUntil)}</span>
               </div>
             )}
           </div>
@@ -258,8 +259,8 @@ export default function DeviceStatusPage() {
 
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-2">Reason</label>
-              <select
+              <label htmlFor="devicestatuspage-f1" className="block text-sm font-medium text-slate-700 mb-2">Reason</label>
+              <select id="devicestatuspage-f1"
                 className="input w-full"
                 value={formData.reason}
                 onChange={e => setFormData(p => ({ ...p, reason: e.target.value }))}
@@ -273,8 +274,8 @@ export default function DeviceStatusPage() {
 
             {formData.reason === 'Other reason' && (
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Please describe</label>
-                <textarea
+                <label htmlFor="devicestatuspage-f2" className="block text-sm font-medium text-slate-700 mb-2">Please describe</label>
+                <textarea id="devicestatuspage-f2"
                   className="input w-full min-h-[80px] resize-none"
                   placeholder="Enter your reason..."
                   value={formData.otherReason}
@@ -285,10 +286,10 @@ export default function DeviceStatusPage() {
 
             {showRequestForm === 'temporary' && (
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
+                <label htmlFor="devicestatuspage-f3" className="block text-sm font-medium text-slate-700 mb-2">
                   Requested Until <span className="text-slate-500">(optional — default is end of today)</span>
                 </label>
-                <input
+                <input id="devicestatuspage-f3"
                   type="date"
                   className="input w-full"
                   value={formData.requestedUntil}
@@ -324,7 +325,7 @@ export default function DeviceStatusPage() {
               <div key={req._id} className="flex items-center justify-between p-3 bg-white/70 border border-violet-50 rounded-2xl hover:shadow-[0_6px_18px_-8px_rgba(139,92,246,0.35)] transition-all">
                 <div>
                   <p className="text-sm font-bold text-slate-800 capitalize">{req.requestType.replace('_', ' ')} Request</p>
-                  <p className="text-xs text-slate-400">{new Date(req.createdAt).toLocaleDateString('en-IN')}</p>
+                  <p className="text-xs text-slate-400">{fmtDay(req.createdAt)}</p>
                 </div>
                 <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full capitalize ${
                   req.status === 'approved' ? 'bg-emerald-50 text-emerald-600' :
@@ -339,9 +340,6 @@ export default function DeviceStatusPage() {
 
       {/* How it works */}
       <div className="bg-white/80 backdrop-blur-sm rounded-3xl border border-white/90 p-5 shadow-[0_12px_32px_-14px_rgba(148,163,184,0.45),inset_0_1px_0_rgba(255,255,255,0.9)] lg:col-start-3 lg:row-start-1">
-        <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
-          <Shield size={16} className="text-violet-500" /> How Attendance Works
-        </h3>
         <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
           <Shield size={16} className="text-violet-500" /> How Attendance Works
         </h3>

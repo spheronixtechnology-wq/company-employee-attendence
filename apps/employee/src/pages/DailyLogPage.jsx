@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import {
   FileText,
   CheckCircle,
@@ -250,7 +251,7 @@ export default function DailyLogPage() {
                       {log.logDate?.split('-')[2] || '·'}
                     </div>
                     <div className="space-y-0.5 min-w-0">
-                      <p className="text-sm font-semibold text-slate-800 font-mono">{log.logDate}</p>
+                      <p className="text-sm font-semibold text-slate-800 font-mono">{fmtDay(log.logDate)}</p>
                       <p className="text-xs text-slate-400 truncate max-w-[260px]">
                         {log.documentName || log.taskTitle || log.projectName || 'Document submitted'}
                       </p>

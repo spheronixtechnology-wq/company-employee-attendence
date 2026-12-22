@@ -1,12 +1,6 @@
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
-
-// Ensure daily-logs upload directory exists
-const uploadDailyLogsDir = path.join(__dirname, '..', '..', 'uploads', 'daily-logs');
-if (!fs.existsSync(uploadDailyLogsDir)) {
-  fs.mkdirSync(uploadDailyLogsDir, { recursive: true });
-}
+const { rejectOperators } = require('./rejectOperators');
 
 // Memory Storage configuration for Base64 data conversion
 const storage = multer.memoryStorage();
@@ -86,7 +80,7 @@ const uploadDailyLogDoc = (req, res, next) => {
       }
     }
 
-    next();
+    rejectOperators(req, res, next); // form fields are only readable after multer has run
   });
 };
 
@@ -110,7 +104,7 @@ const uploadAvatarImage = (req, res, next) => {
     if (err) {
       return res.status(400).json({ success: false, message: err.message });
     }
-    next();
+    rejectOperators(req, res, next);
   });
 };
 

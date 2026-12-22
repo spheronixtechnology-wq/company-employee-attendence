@@ -372,7 +372,7 @@ export default function TeamTodayPage() {
           </button>
           <label className="flex items-center gap-1 text-sm text-slate-600">
             <CalendarDays size={16} />
-            <input type="date" className="input py-2" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+            <input aria-label="Date" type="date" className="input py-2" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
           </label>
           <button type="button" className="btn-ghost px-3" onClick={() => setDay(addDays(day, 1))} aria-label="Next day">
             ›

@@ -4,7 +4,9 @@ import {
   RefreshCw, Search, ChevronDown, ChevronUp, User, Globe, Shield, Clock, Calendar
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { useSocket } from '../contexts/SocketContext';
+import { notify, askFirst } from '../shared/notify';
 
 // --- 1. Device Requests Page ---
 export const DeviceRequestsPage = () => {
@@ -153,7 +155,7 @@ export const DeviceRequestsPage = () => {
               onClick={() => setStatusFilter(tab.key)}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all whitespace-nowrap ${
                 statusFilter === tab.key
-                  ? 'bg-primary-600 text-white shadow-sm'
+                  ? 'bg-primary-700 text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
               }`}
             >
@@ -311,7 +313,7 @@ export const DeviceRequestsPage = () => {
                             <Clock size={12} className="text-amber-600" /> Access Until
                           </span>
                           <span className="text-slate-800 font-medium">
-                            {new Date(req.requestedUntil).toLocaleDateString('en-IN')}
+                            {fmtDay(req.requestedUntil)}
                           </span>
                         </div>
                       )}
@@ -356,8 +358,8 @@ export const DeviceRequestsPage = () => {
 
                     {req.requestType === 'temporary' && (
                       <div>
-                        <label className="text-[10px] text-slate-600 mb-0.5 block">Approve Access Until</label>
-                        <input
+                        <label htmlFor="attendancerequestspages-f1" className="text-[10px] text-slate-600 mb-0.5 block">Approve Access Until</label>
+                        <input id="attendancerequestspages-f1"
                           type="date"
                           value={approvedUntils[req._id] || ''}
                           onChange={(e) => setApprovedUntils((prev) => ({ ...prev, [req._id]: e.target.value }))}
@@ -439,7 +441,7 @@ export const OfficeLocationsPage = () => {
 
   const handleSave = async () => {
     if (!form.officeName || !form.latitude || !form.longitude || !form.radiusMeters) {
-      return alert('Office name, latitude, longitude, and radius are required');
+      return notify.error('Office name, latitude, longitude, and radius are required');
     }
     setSaving(true);
     try {
@@ -457,7 +459,7 @@ export const OfficeLocationsPage = () => {
       setDetectedIpInfo(null);
       fetchLocations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to save location');
+      notify.error(err.response?.data?.message || 'Failed to save location');
     } finally {
       setSaving(false);
     }
@@ -482,24 +484,24 @@ export const OfficeLocationsPage = () => {
         });
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to detect current IP');
+      notify.error(err.response?.data?.message || 'Failed to detect current IP');
     } finally {
       setDetectingIp(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this location?')) return;
+    if (!(await askFirst('Delete this office? People can no longer check in there.', { yes: 'Delete' }))) return;
     try {
       await api.delete(`/admin/office-locations/${id}`);
       fetchLocations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete location');
+      notify.error(err.response?.data?.message || 'Failed to delete location');
     }
   };
 
   const autoDetect = () => {
-    if (!navigator.geolocation) return alert('Geolocation is not supported by your browser.');
+    if (!navigator.geolocation) return notify.error('Geolocation is not supported by your browser.');
     setDetecting(true);
     setGpsAccuracy(null);
     navigator.geolocation.getCurrentPosition(
@@ -509,7 +511,7 @@ export const OfficeLocationsPage = () => {
         setDetecting(false);
       },
       (err) => {
-        alert('Failed to detect location. Please ensure location permissions are granted.');
+        notify.error('Failed to detect location. Please ensure location permissions are granted.');
         setDetecting(false);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -554,20 +556,20 @@ export const OfficeLocationsPage = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
             <div>
-              <label className="label">Location Name</label>
-              <input placeholder="e.g. Headquarters" className="input" value={form.officeName} onChange={e => setForm({...form, officeName: e.target.value})} />
+              <label htmlFor="attendancerequestspages-f2" className="label">Location Name</label>
+              <input id="attendancerequestspages-f2" placeholder="e.g. Headquarters" className="input" value={form.officeName} onChange={e => setForm({...form, officeName: e.target.value})} />
             </div>
             <div>
-              <label className="label">Latitude</label>
-              <input type="number" step="any" placeholder="Latitude" className="input" value={form.latitude} onChange={e => setForm({...form, latitude: e.target.value})} />
+              <label htmlFor="attendancerequestspages-f3" className="label">Latitude</label>
+              <input id="attendancerequestspages-f3" type="number" step="any" placeholder="Latitude" className="input" value={form.latitude} onChange={e => setForm({...form, latitude: e.target.value})} />
             </div>
             <div>
-              <label className="label">Longitude</label>
-              <input type="number" step="any" placeholder="Longitude" className="input" value={form.longitude} onChange={e => setForm({...form, longitude: e.target.value})} />
+              <label htmlFor="attendancerequestspages-f4" className="label">Longitude</label>
+              <input id="attendancerequestspages-f4" type="number" step="any" placeholder="Longitude" className="input" value={form.longitude} onChange={e => setForm({...form, longitude: e.target.value})} />
             </div>
             <div>
-              <label className="label">Radius (m)</label>
-              <input type="number" placeholder="Radius (m)" className="input" value={form.radiusMeters} onChange={e => setForm({...form, radiusMeters: e.target.value})} />
+              <label htmlFor="attendancerequestspages-f5" className="label">Radius (m)</label>
+              <input id="attendancerequestspages-f5" type="number" placeholder="Radius (m)" className="input" value={form.radiusMeters} onChange={e => setForm({...form, radiusMeters: e.target.value})} />
             </div>
           </div>
 
@@ -578,8 +580,8 @@ export const OfficeLocationsPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="label">Office WiFi Name (SSID)</label>
-                <input
+                <label htmlFor="attendancerequestspages-f6" className="label">Office WiFi Name (SSID)</label>
+                <input id="attendancerequestspages-f6"
                   placeholder="e.g. Spheronix-Office-5G"
                   className="input"
                   value={form.wifiSsid}
@@ -589,8 +591,8 @@ export const OfficeLocationsPage = () => {
               </div>
 
               <div>
-                <label className="label">Allowed Public IP(s) / CIDR Subnets</label>
-                <input
+                <label htmlFor="attendancerequestspages-f7" className="label">Allowed Public IP(s) / CIDR Subnets</label>
+                <input id="attendancerequestspages-f7"
                   placeholder="e.g. 103.5.135.77, 103.5.135.64/28"
                   className="input font-mono text-xs"
                   value={form.allowedIps}

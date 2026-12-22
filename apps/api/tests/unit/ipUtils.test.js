@@ -2,12 +2,18 @@ const { getClientIp, isIpInAllowedList, maskIp } = require('../../src/utils/ipUt
 
 describe('IP Utilities', () => {
   describe('getClientIp()', () => {
-    it('should extract IP from Cloudflare header (cf-connecting-ip)', () => {
-      const req = {
-        headers: { 'cf-connecting-ip': '203.0.113.5' },
-        ip: '127.0.0.1',
-      };
+    it('ignores a Cloudflare header sent by the phone unless TRUST_CLOUDFLARE is on', () => {
+      const req = { headers: { 'cf-connecting-ip': '203.0.113.5' }, ip: '198.51.100.10' };
+      delete process.env.TRUST_CLOUDFLARE;
+      expect(getClientIp(req)).toBe('198.51.100.10');
+      process.env.TRUST_CLOUDFLARE = 'true';
       expect(getClientIp(req)).toBe('203.0.113.5');
+      delete process.env.TRUST_CLOUDFLARE;
+    });
+
+    it('never trusts an X-Real-IP header from the client (office Wi-Fi spoofing)', () => {
+      const req = { headers: { 'x-real-ip': '103.5.135.77', 'x-forwarded-for': '103.5.135.77' }, ip: '49.36.10.20' };
+      expect(getClientIp(req)).toBe('49.36.10.20');
     });
 
     it('should fallback to req.ip if no proxy headers exist', () => {

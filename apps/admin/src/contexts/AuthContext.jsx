@@ -23,8 +23,8 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
-    setUser(res.data.data.user);
-    return res.data.data.user;
+    if (res.data.data.user) setUser(res.data.data.user); // missing when a second step is needed first
+    return res.data.data;
   };
 
   const logout = async () => {

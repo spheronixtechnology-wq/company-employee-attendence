@@ -15,8 +15,15 @@ const ipaddr = require('ipaddr.js');
 const getClientIp = (req) => {
   if (!req) return 'Unknown IP';
 
-  // Check Cloudflare header first (for Cloudflare Tunnel or Cloudflare CDN proxy)
-  let ip = req.headers ? (req.headers['cf-connecting-ip'] || req.headers['x-real-ip']) : null;
+  // Never read client-supplied headers such as X-Real-IP directly: a phone can send any
+  // value it likes, which would let someone at home "appear" to be on the office Wi-Fi.
+  // CF-Connecting-IP is only honoured when the API sits behind Cloudflare AND the operator
+  // says so (TRUST_CLOUDFLARE=true); otherwise Express's req.ip (trust proxy = 1 hop, i.e.
+  // the address Nginx saw) is the only source.
+  let ip = null;
+  if (process.env.TRUST_CLOUDFLARE === 'true' && req.headers) {
+    ip = req.headers['cf-connecting-ip'] || null;
+  }
 
   // Primary: Express computed req.ip via trust proxy
   if (!ip) {

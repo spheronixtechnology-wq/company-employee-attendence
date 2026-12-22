@@ -8,9 +8,11 @@ const adminIntegrationController = require('../controllers/adminIntegration.cont
 const authenticate = require('../middleware/authenticate');
 const authorize = require('../middleware/authorize');
 const requireStepUp = require('../middleware/requireStepUp');
+const requirePermission = require('../middleware/requirePermission');
 
 const isAdmin = [authenticate, authorize('admin')];
 const isAdminOrManager = [authenticate, authorize('admin', 'manager')];
+const canEditSettings = [...isAdminOrManager, requirePermission('canManageCompanySettings')];
 
 router.get('/status', adminController.getStatus);
 router.get('/dashboard', isAdmin, adminController.getDashboard);
@@ -26,14 +28,17 @@ router.post('/teams', isAdmin, adminController.createTeam);
 router.patch('/teams/:id', isAdmin, adminController.updateTeam);
 router.delete('/teams/:id', isAdmin, adminController.deleteTeam);
 router.post('/users', isAdmin, adminController.createUser);
+router.post('/users/:id/send-invite', isAdmin, adminController.resendInvite);
+router.get('/email/status', isAdmin, adminController.getEmailStatus);
+router.post('/email/test', isAdmin, adminController.sendTestEmail);
 router.patch('/users/:id', isAdmin, adminController.updateUser);
 router.delete('/users/:id', isAdmin, adminController.deleteUser);
 
 // Office Locations
 router.get('/office-locations', isAdminOrManager, adminController.getOfficeLocations);
-router.post('/office-locations', isAdminOrManager, adminController.createOfficeLocation);
-router.patch('/office-locations/:id', isAdminOrManager, adminController.updateOfficeLocation);
-router.delete('/office-locations/:id', isAdminOrManager, adminController.deleteOfficeLocation);
+router.post('/office-locations', canEditSettings, adminController.createOfficeLocation);
+router.patch('/office-locations/:id', canEditSettings, adminController.updateOfficeLocation);
+router.delete('/office-locations/:id', canEditSettings, adminController.deleteOfficeLocation);
 router.get('/current-ip', isAdminOrManager, adminController.getCurrentIp);
 
 // Device Requests
@@ -45,8 +50,8 @@ router.post('/manual-attendance/:id/decision', isAdmin, managerController.handle
 
 // Attendance Method Settings
 router.get('/attendance-method/active', isAdminOrManager, adminController.getActiveAttendanceMethod);
-router.patch('/attendance-method/switch', isAdminOrManager, adminController.switchAttendanceMethod);
-router.patch('/attendance-method/heartbeat', isAdminOrManager, adminController.toggleHeartbeatMonitoring);
+router.patch('/attendance-method/switch', canEditSettings, adminController.switchAttendanceMethod);
+router.patch('/attendance-method/heartbeat', canEditSettings, adminController.toggleHeartbeatMonitoring);
 
 // Manager Permissions & MFA
 router.get('/manager-permissions', isAdmin, adminController.getManagerPermissions);

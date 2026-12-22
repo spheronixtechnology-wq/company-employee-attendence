@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { useSocket } from '../contexts/SocketContext';
+import { notify } from '../shared/notify';
 
 const methods = [
   {
@@ -92,7 +93,7 @@ export default function AttendanceMethodPage() {
       });
       setTimeout(() => setFeedbackMessage(null), 4000);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to switch attendance method');
+      notify.error(err.response?.data?.message || 'Failed to switch attendance method');
     } finally {
       setSwitching(false);
     }
@@ -117,7 +118,7 @@ export default function AttendanceMethodPage() {
       });
       setTimeout(() => setFeedbackMessage(null), 4500);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to toggle heartbeat monitoring');
+      notify.error(err.response?.data?.message || 'Failed to toggle heartbeat monitoring');
     } finally {
       setTogglingHeartbeat(false);
     }
@@ -220,6 +221,7 @@ export default function AttendanceMethodPage() {
             <button
               type="button"
               id="toggle-heartbeat-monitoring-btn"
+              aria-label="Heartbeat checking"
               disabled={togglingHeartbeat}
               onClick={handleToggleHeartbeat}
               className={`relative inline-flex h-8 w-15 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-50 ${

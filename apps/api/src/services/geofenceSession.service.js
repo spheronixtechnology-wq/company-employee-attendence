@@ -19,9 +19,8 @@
 const crypto = require('crypto');
 const GeofenceSession    = require('../models/GeofenceSession');
 const GeofenceAlertEvent = require('../models/GeofenceAlertEvent');
-const Attendance         = require('../models/Attendance');
 const OfficeLocation     = require('../models/OfficeLocation');
-const { isWithinGeofence } = require('../utils/haversine');
+const { nearestOffice } = require('../utils/officeDistance');
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 
@@ -104,8 +103,6 @@ async function createSession(employeeId, attendanceId, officeConfig, locationDat
       configVersion: String(officeConfig._id)  || null,
     },
     latestLocation: {
-      latitude:   locationData.lat,
-      longitude:  locationData.lng,
       accuracy:   locationData.accuracy,
       distance:   locationData.distance,
       recordedAt: now,
@@ -153,8 +150,6 @@ async function updateLatestLocation(sessionId, locationData) {
     { sessionId, status: 'ACTIVE' },
     {
       $set: {
-        'latestLocation.latitude':   locationData.lat,
-        'latestLocation.longitude':  locationData.lng,
         'latestLocation.accuracy':   locationData.accuracy,
         'latestLocation.distance':   locationData.distance,
         'latestLocation.recordedAt': now,
@@ -209,8 +204,6 @@ async function progressAlertIfDue(session, locationData) {
       $set: {
         'alertState.currentLevel': nextLevel,
         'alertState.lastAlertAt':  now,
-        'latestLocation.latitude':   locationData.lat,
-        'latestLocation.longitude':  locationData.lng,
         'latestLocation.accuracy':   locationData.accuracy,
         'latestLocation.distance':   locationData.distance,
         'latestLocation.recordedAt': now,
@@ -247,7 +240,7 @@ async function progressAlertIfDue(session, locationData) {
       radius:       session.configuredLocation.radiusMeters,
       sentAt:       now,
     });
-    console.log(`[GeofenceSession] ${updated.sessionId} → Alert ${nextLevel} (${Math.round(locationData.distance)}m / ${session.configuredLocation.radiusMeters}m)`);
+    console.log(`[GeofenceSession] ${updated.sessionId} → Alert ${nextLevel}`);
   } catch (err) {
     if (err.code === 11000) {
       // Duplicate key: alert event already exists — expected under concurrency, safe to ignore
@@ -331,14 +324,14 @@ async function cancelSession(employeeId, attendanceId) {
  * Mark session AUTO_CHECKED_OUT.
  * Called after the geofence-triggered auto-checkout has been validated and executed.
  */
-async function markAutoCheckedOut(sessionId) {
+async function markAutoCheckedOut(attendanceId) {
   const result = await GeofenceSession.findOneAndUpdate(
-    { sessionId, status: 'ACTIVE' },
+    { attendanceId, status: 'ACTIVE' },
     { $set: { status: 'AUTO_CHECKED_OUT', resolvedAt: new Date() } },
     { new: true }
   );
   if (result) {
-    console.log(`[GeofenceSession] ${sessionId} AUTO_CHECKED_OUT`);
+    console.log(`[GeofenceSession] ${result.sessionId} AUTO_CHECKED_OUT`);
   }
   return result;
 }
@@ -346,34 +339,37 @@ async function markAutoCheckedOut(sessionId) {
 // ── Auto-checkout validation ──────────────────────────────────────────────────
 
 /**
- * Full revalidation before executing a geofence-triggered auto-checkout.
- * The backend is the authority — a stale frontend timer cannot cause an incorrect checkout.
+ * Is it true that this person has left? The phone reports a position, the website reports a warning
+ * whose countdown is over. Either is checked here before the day is closed: a report can be wrong
+ * (the phone watches one office, but there may be several), or it can be old (a phone without
+ * network keeps it and sends it later, perhaps the next morning).
  *
- * Returns { ok: true, session, attendance } or { ok: false, reason: string }.
+ * The position itself still comes from the phone, so a changed phone could invent one.
+ *
+ * Returns { ok: true, distanceMeters } or { ok: false, reason }.
  */
-async function validateAutoCheckout(sessionId, attendanceId) {
-  // 1. Session must exist and be ACTIVE
-  const session = await GeofenceSession.findOne({ sessionId });
-  if (!session)                              return { ok: false, reason: 'session_not_found' };
-  if (session.status !== 'ACTIVE')           return { ok: false, reason: 'session_not_active' };
-  if (session.alertState.currentLevel < 5)   return { ok: false, reason: 'level_not_5' };
+async function checkDeparture({ attendance, sessionId, lat, lng, accuracy, timestamp }) {
+  if ((attendance.breaks || []).some((b) => !b.endedAt)) return { ok: false, reason: 'on_a_break' };
 
-  // 2. Grace period must have expired
-  const now    = new Date();
-  const endsAt = session.alertState.gracePeriodEndsAt;
-  if (!endsAt || now < new Date(endsAt))     return { ok: false, reason: 'grace_not_expired' };
+  const openedAt = Math.max(new Date(attendance.checkInTime).getTime(), new Date(attendance.reactivatedAt || 0).getTime());
+  if (timestamp !== undefined && new Date(timestamp).getTime() < openedAt) return { ok: false, reason: 'too_old' };
 
-  // 3. Attendance must still be open
-  const attendance = await Attendance.findById(session.attendanceId);
-  if (!attendance)                           return { ok: false, reason: 'attendance_not_found' };
-  if (attendance.checkOutTime)               return { ok: false, reason: 'already_checked_out' };
-
-  // 4. AttendanceId must match (cross-session safety check)
-  if (attendanceId && String(session.attendanceId) !== String(attendanceId)) {
-    return { ok: false, reason: 'attendance_mismatch' };
+  if (lat !== undefined && lng !== undefined) {
+    const offices = await OfficeLocation.find({ status: 'active' }).lean();
+    const { office, geo } = nearestOffice(offices, lat, lng, accuracy ?? 0);
+    if (!office) return { ok: false, reason: 'no_office' };
+    if (geo.error) return { ok: false, reason: 'no_position' };
+    return geo.outside ? { ok: true, distanceMeters: geo.distanceMeters } : { ok: false, reason: 'at_an_office' };
   }
 
-  return { ok: true, session, attendance };
+  if (!sessionId) return { ok: false, reason: 'no_position' };
+  const session = await GeofenceSession.findOne({ sessionId: String(sessionId), attendanceId: attendance._id, employeeId: attendance.userId }).lean();
+  if (!session) return { ok: false, reason: 'session_not_found' };
+  if (session.status !== 'ACTIVE') return { ok: false, reason: 'session_not_active' };
+  if (session.insideConfirmationCount > 0) return { ok: false, reason: 'returning' };
+  const endsAt = session.alertState.gracePeriodEndsAt;
+  if (session.alertState.currentLevel < 5 || !endsAt || Date.now() < new Date(endsAt).getTime()) return { ok: false, reason: 'grace_not_expired' };
+  return { ok: true, distanceMeters: session.latestLocation?.distance ?? null };
 }
 
 // ── Session restore payload (GET endpoint) ────────────────────────────────────
@@ -399,7 +395,8 @@ async function getSessionRestorePayload(employeeId, attendanceId) {
     : null;
 
   const graceExpired = endsAt ? now >= endsAt : false;
-  const activeOffice = await OfficeLocation.findOne({ status: 'active' }).lean();
+  // The office this session was measured against, with its radius as it is set today
+  const activeOffice = await OfficeLocation.findOne({ _id: session.configuredLocation.configVersion, status: 'active' }).lean();
   const dynamicRadius = activeOffice?.radiusMeters ?? session.configuredLocation?.radiusMeters ?? null;
 
   return {
@@ -428,8 +425,9 @@ async function getSessionRestorePayload(employeeId, attendanceId) {
  * processLocationUpdate
  *
  * Main state machine. Called on every presence ping.
- * Fetches the active OfficeLocation, calculates the GPS zone,
- * and transitions the geofence session accordingly.
+ * Compares the position with every active office, calculates the GPS zone for the nearest one,
+ * and transitions the geofence session accordingly. The position itself is not stored, only
+ * the distance.
  *
  * @param {Object} params
  * @param {ObjectId} params.employeeId
@@ -441,22 +439,14 @@ async function getSessionRestorePayload(employeeId, attendanceId) {
  * @returns {Object} Response payload for the client
  */
 async function processLocationUpdate({ employeeId, attendanceId, lat, lng, accuracy }) {
-  // ── STEP 1: Load active office location ──────────────────────────────────
-  const office = await OfficeLocation.findOne({ status: 'active' });
+  // ── STEP 1: The active office this position is nearest to ─────────────────
+  const offices = await OfficeLocation.find({ status: 'active' }).lean();
+  const { office, geo: geoResult } = nearestOffice(offices, lat ?? NaN, lng ?? NaN, accuracy ?? 0);
 
-  if (!office || !office.latitude || !office.longitude) {
+  // ── STEP 2: Is there an office, and is the position usable? ───────────────
+  if (!office) {
     return { geofenceStatus: 'UNCONFIGURED', currentAlertLevel: 0, isOutOfBounds: false };
   }
-
-  // ── STEP 2: Calculate geofence (reuse existing accuracy-aware haversine) ─
-  const geoResult = isWithinGeofence(
-    lat,
-    lng,
-    office.latitude,
-    office.longitude,
-    office.radiusMeters ?? 100,
-    accuracy ?? 0
-  );
 
   if (geoResult.error) {
     // Invalid coordinates or accuracy — treat as LOCATION_UNAVAILABLE
@@ -473,8 +463,6 @@ async function processLocationUpdate({ employeeId, attendanceId, lat, lng, accur
   const zone             = determineZone(effectiveDistance, office.radiusMeters ?? 100);
 
   const locationData = {
-    lat,
-    lng,
     accuracy: accuracy ?? 0,
     distance: rawDistance,
   };
@@ -629,7 +617,7 @@ async function processLocationUpdate({ employeeId, attendanceId, lat, lng, accur
 module.exports = {
   processLocationUpdate,
   getSessionRestorePayload,
-  validateAutoCheckout,
+  checkDeparture,
   cancelSession,
   markAutoCheckedOut,
   getActiveSession,

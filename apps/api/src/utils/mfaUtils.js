@@ -59,20 +59,28 @@ function generateTOTP(secretBase32, timeStep = 30, forTime = Date.now()) {
  * window = 1 allows +/- 30s drift (covers past 30s, current 30s, next 30s).
  */
 function verifyTotp(token, secretBase32, window = 1, timeStep = 30) {
-  if (!token || typeof token !== 'string') return false;
+  return matchTotpStep(token, secretBase32, window, timeStep) !== null;
+}
+
+/**
+ * Like verifyTotp, but returns which 30-second step the code belongs to (null when wrong),
+ * so the caller can refuse a code that was already used.
+ */
+function matchTotpStep(token, secretBase32, window = 1, timeStep = 30) {
+  if (!token || typeof token !== 'string') return null;
   const cleanToken = token.trim();
-  if (cleanToken.length !== 6 || !/^\d{6}$/.test(cleanToken)) return false;
-  if (!secretBase32) return false;
+  if (cleanToken.length !== 6 || !/^\d{6}$/.test(cleanToken)) return null;
+  if (!secretBase32) return null;
 
   const now = Date.now();
   for (let errorWindow = -window; errorWindow <= window; errorWindow++) {
     const checkTime = now + (errorWindow * timeStep * 1000);
     const expected = generateTOTP(secretBase32, timeStep, checkTime);
     if (crypto.timingSafeEqual(Buffer.from(cleanToken), Buffer.from(expected))) {
-      return true;
+      return Math.floor(checkTime / 1000 / timeStep);
     }
   }
-  return false;
+  return null;
 }
 
 /**
@@ -103,6 +111,7 @@ module.exports = {
   generateBase32Secret,
   generateTOTP,
   verifyTotp,
+  matchTotpStep,
   generateOtpauthUri,
   generateQrCodeDataUrl,
 };

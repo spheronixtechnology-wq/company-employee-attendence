@@ -22,7 +22,12 @@ export const useLoad = (url, deps = []) => {
   return { ...state, reload };
 };
 
-export const errText = (err) => err?.response?.data?.message || err?.message || 'Something went wrong.';
+export const errText = (err) => {
+  if (err?.response?.data?.message) return err.response.data.message;
+  if (err?.code === 'ERR_NETWORK' || navigator.onLine === false) return 'No connection. Check your internet and try again.';
+  if (err?.code === 'ECONNABORTED') return 'This takes too long. Please try again in a moment.';
+  return err?.message || 'Something went wrong.';
+};
 
 export const Spinner = ({ label = 'Loading…' }) => (
   <div className="flex items-center gap-2 text-slate-500 text-sm py-8 justify-center">
@@ -76,10 +81,25 @@ export const fmtPart = (x) => (x === null || x === undefined ? '–' : Math.roun
 
 export const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '');
 
+/** Whole percentages that always add up to 100: the largest remainders get the points that rounding loses. */
+export const shares = (values) => {
+  const total = values.reduce((sum, v) => sum + (Number(v) || 0), 0);
+  if (!total) return values.map(() => 0);
+  const exact = values.map((v) => ((Number(v) || 0) / total) * 100);
+  const out = exact.map(Math.floor);
+  const order = exact.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]);
+  for (let left = 100 - out.reduce((a, b) => a + b, 0), n = 0; left > 0; left -= 1, n += 1) out[order[n][1]] += 1;
+  return out;
+};
+
+/** The one way a date is shown: 'Tue, 22 Dec', with the year when it is another one. Takes '2026-12-22', a time or a Date. */
 export const fmtDay = (day) => {
   if (!day) return '';
-  const d = new Date(`${day}T12:00:00`);
-  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  const plain = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day);
+  const d = plain ? new Date(`${day}T12:00:00`) : new Date(day);
+  if (Number.isNaN(d.getTime())) return String(day);
+  const year = d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {};
+  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', ...year });
 };
 
 /** One line per check, so people can see exactly why a task got its result. */

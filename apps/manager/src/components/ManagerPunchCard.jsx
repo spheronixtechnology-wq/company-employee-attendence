@@ -5,6 +5,7 @@ import {
   Clock, Coffee, CheckCircle2, LogIn, LogOut,
   AlertCircle, Loader2, Sparkles, ShieldCheck, MapPin
 } from 'lucide-react';
+import { askFirst } from '../shared/notify';
 
 export default function ManagerPunchCard({ onAttendanceChanged }) {
   const { socket } = useSocket();
@@ -172,7 +173,7 @@ export default function ManagerPunchCard({ onAttendanceChanged }) {
   };
 
   const handleCheckOut = async () => {
-    if (!window.confirm('Are you sure you want to clock out for today?')) return;
+    if (!(await askFirst('Clock out for today?', { yes: 'Clock out', danger: false }))) return;
     setActionLoading(true);
     setError(null);
     setMessage(null);

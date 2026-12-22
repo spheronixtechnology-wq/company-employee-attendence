@@ -148,6 +148,20 @@ v.urlOrNull = (x) => {
     return 'Must be a web address or empty.';
   }
 };
+v.projects = (x) => {
+  if (x === null) return null;
+  if (!Array.isArray(x) || x.length === 0 || x.length > 20) return 'Give 1 to 20 projects, or leave empty for Ops Portal + LMS.';
+  const names = new Set();
+  for (const p of x) {
+    if (!p || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 40) return 'Each project needs a name up to 40 characters.';
+    if (names.has(p.name)) return `Project "${p.name}" is listed twice.`;
+    names.add(p.name);
+    if (p.repo !== null && p.repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(p.repo)) return `Repo of "${p.name}" must look like owner/name.`;
+    if (!['button', 'manual'].includes(p.deploy)) return `Deploy of "${p.name}" must be "button" (GitHub workflow) or "manual" (run on its own server).`;
+  }
+  return null;
+};
+
 v.roleMap = (x) => {
   if (!isPlainObject(x)) return 'Must be an object of name to role.';
   for (const [k, r] of Object.entries(x)) {
@@ -194,6 +208,12 @@ const DEFINITIONS = [
   // ── Attendance rules the existing app does not have yet ─────────────────────
   def('attendance.officeStart', 'attendance', 'Office start time. Empty means no one is ever marked late.', null, v.timeOrNull),
   def('attendance.lateGraceMinutes', 'attendance', 'Minutes after the start time before check-in counts as late.', 0, v.int(0, 120)),
+  def('attendance.officeEnd', 'attendance', 'Office end time (used for overtime and early-leaving). Empty means not set.', null, v.timeOrNull),
+  def('attendance.workingDays', 'attendance', 'Days people are expected at work (0 = Sunday ... 6 = Saturday). Absences are only marked on these days. A shift can override this per team.', [1, 2, 3, 4, 5], v.workingDays),
+
+  def('attendance.leaveCountsDaysOff', 'attendance', 'Count weekends and holidays inside a leave as leave days. Off: only working days are taken from the balance, the same way payroll counts them.', false, v.bool),
+  def('attendance.leaveMaxPastDays', 'attendance', 'How many days back someone may apply for leave.', 7, v.int(0, 365)),
+  def('attendance.overtimeEarlyMinutes', 'attendance', 'How many minutes before the approved time overtime may be started.', 15, v.int(0, 240)),
 
   // ── Plan rules ──────────────────────────────────────────────────────────────
   def('plan.minTasks', 'plan', 'Fewest tasks allowed in a daily plan.', 3, v.int(1, 20)),
@@ -271,6 +291,13 @@ const DEFINITIONS = [
   def('testing.bugProject', 'testing', 'Jira project for bugs found while testing, e.g. SPX. Empty means the same project as the ticket.', null, v.stringOrNull(10)),
   def('releases.opsPortalRepo', 'testing', 'GitHub repo of the Ops Portal (owner/name).', 'spheronixtechnology-wq/company-employee-attendence', v.stringOrNull(140)),
   def('releases.lmsRepo', 'testing', 'GitHub repo of the LMS (owner/name).', 'spheronix-lms/spheroix-lms', v.stringOrNull(140)),
+  def(
+    'releases.projects',
+    'testing',
+    'Projects on the Testing and Releases pages: [{ "name": "Mobile App", "repo": "owner/name", "deploy": "button" | "manual" }]. Empty = Ops Portal (button) + LMS (manual), using the two repo settings above.',
+    null,
+    v.projects,
+  ),
 
   // ── Marketing targets ───────────────────────────────────────────────────────
   def('targets.marketing.monthlyAdmissions', 'targets', 'Team goal for paid admissions per month.', 30, v.int(0, 10000)),

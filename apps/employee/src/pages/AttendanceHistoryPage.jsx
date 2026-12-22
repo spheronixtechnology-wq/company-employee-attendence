@@ -103,7 +103,7 @@ export default function AttendanceHistoryPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/dashboard')} className="btn-ghost p-2.5">
+          <button aria-label="Back" onClick={() => navigate('/dashboard')} className="btn-ghost p-2.5">
             <ArrowLeft size={18} />
           </button>
           <div>
@@ -111,7 +111,7 @@ export default function AttendanceHistoryPage() {
             <p className="text-slate-400 text-sm mt-0.5">Track your past shifts, work hours, and breaks</p>
           </div>
         </div>
-        <button
+        <button aria-label="Refresh attendance"
           onClick={fetchAttendance}
           disabled={loading}
           className="p-2.5 rounded-2xl bg-white/80 border border-white/90 text-slate-500 hover:text-violet-600 hover:shadow-[0_6px_16px_-8px_rgba(139,92,246,0.5)] shadow-[0_4px_14px_-8px_rgba(148,163,184,0.5)] transition-all"
@@ -166,10 +166,6 @@ export default function AttendanceHistoryPage() {
 
             const now = new Date();
             const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
-            const istHour = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(now), 10);
-            const istMin = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', minute: '2-digit', hour12: false }).format(now), 10);
-            const isPastShiftEndToday = istHour > 18 || (istHour === 18 && istMin >= 30);
-            const isConcludedShift = rec.date < todayStr || (rec.date === todayStr && isPastShiftEndToday);
 
             return (
               <div
@@ -197,8 +193,8 @@ export default function AttendanceHistoryPage() {
                         <LogOut size={13} className="text-rose-400" />
                         {rec.checkOutTime ? (
                           formatTime(rec.checkOutTime)
-                        ) : isConcludedShift ? (
-                          '6:30 pm'
+                        ) : !rec.checkInTime || rec.date < todayStr ? (
+                          'No check-out'
                         ) : (
                           <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />

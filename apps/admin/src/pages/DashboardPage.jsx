@@ -182,13 +182,11 @@ export default function AdminDashboard() {
     const present = data.checkedInToday || 0;
     const absent = data.absentToday || 0;
     const onLeave = data.onLeaveToday || 0;
-    const missingLogs = data.missingDailyLogs || 0;
 
     return [
       { name: 'Present & Checked In', value: present, color: '#10b981', key: 'present' },
       { name: 'Absent', value: absent, color: '#f43f5e', key: 'absent' },
       { name: 'On Approved Leave', value: onLeave, color: '#f59e0b', key: 'leave' },
-      { name: 'Missing Work Logs', value: missingLogs, color: '#8b5cf6', key: 'missing_logs' },
     ];
   }, [data]);
 
@@ -241,7 +239,7 @@ export default function AdminDashboard() {
         onViewModeChange={setViewMode}
         badgeText={`Active Mode: ${data?.activeAttendanceMethod?.replace('_', ' ').toUpperCase() || 'QR CODE'}`}
         rightActions={
-          <button
+          <button aria-label="Refresh statistics"
             id="admin-refresh-btn"
             onClick={fetchDashboard}
             className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-sm"

@@ -233,7 +233,7 @@ export default function AttendanceRecordsPage() {
 
         {/* Date Stepper / Jump to Today */}
         <div className="flex items-center gap-2 bg-white/90 backdrop-blur-md border border-slate-200/80 p-1.5 rounded-2xl shadow-sm self-start md:self-auto hover:border-slate-300 transition-all">
-          <button
+          <button aria-label="Previous day"
             type="button"
             onClick={() => handleDateShift(-1)}
             className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -241,7 +241,7 @@ export default function AttendanceRecordsPage() {
           >
             <ArrowLeft size={16} />
           </button>
-          <input
+          <input aria-label="Date"
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
@@ -537,7 +537,7 @@ export default function AttendanceRecordsPage() {
                   className="input pl-10 pr-8 text-xs py-2 w-full border-slate-200 bg-white text-slate-900 shadow-2xs rounded-xl focus:border-primary-500 focus:ring-2 focus:ring-primary-100 transition-all"
                 />
                 {search && (
-                  <button
+                  <button aria-label="Clear search"
                     type="button"
                     onClick={() => setSearch('')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
@@ -554,7 +554,7 @@ export default function AttendanceRecordsPage() {
                 <div className="flex items-center gap-1.5 bg-slate-50/80 border border-slate-200/80 px-3 py-1.5 rounded-xl shadow-2xs hover:border-slate-300 transition-all">
                   <Filter size={13} className="text-slate-400" />
                   <span className="text-xs text-slate-500 font-medium hidden sm:inline">Team:</span>
-                  <select
+                  <select aria-label="Team"
                     value={selectedTeam}
                     onChange={(e) => setSelectedTeam(e.target.value)}
                     className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
@@ -572,7 +572,7 @@ export default function AttendanceRecordsPage() {
                 <div className="flex items-center gap-1.5 bg-slate-50/80 border border-slate-200/80 px-3 py-1.5 rounded-xl shadow-2xs hover:border-slate-300 transition-all">
                   <Users size={13} className="text-slate-400" />
                   <span className="text-xs text-slate-500 font-medium hidden sm:inline">Role:</span>
-                  <select
+                  <select aria-label="Role"
                     value={selectedRole}
                     onChange={(e) => setSelectedRole(e.target.value)}
                     className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer"
@@ -633,7 +633,7 @@ export default function AttendanceRecordsPage() {
               )}
             </div>
           ) : (
-            <div className="space-y-3 overflow-y-auto max-h-[calc(100vh-275px)] min-h-[460px] pr-2 custom-scrollbar pb-6">
+            <div tabIndex={0} role="region" aria-label="Attendance records" className="space-y-3 overflow-y-auto max-h-[calc(100vh-275px)] min-h-[460px] pr-2 custom-scrollbar pb-6">
               {filteredRecords.map((rec) => {
                 const attended = isAttended(rec);
                 const manualPending = isManualPending(rec);
@@ -737,7 +737,7 @@ export default function AttendanceRecordsPage() {
                               <span>In: <strong className="text-slate-900 font-black">{formatTime(rec.checkInTime)}</strong></span>
                               {rec.checkOutTime && (
                                 <>
-                                  <span className="text-slate-300">·</span>
+                                  <span aria-hidden="true">·</span>
                                   <span>Out: <strong className="text-slate-900 font-black">{formatTime(rec.checkOutTime)}</strong></span>
                                 </>
                               )}

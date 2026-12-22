@@ -60,9 +60,9 @@ const countDaysBetween = (startDate, endDate) => {
 };
 
 /**
- * Returns the current year as a number.
+ * The current year in India time. The servers run on UTC, where the new year starts 5½ hours later.
  */
-const getCurrentYear = () => new Date().getFullYear();
+const getCurrentYear = () => Number(getBusinessDateString().slice(0, 4));
 
 /**
  * Calculates net work minutes from check-in, check-out, and total break minutes.
@@ -259,7 +259,18 @@ const finalizeAttendanceCheckout = (attendance, checkOutTime = new Date()) => {
   };
 };
 
+/**
+ * When the system closes a day nobody checked out of: 6:30 PM India time on that day, or the
+ * check-in itself when the person checked in after 6:30 PM, so a day never ends before it started.
+ */
+const autoCloseTimeFor = (attendance) => {
+  const shiftEnd = new Date(`${attendance.date}T18:30:00.000+05:30`);
+  const checkIn = attendance.checkInTime ? new Date(attendance.checkInTime) : null;
+  return checkIn && checkIn > shiftEnd ? checkIn : shiftEnd;
+};
+
 module.exports = {
+  autoCloseTimeFor,
   getTodayDateString,
   getBusinessDateString,
   getBusinessEndOfDay,

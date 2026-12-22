@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { v4: uuidv4 } = require('uuid');
+const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
 const StepUpGrant = require('../models/StepUpGrant');
@@ -9,6 +9,7 @@ const integrationCredentialService = require('../services/integrationCredential.
 const syncHealthService = require('../services/syncHealth.service');
 const { writeAuditLog } = require('../services/audit.service');
 const { verifyTotp } = require('../utils/mfaUtils');
+const secretBox = require('../utils/secretBox');
 const { getClientIp } = require('../utils/ipUtils');
 
 /**
@@ -103,7 +104,7 @@ const stepUpChallenge = async (req, res) => {
       });
     }
 
-    const isTotpValid = verifyTotp(otp.trim(), admin.mfaSecret);
+    const isTotpValid = verifyTotp(otp.trim(), secretBox.open(admin.mfaSecret));
     if (!isTotpValid) {
       await writeAuditLog({
         action: 'STEP_UP_FAILED',
@@ -120,7 +121,7 @@ const stepUpChallenge = async (req, res) => {
   }
 
   // Generate Step-Up Grant
-  const jti = uuidv4();
+  const jti = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes validity
 
   await StepUpGrant.create({

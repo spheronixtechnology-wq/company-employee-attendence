@@ -12,9 +12,10 @@ const attendanceSchema = new mongoose.Schema({
   },
   checkInMethod: {
     type: String,
-    enum: ['qr_code', 'wifi_ip', 'device_fingerprint', 'biometric', 'manual'],
+    enum: ['qr_code', 'wifi_ip', 'device_fingerprint', 'biometric', 'manual', 'remote'], // remote: approved work from home or on duty
     default: 'qr_code',
   },
+  remoteKind: { type: String, enum: ['home', 'duty', null], default: null },
   checkInIp: {  
     type: String,
     default: null,
@@ -143,27 +144,31 @@ const attendanceSchema = new mongoose.Schema({
 });
 
 // Universal timestamp guarantee for all document mutations
-attendanceSchema.pre('save', function (next) {
+attendanceSchema.pre('save', function () {
   this.updatedAt = new Date();
   if (!this.createdAt) {
     this.createdAt = this.updatedAt;
   }
-  next();
 });
 
 // Universal timestamp guarantee for all query mutations (updateOne, updateMany, findOneAndUpdate, etc.)
-attendanceSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'findByIdAndUpdate'], function (next) {
-  if (this.options && this.options.timestamps === false) {
-    return next();
-  }
+attendanceSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'findByIdAndUpdate'], function () {
+  if (this.options && this.options.timestamps === false) return;
   this.set({ updatedAt: new Date() });
-  next();
 });
 
 // Deterministic compound index for integration cursor streaming & sync watermarks
 attendanceSchema.index({ updatedAt: 1, _id: 1 });
-// Compound index for employee date lookup and deduplication
-attendanceSchema.index({ userId: 1, date: 1 });
+// One record per person per day
+attendanceSchema.index({ userId: 1, date: 1 }, { unique: true });
 
-module.exports = mongoose.model('Attendance', attendanceSchema);
+const Attendance = mongoose.model('Attendance', attendanceSchema);
+
+// An older database still has this index without the rule, or already holds duplicates. The app keeps
+// working (middleware/oneAtATime.js stops double taps) until the migration has been run.
+Attendance.on('index', (err) => {
+  if (err) console.warn('[Attendance] "One record per person per day" is not enforced by this database yet. Run: node src/scripts/attendance_unique_index.js');
+});
+
+module.exports = Attendance;
 

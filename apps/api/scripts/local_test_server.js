@@ -4,7 +4,7 @@
  *
  *   cd apps/api && npm run test:manual
  *
- * The browser tests in /e2e use it too. They set TEST_MANAGER_MFA_SECRET so the manager can log in without a phone.
+ * The browser tests in /e2e use it too. They set TEST_MANAGER_MFA_SECRET so the manager and admin can log in without a phone.
  */
 const fs = require('fs');
 const path = require('path');
@@ -66,6 +66,14 @@ const seed = async () => {
 
   const add = (name, email, role, teamId = null) => User.create({ name, email, role, teamId, passwordHash: PASSWORD });
   const admin = await add('Test Admin', 'admin@test.local', 'admin');
+  if (process.env.TEST_MANAGER_MFA_SECRET) {
+    admin.mfaEnabled = true;
+    admin.mfaSecret = process.env.TEST_MANAGER_MFA_SECRET;
+    await admin.save();
+  }
+  // Signs in for the first time in the browser tests: sets up two-step login, then a new password.
+  const newAdmin = await add('New Admin', 'new.admin@test.local', 'admin');
+  await User.updateOne({ _id: newAdmin._id }, { forcePasswordChange: true });
   const manager = await add('Test Manager', 'manager@test.local', 'manager');
   const team = await Team.create({ name: 'Test Team', leadUserId: manager._id });
   manager.teamId = team._id;
@@ -76,6 +84,7 @@ const seed = async () => {
   await manager.save();
   const employee = await add('Test Employee', 'employee@test.local', 'employee', team._id);
   const second = await add('Second Employee', 'employee2@test.local', 'employee', team._id);
+  await add('New Employee', 'new.employee@test.local', 'employee', team._id); // has not read the privacy notice yet
 
   await LeaveType.create({ name: 'Casual Leave', code: 'CL', annualQuota: 12 });
 
@@ -129,7 +138,7 @@ const seedRealTeam = async ({ User, Team, Attendance, getTodayDateString }) => {
       githubUsername: p.githubUsername || null,
       callsAgentId: p.callsAgentId || null,
     });
-    if (user.role === 'manager' && process.env.TEST_MANAGER_MFA_SECRET) {
+    if (['manager', 'admin'].includes(user.role) && process.env.TEST_MANAGER_MFA_SECRET) {
       user.mfaEnabled = true;
       user.mfaSecret = process.env.TEST_MANAGER_MFA_SECRET;
       await user.save();
@@ -157,7 +166,8 @@ const seedRealTeam = async ({ User, Team, Attendance, getTodayDateString }) => {
   await seed();
 
   require('../server');
-  console.log(`
+  // Written past console.log on purpose: the log filter would hide the sample addresses.
+  process.stdout.write(`
 Sample accounts (password for all: ${PASSWORD})
   admin@test.local       Admin portal     http://localhost:3000
   manager@test.local     Manager portal   http://localhost:3001   (asks to set up an authenticator app)

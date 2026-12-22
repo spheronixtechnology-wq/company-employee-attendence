@@ -53,7 +53,7 @@ export default function DailyLogModal({ isOpen, onClose, onSuccess }) {
               <p className="text-xs text-slate-400">Upload your work document (within 1MB) to proceed to check-out</p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >

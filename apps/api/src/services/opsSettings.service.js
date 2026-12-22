@@ -44,12 +44,15 @@ const mergeWithDefaults = (rows) => {
   return { values, ignored };
 };
 
+const warned = new Set();
 const loadRows = async () => getStore().findAll();
 
 const getAll = async () => {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.values;
   const { values, ignored } = mergeWithDefaults(await loadRows());
-  if (ignored.length) console.warn('[opsSettings] Ignoring invalid or unknown stored settings:', ignored.join(', '));
+  const fresh = ignored.filter((key) => !warned.has(key)); // once per start is enough to notice it
+  if (fresh.length) console.warn('[opsSettings] Ignoring invalid or unknown stored settings:', fresh.join(', '));
+  fresh.forEach((key) => warned.add(key));
   cache = { at: Date.now(), values };
   return values;
 };

@@ -61,15 +61,15 @@
   }
 
   .btn-primary {
-    @apply btn bg-sky-600 hover:bg-sky-500 text-white active:scale-95 shadow-sm;
+    @apply btn bg-sky-700 hover:bg-sky-800 text-white active:scale-95 shadow-sm;
   }
 
   .btn-success {
-    @apply btn bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95 shadow-sm;
+    @apply btn bg-emerald-700 hover:bg-emerald-800 text-white active:scale-95 shadow-sm;
   }
 
   .btn-danger {
-    @apply btn bg-rose-600 hover:bg-rose-500 text-white active:scale-95 shadow-sm;
+    @apply btn bg-rose-700 hover:bg-rose-800 text-white active:scale-95 shadow-sm;
   }
 
   .btn-ghost {
@@ -176,4 +176,9 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+/* A full-screen layer never takes the spacing of the list it stands in; that left a white strip above pop-ups. */
+.fixed.inset-0 {
+  margin: 0 !important;
 }

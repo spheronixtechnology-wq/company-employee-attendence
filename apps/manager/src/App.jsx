@@ -1,76 +1,67 @@
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
+import ForgotPasswordPage from './shared/ForgotPasswordPage';
+import ResetPasswordPage from './shared/ResetPasswordPage';
+import TwoStepLogin from './shared/TwoStepLogin';
+import PrivacyGate from './shared/PrivacyNotice';
+import ChangePassword, { RequireOwnPassword } from './shared/ChangePassword';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SocketProvider, useSocket } from './contexts/SocketContext';
 import ManagerLayout from './components/ManagerLayout';
-import { ManagerDeviceRequestsPage } from './pages/ManagerRequestsPages';
-import DashboardPage from './pages/DashboardPage';
-import AttendanceMethodPage from './pages/AttendanceMethodPage';
-import OfficeLocationsPage from './pages/OfficeLocationsPage';
-import WifiSettingsPage from './pages/WifiSettingsPage';
-import TeamOvertimePage from './pages/TeamOvertimePage';
-import SessionReactivationsPage from './pages/SessionReactivationsPage';
 import { Loader2, X, Clock, Coffee, Timer, FileText, AlertTriangle, AlertCircle, ExternalLink, ChevronRight, ChevronLeft, Eye, Download, FileSpreadsheet, CheckCircle2, XCircle, Search, Filter, Users, ArrowRight, Sparkles, RefreshCw, Calendar as CalendarIcon, Plus, LogOut, UserCheck, UserX, MessageSquare, UserCircle2, Camera, Save, Phone, Mail, Briefcase, Shield, Edit3, Trash2 } from 'lucide-react';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import api from './lib/api';
-import DocumentPreviewModal from './components/DocumentPreviewModal';
+import { fmtDay } from './ops/opsUi';
 import EmployeeProfileModal from './components/EmployeeProfileModal';
-import EmployeeCreationModal from './components/EmployeeCreationModal';
+import EmployeeCreationModal from './shared/EmployeeCreationModal';
 import UploadDailyLogModal from './components/UploadDailyLogModal';
-import MyDayPage from './ops/MyDayPage';
-import TeamTodayPage from './ops/TeamTodayPage';
-import InboxPage from './ops/InboxPage';
-import ScorecardPage from './ops/ScorecardPage';
-import TestingPage from './ops/TestingPage';
 
-import { EyeOff, LogIn, ShieldCheck, Copy, Check, ArrowLeft, KeyRound, QrCode } from 'lucide-react';
+import { EyeOff, LogIn, Check, ArrowLeft } from 'lucide-react';
 import companyLogo from './images/company logo.png';
+import Notifications, { notify } from './shared/notify';
+import { RemoteToday } from './shared/RemoteWorkPage';
+import { Pages, lazyPage } from './shared/lazyPage';
+
+// Loaded when opened, so signing in stays fast
+const AnalyticsPage = lazyPage(() => import('./shared/AnalyticsPage'));
+const RemoteWorkPage = lazyPage(() => import('./shared/RemoteWorkPage'));
+const AnnouncementsPage = lazyPage(() => import('./shared/AnnouncementsPage'));
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage'));
+const DocumentPreviewModal = lazyPage(() => import('./components/DocumentPreviewModal'));
+const HolidaysHoursPage = lazyPage(() => import('./shared/HolidaysHoursPage'));
+const PayrollExportPage = lazyPage(() => import('./shared/PayrollExportPage'));
+const AttendanceMethodPage = lazyPage(() => import('./pages/AttendanceMethodPage'));
+const OfficeLocationsPage = lazyPage(() => import('./pages/OfficeLocationsPage'));
+const WifiSettingsPage = lazyPage(() => import('./pages/WifiSettingsPage'));
+const TeamOvertimePage = lazyPage(() => import('./pages/TeamOvertimePage'));
+const SessionReactivationsPage = lazyPage(() => import('./pages/SessionReactivationsPage'));
+const MyDayPage = lazyPage(() => import('./ops/MyDayPage'));
+const TeamTodayPage = lazyPage(() => import('./ops/TeamTodayPage'));
+const InboxPage = lazyPage(() => import('./ops/InboxPage'));
+const ScorecardPage = lazyPage(() => import('./ops/ScorecardPage'));
+const TestingPage = lazyPage(() => import('./ops/TestingPage'));
+const ManagerDeviceRequestsPage = lazyPage(() => import('./pages/ManagerRequestsPages'), 'ManagerDeviceRequestsPage');
+const ApprovalsPage = lazyPage(() => import('./shared/ApprovalsPage'));
+const PrivacyPage = lazyPage(() => import('./shared/PrivacyPage'));
+const TeamCalendarPage = lazyPage(() => import('./shared/TeamCalendarPage'));
+const LateReportPage = lazyPage(() => import('./shared/LateReportPage'));
 
 const LoginPage = () => {
-  const { login, verifyMfaSetup, verifyMfa } = useAuth();
+  const { login, setUser } = useAuth();
   const navigate = useNavigate();
-
-  // Navigation steps: 'credentials' | 'mfa_setup' | 'mfa_verify'
-  const [step, setStep] = useState('credentials');
+  const [challenge, setChallenge] = useState(null); // set once the password is right and a code is needed
   const [form, setForm] = useState({ email: '', password: '' });
-  const [mfaData, setMfaData] = useState({ tempToken: '', qrCode: '', secret: '' });
-  const [otp, setOtp] = useState('');
-  const [copied, setCopied] = useState(false);
-
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Step 1: Submit Credentials
   const handleCredentialsSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
       const data = await login(form.email, form.password);
-      if (data?.mfaRequired) {
-        if (!data.mfaEnrolled) {
-          // First-time enrollment or after Admin reset: show QR code
-          setMfaData({
-            tempToken: data.tempToken,
-            qrCode: data.qrCode,
-            secret: data.secret,
-          });
-          setOtp('');
-          setStep('mfa_setup');
-        } else {
-          // Normal subsequent login: strictly prompt for OTP (NO QR code)
-          setMfaData({
-            tempToken: data.tempToken,
-            qrCode: '',
-            secret: '',
-          });
-          setOtp('');
-          setStep('mfa_verify');
-        }
-      } else {
-        // Direct session without MFA (non-manager or MFA disabled)
-        navigate('/dashboard');
-      }
+      if (data?.mfaRequired) setChallenge(data);
+      else navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password.');
     } finally {
@@ -78,56 +69,9 @@ const LoginPage = () => {
     }
   };
 
-  // Step 2: Verify Initial MFA Setup
-  const handleMfaSetupSubmit = async (e) => {
-    e.preventDefault();
-    if (otp.length !== 6) {
-      setError('Please enter the full 6-digit code from your authenticator app.');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      await verifyMfaSetup(mfaData.tempToken, otp);
-      navigate('/dashboard');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Invalid 6-digit code. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Step 3: Verify Subsequent MFA Login
-  const handleMfaVerifySubmit = async (e) => {
-    e.preventDefault();
-    if (otp.length !== 6) {
-      setError('Please enter the full 6-digit code from your authenticator app.');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      await verifyMfa(mfaData.tempToken, otp);
-      navigate('/dashboard');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Invalid 6-digit code. Please check your authenticator app.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const copySecret = () => {
-    if (!mfaData.secret) return;
-    navigator.clipboard.writeText(mfaData.secret);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
-
-  const handleBackToCredentials = () => {
-    setStep('credentials');
-    setOtp('');
-    setMfaData({ tempToken: '', qrCode: '', secret: '' });
-    setError('');
+  const handleSignedIn = (user) => {
+    setUser(user);
+    navigate('/dashboard');
   };
 
   return (
@@ -148,8 +92,7 @@ const LoginPage = () => {
             </div>
           )}
 
-          {/* ── STEP 1: EMAIL & PASSWORD ── */}
-          {step === 'credentials' && (
+          {!challenge && (
             <form onSubmit={handleCredentialsSubmit} className="space-y-4">
               <div>
                 <label className="label text-xs font-semibold text-slate-700">Work Email</label>
@@ -180,6 +123,7 @@ const LoginPage = () => {
                     type="button"
                     onClick={() => setShowPw(!showPw)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 transition-colors"
+                    aria-label={showPw ? 'Hide password' : 'Show password'}
                   >
                     {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -195,150 +139,13 @@ const LoginPage = () => {
                 {loading ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
                 {loading ? 'Verifying Credentials...' : 'Sign In'}
               </button>
-            </form>
-          )}
-
-          {/* ── STEP 2: MFA SETUP & ENROLLMENT (QR CODE SHOWN) ── */}
-          {step === 'mfa_setup' && (
-            <form onSubmit={handleMfaSetupSubmit} className="space-y-4 animate-fade-in">
-              <div className="text-center pb-1">
-                <span className="px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200 text-[10px] font-bold uppercase tracking-wider">
-                  Step 2: Authenticator Setup
-                </span>
-                <h2 className="text-base font-bold text-slate-900 mt-2">Scan QR with Authenticator</h2>
-                <p className="text-slate-600 text-xs mt-1">
-                  Use Google Authenticator, Microsoft Authenticator, or Authy on your mobile device.
-                </p>
-              </div>
-
-              {/* QR Code Card */}
-              {mfaData.qrCode && (
-                <div className="flex flex-col items-center justify-center p-3.5 bg-slate-50 rounded-2xl border border-slate-200 shadow-inner">
-                  <div className="p-2.5 bg-white rounded-xl shadow-md">
-                    <img
-                      src={mfaData.qrCode}
-                      alt="Authenticator QR Code"
-                      className="w-44 h-44 object-contain"
-                    />
-                  </div>
-                  <span className="text-[11px] text-slate-600 mt-2 font-medium">
-                    Point your camera at this code in your Authenticator app
-                  </span>
-                </div>
-              )}
-
-              {/* Manual Secret Key (if cannot scan) */}
-              {mfaData.secret && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs">
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
-                    <span className="flex items-center gap-1 font-medium">
-                      <KeyRound size={12} /> Can't scan? Enter key manually:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={copySecret}
-                      className="text-violet-600 hover:text-violet-700 font-semibold flex items-center gap-1 transition-colors"
-                    >
-                      {copied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-                      <span>{copied ? 'Copied!' : 'Copy'}</span>
-                    </button>
-                  </div>
-                  <p className="font-mono text-[11px] text-slate-800 tracking-wider break-all select-all bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-sm">
-                    {mfaData.secret.match(/.{1,4}/g)?.join(' ') || mfaData.secret}
-                  </p>
-                </div>
-              )}
-
-              {/* OTP Entry */}
-              <div>
-                <label className="label text-xs font-semibold text-slate-700 text-center block">
-                  Enter 6-Digit Code from App
-                </label>
-                <input
-                  id="mfa-setup-otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="000000"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="input text-center text-2xl font-mono tracking-widest font-black py-2.5 border-violet-300 focus:border-violet-500 bg-white text-slate-900"
-                  autoFocus
-                />
-              </div>
-
-              <button
-                type="submit"
-                id="mfa-setup-submit-btn"
-                disabled={loading || otp.length !== 6}
-                className="btn bg-violet-600 hover:bg-violet-500 text-white btn-lg w-full text-xs font-bold shadow-md shadow-violet-600/20 disabled:opacity-50"
-              >
-                {loading ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                {loading ? 'Activating MFA...' : 'Verify & Complete Setup'}
-              </button>
-
-              <div className="pt-2 text-center">
-                <button
-                  type="button"
-                  onClick={handleBackToCredentials}
-                  className="text-slate-600 hover:text-slate-900 text-xs font-medium inline-flex items-center gap-1 transition-colors"
-                >
-                  <ArrowLeft size={13} /> Back to Sign In
-                </button>
+              <div className="text-center">
+                <Link to="/forgot-password" className="text-sm text-slate-500 hover:text-slate-800">Forgot password?</Link>
               </div>
             </form>
           )}
 
-          {/* ── STEP 3: MFA VERIFICATION (SUBSEQUENT LOGINS — NO QR SHOWN) ── */}
-          {step === 'mfa_verify' && (
-            <form onSubmit={handleMfaVerifySubmit} className="space-y-4 animate-fade-in">
-              <div className="text-center pb-2">
-                <div className="w-12 h-12 rounded-2xl bg-violet-50 border border-violet-200 text-violet-600 flex items-center justify-center mx-auto mb-3 shadow-sm">
-                  <ShieldCheck size={26} />
-                </div>
-                <h2 className="text-lg font-bold text-slate-900">Two-Factor Authentication</h2>
-                <p className="text-slate-600 text-xs mt-1">
-                  Open your Authenticator app and enter the 6-digit code for <strong>Spheronix</strong>.
-                </p>
-              </div>
-
-              <div>
-                <input
-                  id="mfa-verify-otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="000000"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="input text-center text-2xl font-mono tracking-widest font-black py-3 border-violet-300 focus:border-violet-500 bg-white text-slate-900"
-                  autoFocus
-                />
-              </div>
-
-              <button
-                type="submit"
-                id="mfa-verify-submit-btn"
-                disabled={loading || otp.length !== 6}
-                className="btn bg-violet-600 hover:bg-violet-500 text-white btn-lg w-full text-xs font-bold shadow-md shadow-violet-600/20 disabled:opacity-50"
-              >
-                {loading ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-                {loading ? 'Verifying Code...' : 'Verify & Continue'}
-              </button>
-
-              <div className="pt-2 text-center">
-                <button
-                  type="button"
-                  onClick={handleBackToCredentials}
-                  className="text-slate-600 hover:text-slate-900 text-xs font-medium inline-flex items-center gap-1 transition-colors"
-                >
-                  <ArrowLeft size={13} /> Back to Sign In
-                </button>
-              </div>
-            </form>
-          )}
+          {challenge && <TwoStepLogin challenge={challenge} onSignedIn={handleSignedIn} onBack={() => setChallenge(null)} />}
         </div>
       </div>
     </div>
@@ -382,7 +189,7 @@ const TeamMembersPage = () => {
       setMemberToDelete(null);
       fetchMembers();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to archive team member.');
+      notify.error(err.response?.data?.message || 'Failed to archive team member.');
     } finally {
       setIsDeleting(false);
     }
@@ -419,7 +226,7 @@ const TeamMembersPage = () => {
           onClick={() => setShowCreationModal(true)}
           className="px-4 py-2 bg-violet-600 text-white rounded-xl font-bold text-sm hover:bg-violet-700 transition-colors"
         >
-          + Add Member
+          Add Member
         </button>
       </div>
 
@@ -480,7 +287,7 @@ const TeamMembersPage = () => {
                                member.currentStatus === 'on_break' ? '☕ On Break' :
                                member.currentStatus === 'checked_out' ? '✓ Checked Out' : 'Offline'}
                             </span>
-                            <button
+                            <button aria-label="Archive Member"
                               onClick={(e) => openDelete(member, e)}
                               className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                               title="Archive Member"
@@ -664,7 +471,7 @@ const TeamAttendancePage = () => {
       });
       fetchAttendance();
     } catch (err) {
-      alert(err.response?.data?.message || `Failed to ${action} manual attendance request.`);
+      notify.error(err.response?.data?.message || `Failed to ${action} manual attendance request.`);
     } finally {
       setProcessingId(null);
     }
@@ -717,7 +524,7 @@ const TeamAttendancePage = () => {
         {/* Date Navigator & Steppers */}
         <div className="flex items-center gap-2 self-start md:self-auto">
           <div className="flex items-center bg-white border border-slate-200/90 rounded-2xl p-1 shadow-xs hover:border-slate-300 transition-all">
-            <button
+            <button aria-label="Previous Day"
               type="button"
               onClick={() => handleDateShift(-1)}
               className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -729,7 +536,7 @@ const TeamAttendancePage = () => {
             <div className="relative flex items-center gap-1.5 px-3 py-1 text-xs font-bold text-slate-800 cursor-pointer group hover:bg-slate-50 rounded-xl transition-colors">
               <CalendarIcon size={14} className="text-violet-600 shrink-0 group-hover:scale-110 transition-transform" />
               <span className="tracking-tight">{formattedDate}</span>
-              <input
+              <input aria-label="Date"
                 type="date"
                 value={date}
                 onChange={e => setDate(e.target.value)}
@@ -738,7 +545,7 @@ const TeamAttendancePage = () => {
               />
             </div>
 
-            <button
+            <button aria-label="Next Day"
               type="button"
               onClick={() => handleDateShift(1)}
               className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -760,7 +567,7 @@ const TeamAttendancePage = () => {
             </button>
           </div>
 
-          <button
+          <button aria-label="Refresh records"
             type="button"
             onClick={fetchAttendance}
             className="p-2 rounded-2xl bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50 shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -875,10 +682,10 @@ const TeamAttendancePage = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, email or designation..."
-            className="w-full text-xs font-medium pl-9.5 pr-8 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-400 focus:ring-2 focus:ring-violet-100 focus:shadow-[0_0_0_3px_rgba(124,58,237,0.08)] transition-all outline-none text-slate-800 placeholder-slate-400"
+            className="w-full text-xs font-medium pl-10 pr-8 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-400 focus:ring-2 focus:ring-violet-100 focus:shadow-[0_0_0_3px_rgba(124,58,237,0.08)] transition-all outline-none text-slate-800 placeholder-slate-400"
           />
           {search && (
-            <button
+            <button aria-label="Close"
               onClick={() => setSearch('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 flex items-center justify-center text-slate-500 hover:text-slate-700 transition-all cursor-pointer"
             >
@@ -1450,7 +1257,7 @@ const TeamLeaveRequestsPage = () => {
                 onClick={() => setFilter(tab.key)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all flex-shrink-0 ${
                   active
-                    ? 'bg-primary-600 text-white shadow-sm'
+                    ? 'bg-primary-700 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white'
                 }`}
               >
@@ -1495,7 +1302,7 @@ const TeamLeaveRequestsPage = () => {
           <p className="text-slate-500 text-xs mt-1">
             {search
               ? `No requests matching "${search}"`
-              : `There are no ${filter !== 'all' ? filter : ''} leave requests to display.`}
+              : `There are no ${filter !== 'all' ? `${filter} ` : ''}leave requests to display.`}
           </p>
         </div>
       ) : (
@@ -1544,7 +1351,7 @@ const TeamLeaveRequestsPage = () => {
                         {req.leaveTypeId?.name || 'Leave'}
                       </span>
                       <span className="font-bold text-slate-900">
-                        {req.startDate} <span className="text-slate-400">→</span> {req.endDate}
+                        {fmtDay(req.startDate)}{req.endDate !== req.startDate && ` to ${fmtDay(req.endDate)}`}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
                         {req.totalDays} {req.totalDays === 1 ? 'day' : 'days'}
@@ -1777,14 +1584,14 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
                 )}
                 {log.logDate && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200/60 text-emerald-700 font-bold text-[11px]">
-                    {log.logDate}
+                    {fmtDay(log.logDate)}
                   </span>
                 )}
               </div>
             </div>
           </div>
 
-          <button
+          <button aria-label="Close report"
             type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-full bg-slate-100/90 hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition-all cursor-pointer flex items-center justify-center border border-slate-200/60 shadow-2xs hover:scale-105 active:scale-95 shrink-0"
@@ -2020,12 +1827,12 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
                             log.documentUrl = res.data.data.documentUrl;
                             log.attachmentUrl = res.data.data.attachmentUrl;
                           } else {
-                            alert('Could not load the document payload from the server.');
+                            notify.error('Could not load the document payload from the server.');
                             return;
                           }
                         } catch (e) { 
                           console.error('Failed to load document payload', e);
-                          alert('Failed to load document payload: ' + (e.response?.data?.message || e.message));
+                          notify.error('Failed to load document payload: ' + (e.response?.data?.message || e.message));
                           return;
                         }
                       }
@@ -2056,10 +1863,10 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
                           link.click();
                           document.body.removeChild(link);
                         } else {
-                          alert('Document payload could not be loaded.');
+                          notify.error('Document payload could not be loaded.');
                         }
                       } catch (e) {
-                        alert('Failed to download document: ' + e.message);
+                        notify.error('Failed to download document: ' + e.message);
                       }
                     }}
                     className="px-4 py-2.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl shadow-2xs active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
@@ -2072,7 +1879,7 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
             })()}
 
             <div className="pt-3.5 mt-2 text-[10px] uppercase tracking-wider text-slate-500 flex justify-between border-t border-slate-100">
-              <span className="font-bold">Log Date: <strong className="text-slate-800 ml-1">{log.logDate}</strong></span>
+              <span className="font-bold">Log Date: <strong className="text-slate-800 ml-1">{fmtDay(log.logDate)}</strong></span>
               <span className="font-bold">Submitted: <strong className="text-slate-800 ml-1">{log.submittedAt ? formatTime(log.submittedAt) : 'Today'}</strong></span>
             </div>
           </div>
@@ -2094,13 +1901,17 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
       </div>
 
       {/* In-App Document Previewer Modal */}
-      <DocumentPreviewModal
-        isOpen={showPreviewModal}
-        onClose={() => setShowPreviewModal(false)}
-        documentUrl={log.documentUrl || log.attachmentUrl}
-        documentName={log.documentName || log.taskTitle || 'Daily Work Document'}
-        documentSize={log.documentSize}
-      />
+      {showPreviewModal && (
+        <Suspense fallback={null}>
+          <DocumentPreviewModal
+            isOpen
+            onClose={() => setShowPreviewModal(false)}
+            documentUrl={log.documentUrl || log.attachmentUrl}
+            documentName={log.documentName || log.taskTitle || 'Daily Work Document'}
+            documentSize={log.documentSize}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
@@ -2132,6 +1943,7 @@ const TeamDailyLogsPage = () => {
   const [logs, setLogs] = useState([]);
   const [totalTeamMembers, setTotalTeamMembers] = useState(0);
   const [teamMembers, setTeamMembers] = useState([]);
+  const [holidays, setHolidays] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState(null);
   const [uploadLogData, setUploadLogData] = useState(null); // { user, isEdit, existingLog }
@@ -2185,7 +1997,15 @@ const TeamDailyLogsPage = () => {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
+    api.get(`/calendar/holidays?year=${currentMonth.getFullYear()}`).then(res => setHolidays(new Set(res.data.data.holidays.map(h => h.date)))).catch(() => {});
   }, [currentMonth]);
+
+  /** Who should have written a log that day: people who had joined, and nobody on a weekend or holiday. */
+  const expectedOn = useCallback((dateStr) => {
+    const day = new Date(`${dateStr}T23:59:59`);
+    if ([0, 6].includes(day.getDay()) || holidays.has(dateStr)) return [];
+    return teamMembers.filter(m => new Date(m.joinedDate || m.createdAt || 0) <= day);
+  }, [teamMembers, holidays]);
 
   useEffect(() => {
     fetchLogs();
@@ -2235,20 +2055,13 @@ const TeamDailyLogsPage = () => {
   // Compute missing members dynamically for the selected date (useMemo prevents infinite re-render loop)
   const missingMembers = useMemo(() => {
     if (!selectedDate) return [];
-    const d = new Date(`${selectedDate}T00:00:00`);
-    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-    if (isWeekend) return [];
-
     const submittedIds = new Set(
       selectedDateLogs
         .map(l => (l.userId?._id || l.userId)?.toString())
         .filter(Boolean)
     );
-    return teamMembers.filter(m => {
-      if (m.joinedDate && new Date(m.joinedDate) > d) return false;
-      return !submittedIds.has(m._id?.toString());
-    });
-  }, [selectedDate, selectedDateLogs, teamMembers]);
+    return expectedOn(selectedDate).filter(m => !submittedIds.has(m._id?.toString()));
+  }, [selectedDate, selectedDateLogs, expectedOn]);
 
   // Calendar Day Generation (Monday start: Mo, Tu, We, Th, Fr, Sa, Su)
   const calendarDays = useMemo(() => {
@@ -2367,7 +2180,7 @@ const TeamDailyLogsPage = () => {
 
         {/* Date Stepper / Jump to Today */}
         <div className="flex items-center gap-2 bg-white/90 backdrop-blur-md border border-slate-200/80 p-1.5 rounded-2xl shadow-sm self-start md:self-auto hover:border-slate-300 transition-all">
-          <button
+          <button aria-label="Previous day"
             type="button"
             onClick={() => handleDateShift(-1)}
             className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -2375,7 +2188,7 @@ const TeamDailyLogsPage = () => {
           >
             <ArrowLeft size={16} />
           </button>
-          <input
+          <input aria-label="Date"
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
@@ -2428,7 +2241,7 @@ const TeamDailyLogsPage = () => {
                 >
                   Today
                 </button>
-                <button
+                <button aria-label="Previous month"
                   type="button"
                   onClick={handlePrevMonth}
                   className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 border border-transparent hover:border-slate-200 cursor-pointer"
@@ -2436,7 +2249,7 @@ const TeamDailyLogsPage = () => {
                 >
                   <ChevronLeft size={16} />
                 </button>
-                <button
+                <button aria-label="Next month"
                   type="button"
                   onClick={handleNextMonth}
                   className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 border border-transparent hover:border-slate-200 cursor-pointer"
@@ -2467,17 +2280,17 @@ const TeamDailyLogsPage = () => {
                 const isSelected = item.dateStr === selectedDate;
                 const isToday = item.dateStr === todayStr;
                 const dObj = new Date(item.dateStr);
-                const isWeekend = dObj.getDay() === 0 || dObj.getDay() === 6;
+                const expected = expectedOn(item.dateStr).length;
                 const isFuture = dObj > today;
 
                 const logCount = logsByDate[item.dateStr]?.length || 0;
                 let dotColorClass = null;
                 if (!isFuture) {
-                  if (logCount >= totalRosterCount && totalRosterCount > 0) {
+                  if (logCount > 0 && logCount >= expected) {
                     dotColorClass = 'bg-emerald-500 ring-1 ring-white shadow-[0_0_6px_rgba(16,185,129,0.8)]';
                   } else if (logCount > 0) {
                     dotColorClass = 'bg-amber-400 ring-1 ring-white shadow-[0_0_6px_rgba(251,191,36,0.8)]';
-                  } else if (!isWeekend) {
+                  } else if (expected > 0) {
                     dotColorClass = 'bg-rose-400 ring-1 ring-white shadow-[0_0_6px_rgba(244,63,94,0.8)]';
                   }
                 }
@@ -2496,7 +2309,7 @@ const TeamDailyLogsPage = () => {
                     ' text-slate-700 hover:bg-slate-100/80 hover:text-slate-900 hover:scale-105';
                 } else {
                   cellClass +=
-                    ' text-slate-300 hover:bg-slate-50 hover:text-slate-400';
+                    ' text-slate-400 hover:bg-slate-50';
                 }
 
                 return (
@@ -2701,7 +2514,7 @@ const TeamDailyLogsPage = () => {
                 className="input pl-10 pr-8 text-xs py-2 w-full border-slate-200 bg-white text-slate-900 shadow-2xs rounded-xl focus:border-primary-500 focus:ring-2 focus:ring-primary-100 transition-all"
               />
               {search && (
-                <button
+                <button aria-label="Clear search"
                   type="button"
                   onClick={() => setSearch('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
@@ -2822,7 +2635,7 @@ const TeamDailyLogsPage = () => {
                             <span>In: <strong className="text-slate-900 font-black">{checkIn}</strong></span>
                             {checkOut !== '—' && (
                               <>
-                                <span className="text-slate-300">·</span>
+                                <span aria-hidden="true">·</span>
                                 <span>Out: <strong className="text-slate-900 font-black">{checkOut}</strong></span>
                               </>
                             )}
@@ -2916,7 +2729,7 @@ const TeamDailyLogsPage = () => {
                         className="px-3.5 py-1.5 text-xs font-black rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white transition-all hover:scale-105 active:scale-95 shadow-sm shadow-rose-600/25 cursor-pointer flex items-center gap-1"
                       >
                         <Plus size={14} />
-                        + Add Log
+                        Add Log
                       </button>
                     </div>
                   </div>
@@ -3090,10 +2903,10 @@ const ManagerProfilePage = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Name */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="app-f1" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <UserCircle2 size={12} /> Full Name
             </label>
-            <input
+            <input id="app-f1"
               type="text"
               value={form.name}
               onChange={e => setForm({ ...form, name: e.target.value })}
@@ -3104,10 +2917,10 @@ const ManagerProfilePage = () => {
 
           {/* Phone */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="app-f2" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <Phone size={12} /> Phone
             </label>
-            <input
+            <input id="app-f2"
               type="tel"
               value={form.phone}
               onChange={e => setForm({ ...form, phone: e.target.value })}
@@ -3118,10 +2931,10 @@ const ManagerProfilePage = () => {
 
           {/* Designation */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="app-f3" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <Briefcase size={12} /> Designation
             </label>
-            <input
+            <input id="app-f3"
               type="text"
               value={form.designation}
               onChange={e => setForm({ ...form, designation: e.target.value })}
@@ -3173,7 +2986,25 @@ const ManagerProfilePage = () => {
           </button>
         </div>
       </div>
+      <ChangePassword />
     </div>
+  );
+};
+
+// Settings here affect the whole company, so they are read-only without the permission.
+// The API refuses the change as well; this only explains why the buttons do nothing.
+const CompanySettings = ({ children }) => {
+  const { user } = useAuth();
+  if (user?.permissions?.canManageCompanySettings) return children;
+  return (
+    <>
+      <p role="note" className="mx-6 mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        You can view these settings, but not change them. They apply to everyone, so ask an admin for the &quot;Edit check-in settings&quot; permission.
+      </p>
+      <fieldset disabled className="contents">
+        {children}
+      </fieldset>
+    </>
   );
 };
 
@@ -3189,7 +3020,11 @@ const ProtectedRoute = ({ children }) => {
       </div>
     );
   }
-  return children;
+  return (
+    <RequireOwnPassword>
+      <PrivacyGate onSignOut={logout}>{children}</PrivacyGate>
+    </RequireOwnPassword>
+  );
 };
 
 function AppRoutes() {
@@ -3200,11 +3035,21 @@ function AppRoutes() {
   return (
     <Routes location={location}>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage portalName="Spheronix Technology — Manager Portal" logo={companyLogo} />} />
+      <Route path="/reset-password" element={<ResetPasswordPage portalName="Spheronix Technology — Manager Portal" logo={companyLogo} />} />
       <Route path="/*" element={
         <ProtectedRoute>
           <ManagerLayout>
-            <Routes location={location} key={location.pathname}>
-              <Route path="/dashboard" element={<DashboardPage />} />
+            <Pages key={location.pathname}>
+            <Routes location={location}>
+              <Route path="/dashboard" element={<><RemoteToday /><DashboardPage /></>} />
+              <Route path="/remote-work" element={<RemoteWorkPage />} />
+              <Route path="/announcements" element={<AnnouncementsPage />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/approvals" element={<ApprovalsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/team-calendar" element={<TeamCalendarPage />} />
+              <Route path="/late-arrivals" element={<LateReportPage />} />
               <Route path="/my-day" element={<MyDayPage />} />
               <Route path="/ops/today" element={<TeamTodayPage />} />
               <Route path="/ops/inbox" element={<InboxPage leavePath="/team/leave-requests" />} />
@@ -3217,13 +3062,16 @@ function AppRoutes() {
               <Route path="/team/daily-logs" element={<TeamDailyLogsPage />} />
               <Route path="/team/leave-requests" element={<TeamLeaveRequestsPage />} />
               <Route path="/device-requests" element={<ManagerDeviceRequestsPage />} />
-              <Route path="/attendance-method" element={<AttendanceMethodPage />} />
-              <Route path="/wifi-settings" element={<WifiSettingsPage />} />
-              <Route path="/office-locations" element={<OfficeLocationsPage />} />
+              <Route path="/attendance-method" element={<CompanySettings><AttendanceMethodPage /></CompanySettings>} />
+              <Route path="/wifi-settings" element={<CompanySettings><WifiSettingsPage /></CompanySettings>} />
+              <Route path="/office-locations" element={<CompanySettings><OfficeLocationsPage /></CompanySettings>} />
               <Route path="/profile" element={<ManagerProfilePage />} />
+              <Route path="/holidays" element={<HolidaysHoursPage />} />
+              <Route path="/team/payroll-export" element={<PayrollExportPage />} />
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </Pages>
           </ManagerLayout>
         </ProtectedRoute>
       } />
@@ -3237,6 +3085,7 @@ export default function App() {
       <AuthProvider>
         <SocketProvider>
           <AppRoutes />
+          <Notifications />
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>

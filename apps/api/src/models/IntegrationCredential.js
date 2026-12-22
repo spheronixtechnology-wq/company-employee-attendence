@@ -155,22 +155,20 @@ const integrationCredentialSchema = new mongoose.Schema(
 integrationCredentialSchema.index({ integration: 1, status: 1 });
 
 // Schema validation: expiresAt must be <= createdAt + 180 days (with a 5 minute skew margin)
-integrationCredentialSchema.pre('validate', function (next) {
+integrationCredentialSchema.pre('validate', function () {
   if (this.expiresAt) {
     const baseTime = this.createdAt ? this.createdAt.getTime() : Date.now();
     const maxExpiry = baseTime + 180 * 24 * 60 * 60 * 1000 + 5 * 60 * 1000;
     if (this.expiresAt.getTime() > maxExpiry) {
-      return next(new Error('Expiration date cannot exceed 180 days from creation time.'));
+      throw new Error('Expiration date cannot exceed 180 days from creation time.');
     }
   }
 
   if (this.employeeScope === 'restricted') {
     if (!Array.isArray(this.allowedEmployees) || this.allowedEmployees.length === 0) {
-      return next(new Error('Restricted integration key must specify at least one authorized employee.'));
+      throw new Error('Restricted integration key must specify at least one authorized employee.');
     }
   }
-
-  next();
 });
 
 // Helper to determine if key is expired

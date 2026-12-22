@@ -1,5 +1,19 @@
+/**
+ * The one place that turns an error into an answer. Controllers pass errors on with next(err).
+ * A problem the person can fix (utils/appError.js, or a service's { statusCode, message }) keeps
+ * its message. Anything else is logged here and answered with a general message.
+ */
+const { currentRequestId } = require('../utils/logger');
+
+// eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
-  console.error(err.stack);
+  const known = Number(err?.statusCode) >= 400 && Number(err?.statusCode) < 500;
+  if (!known) console.error(`[${req.method} ${req.baseUrl || ''}${req.route?.path || req.path}]`, err?.stack || err?.message || err);
+
+  // A value of the wrong kind, such as a made-up id
+  if (err.name === 'CastError') {
+    return res.status(400).json({ success: false, message: 'Something in this request is not valid. Please check it and try again.' });
+  }
 
   // Mongoose validation error
   if (err.name === 'ValidationError') {
@@ -13,9 +27,9 @@ const errorHandler = (err, req, res, next) => {
 
   // Mongoose duplicate key
   if (err.code === 11000) {
-    return res.status(400).json({
+    return res.status(409).json({
       success: false,
-      message: 'Duplicate field value entered',
+      message: 'This already exists. Please refresh and check.',
     });
   }
 
@@ -52,10 +66,16 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
-  // Default error
-  res.status(err.statusCode || 500).json({
+  // Default error. Unexpected 500s are sent to the alert channel (services/alert.service.js).
+  if (!err.statusCode || err.statusCode >= 500) {
+    require('../services/alert.service').alertError('Server error', err, { route: `${req.method} ${req.baseUrl || ''}${req.route?.path || ''}`, request: currentRequestId() });
+  }
+  // Details of an unexpected error stay in the log: they can name tables, hosts or file paths.
+  const status = err.statusCode || 500;
+  res.status(status).json({
     success: false,
-    message: err.message || 'Server Error',
+    message: status < 500 && err.message ? err.message : 'Something went wrong on our side. Please try again.',
+    ...(status >= 500 && { requestId: currentRequestId() }), // to find this in the log
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };

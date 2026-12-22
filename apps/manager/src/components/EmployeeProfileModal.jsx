@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { Suspense, useState, useEffect, useCallback } from 'react';
 import {
   X, Loader2, Calendar, Clock, FileText, CheckCircle2,
   AlertCircle, ChevronLeft, ChevronRight, ExternalLink,
@@ -6,7 +6,12 @@ import {
   Timer, XCircle, Info, ChevronDown, Check, User
 } from 'lucide-react';
 import api from '../lib/api';
-import DocumentPreviewModal from './DocumentPreviewModal';
+import { fmtDay } from '../ops/opsUi';
+import { notify } from '../shared/notify';
+import { lazyPage } from '../shared/lazyPage';
+
+// Reads Word and Excel files, which is a lot of code: fetched when a document is opened
+const DocumentPreviewModal = lazyPage(() => import('./DocumentPreviewModal'));
 
 const formatAuditTime = (d) => {
   if (!d) return '—';
@@ -181,7 +186,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
               {member?.avatarUrl ? (
                 <img
                   src={member.avatarUrl}
-                  alt={member?.name || 'Employee'}
+                  alt={member?.fullName || 'Employee'}
                   className="w-14 h-14 rounded-2xl object-cover ring-2 ring-violet-200 shadow-md shadow-violet-500/20 flex-shrink-0"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
@@ -198,7 +203,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-xl font-extrabold text-slate-900 truncate">
-                    {member?.name || (loading ? 'Loading…' : 'Employee Profile')}
+                    {member?.fullName || (loading ? 'Loading…' : 'Employee Profile')}
                   </h2>
                   
                   {/* Live Attendance Status Pill */}
@@ -263,7 +268,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                 </select>
               </div>
 
-              <button
+              <button aria-label="Close modal (Esc)"
                 onClick={onClose}
                 className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                 title="Close modal (Esc)"
@@ -408,13 +413,13 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                       <div>
                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Full Name</p>
                         <p className="text-sm font-semibold text-slate-800">
-                          {[member?.name, member?.middleName, member?.lastName].filter(Boolean).join(' ') || '—'}
+                          {member?.fullName || '—'}
                         </p>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Date of Birth</p>
-                          <p className="text-sm font-semibold text-slate-800">{member?.dob ? new Date(member.dob).toLocaleDateString('en-GB') : '—'}</p>
+                          <p className="text-sm font-semibold text-slate-800">{member?.dob ? fmtDay(member.dob) : '—'}</p>
                         </div>
                         <div>
                           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gender</p>
@@ -454,7 +459,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                         </div>
                         <div>
                           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Date of Joining</p>
-                          <p className="text-sm font-semibold text-slate-800">{member?.joinedDate ? new Date(member.joinedDate).toLocaleDateString('en-GB') : '—'}</p>
+                          <p className="text-sm font-semibold text-slate-800">{member?.joinedDate ? fmtDay(member.joinedDate) : '—'}</p>
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
@@ -628,7 +633,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                             return (
                               <tr key={rec._id} className="hover:bg-slate-50/60 transition-colors border-b border-slate-100 last:border-0">
                                 <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap align-middle">
-                                  {rec.date}
+                                  {fmtDay(rec.date)}
                                 </td>
                                 <td className="py-3.5 px-4 font-mono text-slate-700 whitespace-nowrap align-middle">
                                   <div>{checkInStr}</div>
@@ -839,7 +844,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-black text-slate-900 text-sm">{log.logDate}</span>
+                                <span className="font-mono font-black text-slate-900 text-sm">{fmtDay(log.logDate)}</span>
                                 {log.projectName && (
                                   <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
                                     {log.projectName}
@@ -916,12 +921,12 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                                           log.documentUrl = res.data.data.documentUrl;
                                           log.attachmentUrl = res.data.data.attachmentUrl;
                                         } else {
-                                          alert('Could not load the document payload from the server.');
+                                          notify.error('Could not load the document payload from the server.');
                                           return;
                                         }
                                       } catch (e) {
                                         console.error('Failed to load document payload', e);
-                                        alert('Failed to load document payload: ' + (e.response?.data?.message || e.message));
+                                        notify.error('Failed to load document payload: ' + (e.response?.data?.message || e.message));
                                         return;
                                       }
                                     }
@@ -950,10 +955,10 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                                         link.click();
                                         document.body.removeChild(link);
                                       } else {
-                                        alert('Document payload could not be loaded.');
+                                        notify.error('Document payload could not be loaded.');
                                       }
                                     } catch (e) {
-                                      alert('Failed to download document: ' + e.message);
+                                      notify.error('Failed to download document: ' + e.message);
                                     }
                                   }}
                                   className="btn bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] py-1 px-2.5 flex items-center gap-1 font-semibold rounded-lg shadow-xs"
@@ -1027,7 +1032,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                           <div key={ot._id} className="card p-4 border border-slate-200 bg-white rounded-2xl shadow-xs space-y-3">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-black text-slate-900 text-sm">{ot.date}</span>
+                                <span className="font-mono font-black text-slate-900 text-sm">{fmtDay(ot.date)}</span>
                                 <span className="text-xs text-slate-500">
                                   ({new Date(ot.requestedStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} – {new Date(ot.requestedEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })})
                                 </span>
@@ -1239,7 +1244,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                               return (
                                 <tr key={punch._id} className="hover:bg-slate-50/60">
                                   <td className="py-2.5 px-3 whitespace-nowrap">
-                                    <span className="font-mono font-bold text-slate-900">{punch.date}</span>
+                                    <span className="font-mono font-bold text-slate-900">{fmtDay(punch.date)}</span>
                                     <span className="text-slate-500 text-[11px] ml-1.5 font-mono">{punchTime}</span>
                                   </td>
                                   <td className="py-2.5 px-3 whitespace-nowrap">
@@ -1334,13 +1339,15 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
 
       {/* Embedded Document Previewer */}
       {previewDoc && (
-        <DocumentPreviewModal
-          isOpen={!!previewDoc}
-          onClose={() => setPreviewDoc(null)}
-          documentUrl={previewDoc.documentUrl || previewDoc.attachmentUrl}
-          documentName={previewDoc.documentName || previewDoc.taskTitle || 'Daily Work Document'}
-          documentSize={previewDoc.documentSize}
-        />
+        <Suspense fallback={null}>
+          <DocumentPreviewModal
+            isOpen={!!previewDoc}
+            onClose={() => setPreviewDoc(null)}
+            documentUrl={previewDoc.documentUrl || previewDoc.attachmentUrl}
+            documentName={previewDoc.documentName || previewDoc.taskTitle || 'Daily Work Document'}
+            documentSize={previewDoc.documentSize}
+          />
+        </Suspense>
       )}
     </div>
   );

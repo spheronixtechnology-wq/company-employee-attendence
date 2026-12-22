@@ -15,6 +15,7 @@ const withId = (fn) =>
   });
 
 module.exports = {
+  projects: wrap(async (req, res) => success(res, 'Projects', { projects: (await testing.getProjects()).map((p) => ({ name: p.name, deploy: p.deploy })) })),
   cases: wrap(async (req, res) => success(res, 'Test cases', { cases: await testing.listCases(req.user) })),
   createCase: wrap(async (req, res) => success(res, 'Saved', { case: await testing.saveCase(req.user, req.body) })),
   updateCase: withId(async (req, res) => success(res, 'Saved', { case: await testing.saveCase(req.user, req.body, req.params.id) })),

@@ -14,8 +14,24 @@ const { roleFor } = require('./opsPeople.service');
 const { OpsError, parseOrThrow } = require('./opsErrors');
 const notify = require('./opsNotify.service');
 
+// Kept for old imports; the real list comes from the "releases.projects" setting (getProjects).
 const PROJECTS = ['Ops Portal', 'LMS'];
-const project = z.enum(PROJECTS);
+const project = z.string().trim().min(1).max(40);
+
+/** Projects on the Testing and Releases pages: [{ name, repo, deploy: 'button'|'manual' }]. */
+const getProjects = async (s = null) => {
+  const all = s || (await settingsService.getAll());
+  if (Array.isArray(all['releases.projects']) && all['releases.projects'].length) return all['releases.projects'];
+  return [
+    { name: 'Ops Portal', repo: all['releases.opsPortalRepo'] || null, deploy: 'button' },
+    { name: 'LMS', repo: all['releases.lmsRepo'] || null, deploy: 'manual' },
+  ];
+};
+
+const assertProject = async (name) => {
+  const list = await getProjects();
+  if (!list.some((p) => p.name === name)) throw new OpsError(`Unknown project "${name}". Add it under Ops Settings → releases.projects.`);
+};
 const jiraKey = z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9]{0,9}-\d{1,7}$/, 'must look like SPX-12');
 const id = z.string().regex(/^[a-f0-9]{24}$/);
 
@@ -54,6 +70,7 @@ const listCases = async (user) => {
 const saveCase = async (user, body, caseId = null) => {
   await assertTester(user);
   const data = { ...parseOrThrow(caseBody, body), updatedBy: user._id };
+  await assertProject(data.project);
   try {
     const doc = caseId ? await OpsTestCase.findByIdAndUpdate(caseId, { $set: data }, { new: true, runValidators: true }) : await OpsTestCase.create(data);
     if (!doc) throw new OpsError('Test case not found.', 404);
@@ -94,6 +111,7 @@ const assertNotOwnWork = async (user, key) => {
 const startRun = async (user, body) => {
   await assertTester(user);
   const input = parseOrThrow(runBody, body);
+  await assertProject(input.project);
   const copy = (c) => ({ code: c.code, title: c.title, steps: c.steps, expected: c.expected });
   let results;
   let extra = {};
@@ -178,4 +196,4 @@ const finishRun = async (user, runId, { verifyMany }) => {
 /** Finished runs for a ticket, newest first (used by the tests.runRecorded check). */
 const finishedRunsFor = (key) => OpsTestRun.find({ jiraKey: key, status: 'finished' }).sort({ finishedAt: -1 }).lean();
 
-module.exports = { PROJECTS, listCases, saveCase, addStarterCases, listRuns, getRun, startRun, saveResult, finishRun, finishedRunsFor };
+module.exports = { PROJECTS, getProjects, listCases, saveCase, addStarterCases, listRuns, getRun, startRun, saveResult, finishRun, finishedRunsFor };

@@ -19,6 +19,7 @@ const STATUS_CONFIG = {
   pending: { label: 'Pending Review', color: '#d97706', bg: '#fef3c7' },
   approved: { label: 'Approved', color: '#16a34a', bg: '#dcfce7' },
   rejected: { label: 'Rejected', color: '#dc2626', bg: '#fee2e2' },
+  cancelled: { label: 'Cancelled', color: '#475569', bg: '#f1f5f9' },
 };
 
 export default function LeaveScreen({ onBack }) {
@@ -37,6 +38,24 @@ export default function LeaveScreen({ onBack }) {
   const [reason, setReason] = useState('');
 
   const { socket } = useSocket();
+
+  const cancelRequest = (req) =>
+    Alert.alert('Cancel this leave request?', `${req.startDate} to ${req.endDate}`, [
+      { text: 'Keep it', style: 'cancel' },
+      {
+        text: 'Cancel request',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.post(`/employee/leave/${req._id}/cancel`);
+          } catch (err) {
+            Alert.alert('Not cancelled', err.response?.data?.message || 'Please check your connection and try again.');
+          }
+          fetchData(true);
+        },
+      },
+    ]);
+
 
   const fetchData = useCallback(async (silent = false) => {
     if (!silent) setRefreshing(true);
@@ -263,6 +282,16 @@ export default function LeaveScreen({ onBack }) {
                   <Text style={styles.requestReason} numberOfLines={2}>
                     {req.reason}
                   </Text>
+                  {(req.overrideReason || req.decisionNote) ? (
+                    <Text style={[styles.requestReason, { color: '#0f172a', fontWeight: '600', marginTop: 4 }]}>
+                      {req.status === 'rejected' ? 'Why it was rejected' : 'Note'}: {req.overrideReason || req.decisionNote}
+                    </Text>
+                  ) : null}
+                  {req.status === 'pending' ? (
+                    <TouchableOpacity onPress={() => cancelRequest(req)} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }} accessibilityRole="button">
+                      <Text style={{ color: '#b91c1c', fontWeight: '600' }}>Cancel request</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               );
             })

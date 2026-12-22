@@ -29,6 +29,12 @@ const teamSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // Working hours for this team. Empty = the company office hours (Holidays & Hours screen).
+    shiftId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Shift',
+      default: null,
+    },
   },
   {
     timestamps: true,

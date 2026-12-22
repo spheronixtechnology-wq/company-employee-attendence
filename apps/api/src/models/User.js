@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: [100, 'Name cannot exceed 100 characters'],
     },
+    firstName: { type: String, trim: true, default: null }, // name holds the full name; see utils/personName.js
     middleName: { type: String, trim: true, default: null },
     lastName: { type: String, trim: true, default: null },
     dob: { type: Date, default: null },
@@ -52,6 +53,10 @@ const userSchema = new mongoose.Schema(
     officeBranch: { type: String, trim: true, default: null },
     reportingManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     teamShift: { type: String, trim: true, default: null },
+    // Personal shift that overrides the team's shift (e.g. one night-shift person in a day team).
+    shiftId: { type: mongoose.Schema.Types.ObjectId, ref: 'Shift', default: null },
+    // Expo push token of the person's phone, for notifications while the app is closed.
+    expoPushTokens: { type: [String], default: [], select: false },
     joinedDate: {
       type: Date,
       default: Date.now,
@@ -112,6 +117,12 @@ const userSchema = new mongoose.Schema(
       select: false,
       default: null,
     },
+    // SHA-256 of each unused recovery code (for a lost phone). The codes themselves are shown once.
+    mfaRecoveryCodes: {
+      type: [String],
+      select: false,
+      default: [],
+    },
     employeeId: {
       type: String,
       unique: true,
@@ -125,20 +136,18 @@ const userSchema = new mongoose.Schema(
 );
 
 // Auto-generate employeeId (EMP-0001 format) for new users
-userSchema.pre('save', async function (next) {
+userSchema.pre('save', async function () {
   if (this.isNew && !this.employeeId) {
     const count = await mongoose.model('User').countDocuments();
     this.employeeId = `EMP-${String(count + 1).padStart(4, '0')}`;
   }
-  next();
 });
 
 // Hash password before saving
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('passwordHash')) return next();
+userSchema.pre('save', async function () {
+  if (!this.isModified('passwordHash')) return;
   const salt = await bcrypt.genSalt(12);
   this.passwordHash = await bcrypt.hash(this.passwordHash, salt);
-  next();
 });
 
 // Compare plain password with hash
@@ -152,6 +161,8 @@ userSchema.methods.toSafeObject = function () {
   delete obj.passwordHash;
   delete obj.mfaSecret;
   delete obj.mfaPendingSecret;
+  delete obj.mfaRecoveryCodes;
+  delete obj.expoPushTokens;
   return obj;
 };
 

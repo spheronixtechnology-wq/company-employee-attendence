@@ -1,5 +1,6 @@
-require('dotenv').config();
-const mongoose = require('mongoose');
+// Adds a sample team with today's data to a test database, after seedManager and seedEmployee:
+//   node src/scripts/seedTeam.js --confirm-db=<database name>
+const { loadEnv, readArgs, connectToTarget } = require('./lib/targetDb');
 const User = require('../models/User');
 const Team = require('../models/Team');
 const Attendance = require('../models/Attendance');
@@ -11,8 +12,8 @@ const { getTodayDateString } = require('../utils/dateUtils');
 
 const seedTeam = async () => {
   try {
-    console.log('Connecting to MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI);
+    loadEnv();
+    await connectToTarget({ args: readArgs(), writes: true, testOnly: true });
 
     const manager = await User.findOne({ email: 'manager@spheronixtechnology.in' });
     const employee = await User.findOne({ email: 'employee@spheronixtechnology.in' });
@@ -103,7 +104,7 @@ const seedTeam = async () => {
     console.log('\n✅ Team and sample data seeded successfully!');
     process.exit(0);
   } catch (err) {
-    console.error('Error seeding team:', err);
+    console.error('Error seeding team:', err.message);
     process.exit(1);
   }
 };

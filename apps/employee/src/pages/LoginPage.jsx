@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Eye, EyeOff, LogIn, Loader2, Smartphone, ShieldAlert,
@@ -161,7 +161,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 relative overflow-hidden">
       {/* Decorative blobs */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -239,6 +239,9 @@ export default function LoginPage() {
                   </>
                 )}
               </button>
+              <div className="text-center">
+                <Link to="/forgot-password" className="text-sm text-slate-500 hover:text-slate-800">Forgot password?</Link>
+              </div>
 
 
             </form>
@@ -286,8 +289,8 @@ export default function LoginPage() {
               )}
 
               <div>
-                <label className="label text-xs">Reason for New Device</label>
-                <select
+                <label htmlFor="loginpage-f1" className="label text-xs">Reason for New Device</label>
+                <select id="loginpage-f1"
                   value={requestReason}
                   onChange={(e) => setRequestReason(e.target.value)}
                   className="input text-xs py-2"

@@ -1,10 +1,15 @@
 // Generated from apps/ops-ui by scripts/sync-ops-ui.js. Edit the file in apps/ops-ui, then run: npm run sync:ops-ui
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlaskConical, Plus, Check, X, Ban, Play, Pencil, ArrowLeft } from 'lucide-react';
 import api from '../lib/api';
 import { useLoad, errText, Spinner, Notice, fmtDay } from './opsUi';
 
-const PROJECTS = ['Ops Portal', 'LMS'];
+const DEFAULT_PROJECTS = ['Ops Portal', 'LMS'];
+/** Project names from the "releases.projects" Ops setting (falls back to Ops Portal + LMS). */
+const useProjects = () => {
+  const { data } = useLoad('/ops/testing/projects');
+  return data?.projects?.length ? data.projects.map((p) => p.name) : DEFAULT_PROJECTS;
+};
 const RESULT_CLS = { pending: 'badge-gray', pass: 'badge-success', fail: 'badge-danger', blocked: 'badge-warning' };
 const lines = (text) => text.split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -119,7 +124,12 @@ const RunView = ({ id, onBack }) => {
 
 const StartRun = ({ cases, onStarted }) => {
   const [kind, setKind] = useState('ticket');
+  const PROJECTS = useProjects();
   const [project, setProject] = useState(PROJECTS[0]);
+  useEffect(() => {
+    if (!PROJECTS.includes(project)) setProject(PROJECTS[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [PROJECTS.join('|')]);
   const [jiraKey, setJiraKey] = useState('');
   const [extra, setExtra] = useState('');
   const [picked, setPicked] = useState([]);
@@ -173,10 +183,15 @@ const StartRun = ({ cases, onStarted }) => {
   );
 };
 
-const BLANK = { code: '', project: PROJECTS[0], module: '', title: '', preconditions: '', steps: '', expected: '', priority: 'P2', isActive: true };
+const BLANK = { code: '', project: DEFAULT_PROJECTS[0], module: '', title: '', preconditions: '', steps: '', expected: '', priority: 'P2', isActive: true };
 
 const CaseForm = ({ initial, onDone }) => {
+  const PROJECTS = useProjects();
   const [form, setForm] = useState(initial._id ? { ...initial, steps: initial.steps.join('\n') } : BLANK);
+  useEffect(() => {
+    if (!PROJECTS.includes(form.project)) setForm((f) => ({ ...f, project: PROJECTS[0] }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [PROJECTS.join('|')]);
   const { busy, error, act } = useAction();
   const field = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
   const save = () =>

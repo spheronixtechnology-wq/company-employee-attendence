@@ -1,4 +1,7 @@
 const mongoose = require('mongoose');
+const { MANAGER_PERMISSIONS } = require('../config/managerPermissions');
+
+const permissionFields = Object.fromEntries(MANAGER_PERMISSIONS.map((p) => [p.key, { type: Boolean, default: p.default }]));
 
 const managerPermissionSchema = new mongoose.Schema(
   {
@@ -9,26 +12,9 @@ const managerPermissionSchema = new mongoose.Schema(
       unique: true, // A manager should only have one permission record
     },
     permissions: {
-      canApproveLeaves: {
-        type: Boolean,
-        default: true,
-      },
-      canEditAttendance: {
-        type: Boolean,
-        default: false,
-      },
-      canAddPerformanceNotes: {
-        type: Boolean,
-        default: true,
-      },
-      canViewTeamReports: {
-        type: Boolean,
-        default: true,
-      },
-      canViewAllDepartments: {
-        type: Boolean,
-        default: false,
-      },
+      ...permissionFields,
+      // Saved by older versions of the screen. No feature uses it yet, so it is not shown.
+      canAddPerformanceNotes: { type: Boolean, default: true },
     },
   },
   {

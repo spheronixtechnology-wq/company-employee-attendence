@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>You are offline</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f8fafc; color: #0f172a; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+      main { padding: 24px; max-width: 26rem; }
+      h1 { font-size: 1.25rem; margin: 16px 0 4px; }
+      p { margin: 0 0 20px; color: #475569; }
+      button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #0369a1; color: #fff; font: inherit; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icon-192.png" alt="" width="72" height="72" />
+      <h1>You are offline</h1>
+      <p>Check-in and all other actions need the internet. Nothing was saved while you were offline. This page opens by itself when the connection is back.</p>
+      <button onclick="location.reload()">Try again</button>
+    </main>
+    <script>
+      // Asks for a small file until it arrives, then opens the page that was wanted.
+      const look = () => fetch('/manifest.webmanifest', { cache: 'no-store' }).then((r) => r.ok && location.reload()).catch(() => {});
+      addEventListener('online', () => setTimeout(look, 1000));
+      setInterval(look, 10000);
+    </script>
+  </body>
+</html>
