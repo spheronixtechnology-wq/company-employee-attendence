@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import LoginScreen from '../screens/auth/LoginScreen';
 import EmployeeNavigation from './EmployeeNavigation';
 import ManagerNavigation from './ManagerNavigation';
+import { PrivacyGate } from '../screens/PrivacyNoticeScreen';
 
 export default function RootNavigation() {
   const { user, loading, logout } = useAuth();
@@ -24,10 +25,14 @@ export default function RootNavigation() {
 
   // Explicit role-based routing (Zero-Regression Security Flow)
   if (user.role === 'employee') {
-    return <EmployeeNavigation />;
+    return <PrivacyGate key={user._id || user.id} onSignOut={logout}><EmployeeNavigation /></PrivacyGate>;
   }
 
-  if (user.role === 'manager' || user.role === 'admin') {
+  if (user.role === 'manager') {
+    return <PrivacyGate key={user._id || user.id} onSignOut={logout}><ManagerNavigation /></PrivacyGate>;
+  }
+
+  if (user.role === 'admin') {
     return <ManagerNavigation />;
   }
 

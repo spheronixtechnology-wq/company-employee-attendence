@@ -67,6 +67,14 @@ export default function ServicesHubScreen({ onNavigate, onBack }) {
       bg: '#eef2ff',
     },
     {
+      id: 'privacy',
+      title: 'Privacy',
+      subtitle: 'How your location and attendance data are used',
+      icon: '🛡',
+      color: '#0f766e',
+      bg: '#f0fdfa',
+    },
+    {
       id: 'diagnostic',
       title: 'Diagnostics & Connectivity',
       subtitle: 'Socket.IO status, API latency & native sensor signals',
