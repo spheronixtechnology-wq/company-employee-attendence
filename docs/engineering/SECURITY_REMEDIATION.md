@@ -77,16 +77,24 @@ admin account made by the old `seed.js`.
 | Employee | 12 (1 critical, 6 high) | 5 (1 critical, 2 high) |
 | Phone app | 23 (2 critical, 7 high) | Not changed |
 
-What is left needs major upgrades, which are a separate change in Milestone 3:
+**On 22 December** the websites went to 0. The API still has:
 
-| Package | Why it matters here | Upgrade |
+| Package | Why it matters here | What would close it |
 |---|---|---|
-| `mongodb`, through `mongoose` 8 (critical) | Someone who controls DNS could redirect database traffic. The 3 other critical entries for the API are the same fault, counted again through other packages | Mongoose 9 |
-| `vite` 5 (critical) | Affects the development server when it is open to the network, not the built websites. Do not run `npm run dev:*` on public Wi-Fi until this is done | Vite 6.4.6 |
-| `nodemailer` 6 (high) | Mostly slow or wrong reading of crafted email addresses | Nodemailer 10 |
-| `react-router` 6 (high) | A crafted link can lead to another website | React Router 7 |
-| `xlsx` 0.18 (high) | A crafted spreadsheet can freeze the preview or change page objects. There is no fixed version on npm | Replace it |
-| `zod` 3 (high) | Heavy memory use on very large input. The websites list it but do not use it | Zod 4 in the API, remove it from the websites |
+| `mongodb`, through `mongoose` 8 (critical) | Someone who controls DNS could redirect database traffic. The driver is now 6.22, which closes a second fault, where a timeout could show another person's reply | Mongoose 9, after a full test with real MongoDB |
+| `unzipper` and `uuid`, through `exceljs` | Used only to write files, not to open them | A new `exceljs` |
+| `@simplewebauthn/server` 10 (low) | Certificates of the passkey maker are not checked fully | Version 14 |
+
+The phone app's packages are not changed. Most of its entries are build tools.
+
+## Found and closed on 22 December
+
+| Problem | Fix |
+|---|---|
+| A manager could write a daily log for himself that changed his own hours, and give himself comp-off | Only for people the manager manages |
+| Check-out without a phone identity was accepted from someone with a registered phone | Refused, as for check-in |
+| A reset link stayed valid after an admin changed the email or ended the sessions | Links are cancelled |
+| A link in an employee's Word file could run a script as the manager who clicked it in the preview | The preview is a closed frame in which nothing can run |
 
 ## Risks that remain
 
@@ -96,7 +104,6 @@ What is left needs major upgrades, which are a separate change in Milestone 3:
 | R-02 | The Wi-Fi check needs the real visitor address, and that depends on the hosting. The planned AWS Nginx file sent website calls through two proxies, so the API would have seen the server's own address. The file is corrected but **has not been tried on a server**. Render has not been checked either | After deploying, follow "Check the office address" in the deployment guide |
 | R-03 | For fingerprint check-in on the phone app, the API still trusts the phone when it says the scan succeeded | Device attestation, which needs a phone app release |
 | R-04 | Any employee can ask the API for the current office QR code, because the employee website is also the QR display. Someone at home could use it. **NEEDS APPROVAL**: closing it means a separate login for the display | Your decision |
-| R-05 | Device, session and overtime notices still go to all managers live, not only to the person's own | Milestone 2 |
 | R-06 | Leaving the office area is reported by the phone, and that automatic check-out skips the daily log | Milestone 2 |
 | R-07 | Other maintenance scripts in `apps/api/src/scripts` do not ask for the database name yet | Milestone 3 |
 | R-08 | Limits are kept in memory. That is right for one API process, but not for several | A shared store, if the API is ever scaled out |
