@@ -135,20 +135,18 @@ const userSchema = new mongoose.Schema(
 );
 
 // Auto-generate employeeId (EMP-0001 format) for new users
-userSchema.pre('save', async function (next) {
+userSchema.pre('save', async function () {
   if (this.isNew && !this.employeeId) {
     const count = await mongoose.model('User').countDocuments();
     this.employeeId = `EMP-${String(count + 1).padStart(4, '0')}`;
   }
-  next();
 });
 
 // Hash password before saving
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('passwordHash')) return next();
+userSchema.pre('save', async function () {
+  if (!this.isModified('passwordHash')) return;
   const salt = await bcrypt.genSalt(12);
   this.passwordHash = await bcrypt.hash(this.passwordHash, salt);
-  next();
 });
 
 // Compare plain password with hash

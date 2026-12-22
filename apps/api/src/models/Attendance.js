@@ -143,21 +143,17 @@ const attendanceSchema = new mongoose.Schema({
 });
 
 // Universal timestamp guarantee for all document mutations
-attendanceSchema.pre('save', function (next) {
+attendanceSchema.pre('save', function () {
   this.updatedAt = new Date();
   if (!this.createdAt) {
     this.createdAt = this.updatedAt;
   }
-  next();
 });
 
 // Universal timestamp guarantee for all query mutations (updateOne, updateMany, findOneAndUpdate, etc.)
-attendanceSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'findByIdAndUpdate'], function (next) {
-  if (this.options && this.options.timestamps === false) {
-    return next();
-  }
+attendanceSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'findByIdAndUpdate'], function () {
+  if (this.options && this.options.timestamps === false) return;
   this.set({ updatedAt: new Date() });
-  next();
 });
 
 // Deterministic compound index for integration cursor streaming & sync watermarks
