@@ -3,6 +3,8 @@
  * A problem the person can fix (utils/appError.js, or a service's { statusCode, message }) keeps
  * its message. Anything else is logged here and answered with a general message.
  */
+const { currentRequestId } = require('../utils/logger');
+
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
   const known = Number(err?.statusCode) >= 400 && Number(err?.statusCode) < 500;
@@ -66,13 +68,14 @@ const errorHandler = (err, req, res, next) => {
 
   // Default error. Unexpected 500s are sent to the alert channel (services/alert.service.js).
   if (!err.statusCode || err.statusCode >= 500) {
-    require('../services/alert.service').alertError('Server error', err, { route: `${req.method} ${req.originalUrl}`.slice(0, 120) });
+    require('../services/alert.service').alertError('Server error', err, { route: `${req.method} ${req.baseUrl || ''}${req.route?.path || ''}`, request: currentRequestId() });
   }
   // Details of an unexpected error stay in the log: they can name tables, hosts or file paths.
   const status = err.statusCode || 500;
   res.status(status).json({
     success: false,
     message: status < 500 && err.message ? err.message : 'Something went wrong on our side. Please try again.',
+    ...(status >= 500 && { requestId: currentRequestId() }), // to find this in the log
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };

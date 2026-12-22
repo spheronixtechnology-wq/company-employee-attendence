@@ -26,6 +26,8 @@ const { getClientIp, isIpInAllowedList, maskIp } = require('../utils/ipUtils');
 const { buildDeviceLabel, formatDeviceLabel } = require('../utils/deviceUtils');
 const { emitToUser } = require('../socket');
 const { tellManagersOf, tellAbout, notifyManagersOf } = require('../services/liveNotices.service');
+const { createNotification } = require('../services/notification.service');
+const { writeAuditLog } = require('../services/audit.service');
 const crypto = require('crypto');
 const oneAtATime = require('../middleware/oneAtATime');
 const webauthnService = require('../services/webauthn.service');
@@ -1438,68 +1440,56 @@ const getGeofenceSession = async (req, res) => {
 
 /**
  * POST /api/employee/attendance/geofence/auto-checkout
- * Validates all conditions and executes geofence-triggered auto-checkout.
- * The backend is the authority — a stale frontend timer cannot cause incorrect checkout.
+ * The phone or the website reports that the person left the office. The report is checked first
+ * (geofenceSession.service checkDeparture). A report that is not true is answered with
+ * autoCheckedOut: false and status 200, because phones repeat a failed request until it succeeds.
  *
- * Validation: session ACTIVE + Alert 5 + grace expired + attendance still open.
+ * Leaving can't wait for the daily log, unlike a normal check-out: the day would stay open while
+ * nobody is there. So the person is reminded, and the managers see that the log is missing.
  */
-const geofenceAutoCheckout = async (req, res) => {
+const geofenceAutoCheckout = async (req, res, next) => {
   try {
     const userId = req.user._id;
-    const { sessionId, checkoutEventId } = req.body;
     const today = getTodayDateString();
+    const attendance = await Attendance.findOne({ userId, date: today, checkInTime: { $ne: null }, checkOutTime: null });
+    if (!attendance) return success(res, 'Attendance is already checked out.', { autoCheckedOut: true, alreadyClosed: true });
 
-    const attendance = await Attendance.findOne({
-      userId,
-      date: today,
-      checkInTime: { $ne: null },
-      checkOutTime: null,
-    });
+    const departure = await geofenceSessionService.checkDeparture({ attendance, ...req.body });
+    if (!departure.ok) return success(res, 'You are still checked in.', { autoCheckedOut: false, reason: departure.reason });
 
-    if (!attendance) {
-      // If attendance is already closed or missing, it's safe to tell the mobile app we're done.
-      // This provides idempotency if the mobile app retried due to network drops.
-      return success(res, 'Attendance is already checked out.', {
-        autoCheckedOut: true,
-        alreadyClosed: true,
-      });
-    }
-
-    // STRICT MODE: We blindly trust the mobile app's assertion that the user crossed the boundary.
-    // No more grace periods or level validations.
-    
-    // Execute checkout
     const checkOutTime = new Date();
-    const metrics = finalizeAttendanceCheckout(attendance, checkOutTime);
+    finalizeAttendanceCheckout(attendance, checkOutTime);
     attendance.status = 'present'; // User mandate: auto checkouts must be present
     attendance.checkOutTime = checkOutTime;
     attendance.autoCheckedOut = true;
     attendance.autoCheckoutAt = checkOutTime;
     attendance.autoCheckoutReason = 'STRICT_GEOFENCE_EXIT';
-    // optionally save checkoutEventId if we added it to schema, but for now we just rely on attendance checkoutTime
     await attendance.save();
+    await geofenceSessionService.markAutoCheckedOut(attendance._id).catch((err) => console.error('[geofenceAutoCheckout] Could not close the warning:', err.message));
 
-    // Mark geofence session terminal if a session was active
-    if (sessionId) {
-      await geofenceSessionService.markAutoCheckedOut(sessionId).catch(e => 
-        console.error('Failed to mark geofence session terminal:', e)
-      );
+    const dailyLogMissing = !(await DailyLog.exists({ userId, logDate: today }));
+    await writeAuditLog({
+      action: 'AUTO_CHECKOUT_LEFT_OFFICE',
+      performedBy: null,
+      targetCollection: 'Attendance',
+      targetId: attendance._id,
+      targetUserId: userId,
+      teamId: req.user.teamId?._id || req.user.teamId || null,
+      metadata: { distanceMeters: departure.distanceMeters, dailyLogMissing },
+    });
+    await notifyManagersOf(req.user, {
+      title: `${req.user.name} left the office`,
+      message: `Checked out automatically after leaving the office.${dailyLogMissing ? ' The daily log is missing.' : ''}`,
+      relatedId: attendance._id,
+    }, { adminsToo: false });
+    if (dailyLogMissing) {
+      await createNotification({ userId, type: 'daily_log_reminder', title: 'Your daily log is missing', message: 'You were checked out because you left the office. Please submit your daily log for today.' });
     }
+    await tellAbout(req.user, 'attendance:update', { type: 'auto_checkout', userId, userName: req.user.name, reason: 'STRICT_GEOFENCE_EXIT' });
 
-    await tellAbout(req.user, 'attendance:update', {
-      type: 'auto_checkout',
-      userId,
-      userName: req.user.name,
-      reason: 'STRICT_GEOFENCE_EXIT',
-    });
-
-    return success(res, 'Strict auto-checkout completed', {
-      autoCheckedOut: true,
-      checkOutTime: checkOutTime.toISOString(),
-    });
+    return success(res, 'Strict auto-checkout completed', { autoCheckedOut: true, checkOutTime: checkOutTime.toISOString() });
   } catch (error) {
-    console.error('geofenceAutoCheckout error:', error);
-    return badRequest(res, 'Auto-checkout failed');
+    return next(error);
   }
 };
 

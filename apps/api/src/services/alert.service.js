@@ -3,6 +3,8 @@
  * a problem before staff do. Free (Slack incoming webhook). Set ALERT_SLACK_WEBHOOK_URL.
  * The same error is sent at most once every 10 minutes, so an outage doesn't flood the channel.
  */
+const { cleanText } = require('../utils/logger');
+
 const SEEN = new Map();
 const QUIET_MS = 10 * 60 * 1000;
 
@@ -16,7 +18,7 @@ const alertError = async (title, err, extra = {}) => {
   if (SEEN.size > 500) SEEN.clear();
   const env = process.env.APP_ENV || process.env.NODE_ENV || 'unknown';
   const where = Object.entries(extra).map(([k, v]) => `${k}: ${v}`).join(' · ');
-  const text = `:rotating_light: *${title}* (${env})\n${String(err?.message || err).slice(0, 500)}${where ? `\n${where}` : ''}`;
+  const text = `:rotating_light: *${title}* (${env})\n${cleanText(String(err?.message || err)).slice(0, 500)}${where ? `\n${where}` : ''}`;
   try {
     await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
   } catch (e) {

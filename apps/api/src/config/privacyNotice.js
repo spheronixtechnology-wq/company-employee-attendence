@@ -17,7 +17,7 @@ const buildNotice = ({ company, contact, locationRetentionDays }) => ({
       title: 'Location',
       points: [
         'When you check in or out, your position is compared with the office and saved with that day.',
-        'While you are checked in, the phone app checks about once a minute that you are still at the office. These positions are not saved. If you leave, only your distance from the office is saved.',
+        'While you are checked in, the phone app follows your position to notice when you leave the office, and sends it to the server about once a minute. These positions are not saved. If you leave, you are checked out automatically and only your distance from the office is saved.',
         'The phone app stops using your location when you check out.',
       ],
     },

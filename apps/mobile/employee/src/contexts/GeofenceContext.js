@@ -105,6 +105,7 @@ export function GeofenceProvider({
           sessionIdRef.current
         );
       }
+      geofenceEngine.startWatching();
       startPresenceTracking();
       restoreSession();
     } else {

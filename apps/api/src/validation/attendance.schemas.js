@@ -19,6 +19,9 @@ const checkIn = z.object(position).passthrough();
 const checkOut = z.object({ ...position, timestamp: number('Time') }).passthrough();
 const ping = z.object(position);
 
+/** "This person has left the office": a position from the phone, or the website's warning whose countdown is over. */
+const departure = z.object({ ...position, sessionId: z.string().max(100).nullish(), timestamp: timestamp('Time').nullish().transform((t) => t ?? undefined) });
+
 const leave = z
   .object({
     leaveTypeId: id('Leave type'),
@@ -42,4 +45,4 @@ const overtimeRequest = z
   })
   .refine((o) => new Date(o.requestedEndTime) > new Date(o.requestedStartTime), { message: 'Requested end time must be after start time.', path: [] });
 
-module.exports = { checkIn, checkOut, ping, leave, manualAttendance, overtimeRequest };
+module.exports = { checkIn, checkOut, ping, departure, leave, manualAttendance, overtimeRequest };

@@ -3,6 +3,7 @@ import { calculateHaversineDistance } from './DistanceCalculator';
 import api from '../lib/api';
 
 const CHECKOUT_STATE_KEY = '@geofence_checkout_state';
+const QUIET_AFTER_REFUSAL_MS = 60 * 1000;
 
 class StrictGeofenceEngine {
   constructor() {
@@ -12,6 +13,7 @@ class StrictGeofenceEngine {
     this.officeCoordinate = null;
     this.sessionId = null;
     this.listeners = new Set();
+    this.quietUntil = 0;
   }
 
   setOfficeConfiguration(radius, lat, lng, sessionId) {
@@ -20,6 +22,11 @@ class StrictGeofenceEngine {
       this.officeCoordinate = { lat, lng };
     }
     this.sessionId = sessionId;
+  }
+
+  /** A check-out that is finished belongs to an earlier day or session: watch again for this one. */
+  startWatching() {
+    if (this.mobileState === 'CHECKED_OUT') this.mobileState = 'ACTIVE';
   }
 
   subscribe(listener) {
@@ -63,7 +70,7 @@ class StrictGeofenceEngine {
       configuredRadius: this.configuredRadius,
     });
 
-    if (rawDistance > this.configuredRadius) {
+    if (rawDistance > this.configuredRadius && Date.now() >= this.quietUntil) {
       await this.triggerCheckout(rawDistance, lat, lng);
     }
   }
@@ -109,7 +116,10 @@ class StrictGeofenceEngine {
       // Client-Side Idempotency Check:
       // Even if autoCheckedOut is false (because a previous retry succeeded), 
       // a 200 OK means the server handled it safely.
-      if (res.status === 200) {
+      if (res.status === 200 && res.data?.data?.autoCheckedOut === false) {
+        // The server knows better: at another office, on a break, or an old report. The day is still open.
+        await this.keepWatching();
+      } else if (res.status === 200) {
         this.markSynced();
       } else {
         throw new Error('API returned non-200 status');
@@ -129,6 +139,14 @@ class StrictGeofenceEngine {
         }
       }, 10000); // Retry every 10 seconds
     }
+  }
+
+  async keepWatching() {
+    this.mobileState = 'ACTIVE';
+    this.syncState = 'SYNCED';
+    this.quietUntil = Date.now() + QUIET_AFTER_REFUSAL_MS; // positions come every few seconds; don't ask again each time
+    await AsyncStorage.removeItem(CHECKOUT_STATE_KEY).catch(() => {});
+    this.notifyListeners({ mobileState: this.mobileState, syncState: this.syncState });
   }
 
   async markSynced() {

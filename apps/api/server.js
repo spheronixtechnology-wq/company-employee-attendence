@@ -1,4 +1,5 @@
 require('dotenv').config();
+require('./src/utils/logger').install(); // before anything can write to the log
 const http = require('http');
 const os = require('os');
 const app = require('./src/app');

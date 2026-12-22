@@ -31,7 +31,7 @@ router.post('/presence/reason', isEmployee, employeeController.submitOutOfBounds
 
 // Geofence session
 router.get('/attendance/geofence/session', isEmployee, employeeController.getGeofenceSession);
-router.post('/attendance/geofence/auto-checkout', isEmployee, employeeController.geofenceAutoCheckout);
+router.post('/attendance/geofence/auto-checkout', isEmployee, validateBody(body.departure), employeeController.geofenceAutoCheckout);
 
 // Profile
 router.put('/profile', isAnyUser, uploadAvatarImage, employeeController.updateProfile);

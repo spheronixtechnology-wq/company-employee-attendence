@@ -37,7 +37,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "prebuild": "expo prebuild",
-    "test": "node test-work-metrics.js && node test-checkin-modalities.js && node test-geofence-state-machine.js && node test-checkout-synchronization.js && node test-phase7-compliance.js && node test-ping-schedule.js",
+    "test": "node test-work-metrics.js && node test-checkin-modalities.js && node test-geofence-state-machine.js && node test-checkout-synchronization.js && node test-phase7-compliance.js && node test-ping-schedule.js && node test-geofence-engine.js",
     "export": "expo export --platform android"
   },
   "expo": {},

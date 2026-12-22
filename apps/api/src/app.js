@@ -19,6 +19,7 @@ const integrationRoutes = require('./routes/integration.routes');
 validateEnv();
 
 const app = express();
+app.use(require('./utils/logger').requestLog);
 
 // ── Security Headers ────────────────────────────────────────────────────────────
 app.use(helmet({
