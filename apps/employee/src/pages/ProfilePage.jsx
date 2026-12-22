@@ -363,10 +363,10 @@ export default function ProfilePage() {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                <label htmlFor="profilepage-f1" className="block text-xs font-medium text-slate-600 mb-1.5">
                   Full Name <span className="text-rose-500">*</span>
                 </label>
-                <input
+                <input id="profilepage-f1"
                   type="text"
                   required
                   value={formData.name}
@@ -377,10 +377,10 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                <label htmlFor="profilepage-f2" className="block text-xs font-medium text-slate-600 mb-1.5">
                   Contact Phone Number
                 </label>
-                <input
+                <input id="profilepage-f2"
                   type="tel"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -393,10 +393,10 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                <label htmlFor="profilepage-f3" className="block text-xs font-medium text-slate-600 mb-1.5">
                   Designation / Role Title
                 </label>
-                <input
+                <input id="profilepage-f3"
                   type="text"
                   value={formData.designation}
                   onChange={(e) => setFormData({ ...formData, designation: e.target.value })}

@@ -650,10 +650,10 @@ export default function SessionReactivationsPage() {
 
             {/* Review Note */}
             <div className="mb-4">
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="sessionreactivationspage-f1" className="block text-xs font-bold text-slate-700 mb-1">
                 Management Note (Optional):
               </label>
-              <textarea
+              <textarea id="sessionreactivationspage-f1"
                 value={decisionNotes}
                 onChange={(e) => setDecisionNotes(e.target.value)}
                 placeholder={

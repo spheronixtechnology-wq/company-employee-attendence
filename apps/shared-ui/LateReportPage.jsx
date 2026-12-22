@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Notice, Spinner, download, errText, fmtDay, useLoad } from '../ops/opsUi';
 import TeamFilter from './TeamFilter';
 import { notify } from './notify';
@@ -15,7 +16,9 @@ export default function LateReportPage() {
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
   const query = `from=${from}&to=${to}${teamId ? `&teamId=${teamId}` : ''}`;
-  const { data, error, loading } = useLoad(from && to ? `/reports/late?${query}` : null);
+  const ready = Boolean(from && to);
+  const load = useLoad(ready ? `/reports/late?${query}` : null);
+  const { data, error, loading } = ready ? load : {}; // no old message while a date is empty
 
   const save = async () => {
     setBusy(true);
@@ -41,9 +44,15 @@ export default function LateReportPage() {
         <button type="button" className="btn-primary" disabled={busy || !data?.people.length} onClick={save}><Download size={16} /> Download CSV</button>
       </div>
 
+      {!ready && <Notice kind="info">Choose both dates to see the report.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
+      {data?.noStartTime > 0 && (
+        <Notice kind="warning">
+          {data.noStartTime === data.checked ? 'Nobody can be checked, because no start time is set' : `${data.noStartTime} of ${data.checked} people could not be checked, because they have no start time`}. Set one under <Link className="font-semibold underline" to="/holidays">Holidays &amp; hours</Link>.
+        </Notice>
+      )}
       {loading && !data && <Spinner />}
-      {data && !error && (data.people.length === 0 ? (
+      {data && !error && (data.people.length === 0 && data.noStartTime === data.checked && data.checked > 0 ? null : data.people.length === 0 ? (
         <Notice kind="success">Nobody came late in this period.</Notice>
       ) : (
         <div className="card overflow-x-auto !p-0">

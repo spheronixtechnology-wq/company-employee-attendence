@@ -4,6 +4,7 @@ import {
   RefreshCw, Search, ChevronDown, ChevronUp, User, Globe, Shield, Clock, Calendar
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { useSocket } from '../contexts/SocketContext';
 import { notify, askFirst } from '../shared/notify';
 
@@ -312,7 +313,7 @@ export const DeviceRequestsPage = () => {
                             <Clock size={12} className="text-amber-600" /> Access Until
                           </span>
                           <span className="text-slate-800 font-medium">
-                            {new Date(req.requestedUntil).toLocaleDateString('en-IN')}
+                            {fmtDay(req.requestedUntil)}
                           </span>
                         </div>
                       )}
@@ -357,8 +358,8 @@ export const DeviceRequestsPage = () => {
 
                     {req.requestType === 'temporary' && (
                       <div>
-                        <label className="text-[10px] text-slate-600 mb-0.5 block">Approve Access Until</label>
-                        <input
+                        <label htmlFor="attendancerequestspages-f1" className="text-[10px] text-slate-600 mb-0.5 block">Approve Access Until</label>
+                        <input id="attendancerequestspages-f1"
                           type="date"
                           value={approvedUntils[req._id] || ''}
                           onChange={(e) => setApprovedUntils((prev) => ({ ...prev, [req._id]: e.target.value }))}
@@ -555,20 +556,20 @@ export const OfficeLocationsPage = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
             <div>
-              <label className="label">Location Name</label>
-              <input placeholder="e.g. Headquarters" className="input" value={form.officeName} onChange={e => setForm({...form, officeName: e.target.value})} />
+              <label htmlFor="attendancerequestspages-f2" className="label">Location Name</label>
+              <input id="attendancerequestspages-f2" placeholder="e.g. Headquarters" className="input" value={form.officeName} onChange={e => setForm({...form, officeName: e.target.value})} />
             </div>
             <div>
-              <label className="label">Latitude</label>
-              <input type="number" step="any" placeholder="Latitude" className="input" value={form.latitude} onChange={e => setForm({...form, latitude: e.target.value})} />
+              <label htmlFor="attendancerequestspages-f3" className="label">Latitude</label>
+              <input id="attendancerequestspages-f3" type="number" step="any" placeholder="Latitude" className="input" value={form.latitude} onChange={e => setForm({...form, latitude: e.target.value})} />
             </div>
             <div>
-              <label className="label">Longitude</label>
-              <input type="number" step="any" placeholder="Longitude" className="input" value={form.longitude} onChange={e => setForm({...form, longitude: e.target.value})} />
+              <label htmlFor="attendancerequestspages-f4" className="label">Longitude</label>
+              <input id="attendancerequestspages-f4" type="number" step="any" placeholder="Longitude" className="input" value={form.longitude} onChange={e => setForm({...form, longitude: e.target.value})} />
             </div>
             <div>
-              <label className="label">Radius (m)</label>
-              <input type="number" placeholder="Radius (m)" className="input" value={form.radiusMeters} onChange={e => setForm({...form, radiusMeters: e.target.value})} />
+              <label htmlFor="attendancerequestspages-f5" className="label">Radius (m)</label>
+              <input id="attendancerequestspages-f5" type="number" placeholder="Radius (m)" className="input" value={form.radiusMeters} onChange={e => setForm({...form, radiusMeters: e.target.value})} />
             </div>
           </div>
 
@@ -579,8 +580,8 @@ export const OfficeLocationsPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="label">Office WiFi Name (SSID)</label>
-                <input
+                <label htmlFor="attendancerequestspages-f6" className="label">Office WiFi Name (SSID)</label>
+                <input id="attendancerequestspages-f6"
                   placeholder="e.g. Spheronix-Office-5G"
                   className="input"
                   value={form.wifiSsid}
@@ -590,8 +591,8 @@ export const OfficeLocationsPage = () => {
               </div>
 
               <div>
-                <label className="label">Allowed Public IP(s) / CIDR Subnets</label>
-                <input
+                <label htmlFor="attendancerequestspages-f7" className="label">Allowed Public IP(s) / CIDR Subnets</label>
+                <input id="attendancerequestspages-f7"
                   placeholder="e.g. 103.5.135.77, 103.5.135.64/28"
                   className="input font-mono text-xs"
                   value={form.allowedIps}

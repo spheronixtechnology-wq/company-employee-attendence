@@ -289,8 +289,8 @@ export default function LoginPage() {
               )}
 
               <div>
-                <label className="label text-xs">Reason for New Device</label>
-                <select
+                <label htmlFor="loginpage-f1" className="label text-xs">Reason for New Device</label>
+                <select id="loginpage-f1"
                   value={requestReason}
                   onChange={(e) => setRequestReason(e.target.value)}
                   className="input text-xs py-2"

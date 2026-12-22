@@ -10,8 +10,9 @@ import ManagerLayout from './components/ManagerLayout';
 import { Loader2, X, Clock, Coffee, Timer, FileText, AlertTriangle, AlertCircle, ExternalLink, ChevronRight, ChevronLeft, Eye, Download, FileSpreadsheet, CheckCircle2, XCircle, Search, Filter, Users, ArrowRight, Sparkles, RefreshCw, Calendar as CalendarIcon, Plus, LogOut, UserCheck, UserX, MessageSquare, UserCircle2, Camera, Save, Phone, Mail, Briefcase, Shield, Edit3, Trash2 } from 'lucide-react';
 import { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import api from './lib/api';
+import { fmtDay } from './ops/opsUi';
 import EmployeeProfileModal from './components/EmployeeProfileModal';
-import EmployeeCreationModal from './components/EmployeeCreationModal';
+import EmployeeCreationModal from './shared/EmployeeCreationModal';
 import UploadDailyLogModal from './components/UploadDailyLogModal';
 
 import { EyeOff, LogIn, Check, ArrowLeft } from 'lucide-react';
@@ -676,7 +677,7 @@ const TeamAttendancePage = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, email or designation..."
-            className="w-full text-xs font-medium pl-9.5 pr-8 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-400 focus:ring-2 focus:ring-violet-100 focus:shadow-[0_0_0_3px_rgba(124,58,237,0.08)] transition-all outline-none text-slate-800 placeholder-slate-400"
+            className="w-full text-xs font-medium pl-10 pr-8 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-400 focus:ring-2 focus:ring-violet-100 focus:shadow-[0_0_0_3px_rgba(124,58,237,0.08)] transition-all outline-none text-slate-800 placeholder-slate-400"
           />
           {search && (
             <button
@@ -1296,7 +1297,7 @@ const TeamLeaveRequestsPage = () => {
           <p className="text-slate-500 text-xs mt-1">
             {search
               ? `No requests matching "${search}"`
-              : `There are no ${filter !== 'all' ? filter : ''} leave requests to display.`}
+              : `There are no ${filter !== 'all' ? `${filter} ` : ''}leave requests to display.`}
           </p>
         </div>
       ) : (
@@ -1345,7 +1346,7 @@ const TeamLeaveRequestsPage = () => {
                         {req.leaveTypeId?.name || 'Leave'}
                       </span>
                       <span className="font-bold text-slate-900">
-                        {req.startDate} <span className="text-slate-400">→</span> {req.endDate}
+                        {fmtDay(req.startDate)}{req.endDate !== req.startDate && ` to ${fmtDay(req.endDate)}`}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
                         {req.totalDays} {req.totalDays === 1 ? 'day' : 'days'}
@@ -1937,6 +1938,7 @@ const TeamDailyLogsPage = () => {
   const [logs, setLogs] = useState([]);
   const [totalTeamMembers, setTotalTeamMembers] = useState(0);
   const [teamMembers, setTeamMembers] = useState([]);
+  const [holidays, setHolidays] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState(null);
   const [uploadLogData, setUploadLogData] = useState(null); // { user, isEdit, existingLog }
@@ -1990,7 +1992,15 @@ const TeamDailyLogsPage = () => {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
+    api.get(`/calendar/holidays?year=${currentMonth.getFullYear()}`).then(res => setHolidays(new Set(res.data.data.holidays.map(h => h.date)))).catch(() => {});
   }, [currentMonth]);
+
+  /** Who should have written a log that day: people who had joined, and nobody on a weekend or holiday. */
+  const expectedOn = useCallback((dateStr) => {
+    const day = new Date(`${dateStr}T23:59:59`);
+    if ([0, 6].includes(day.getDay()) || holidays.has(dateStr)) return [];
+    return teamMembers.filter(m => new Date(m.joinedDate || m.createdAt || 0) <= day);
+  }, [teamMembers, holidays]);
 
   useEffect(() => {
     fetchLogs();
@@ -2040,20 +2050,13 @@ const TeamDailyLogsPage = () => {
   // Compute missing members dynamically for the selected date (useMemo prevents infinite re-render loop)
   const missingMembers = useMemo(() => {
     if (!selectedDate) return [];
-    const d = new Date(`${selectedDate}T00:00:00`);
-    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-    if (isWeekend) return [];
-
     const submittedIds = new Set(
       selectedDateLogs
         .map(l => (l.userId?._id || l.userId)?.toString())
         .filter(Boolean)
     );
-    return teamMembers.filter(m => {
-      if (m.joinedDate && new Date(m.joinedDate) > d) return false;
-      return !submittedIds.has(m._id?.toString());
-    });
-  }, [selectedDate, selectedDateLogs, teamMembers]);
+    return expectedOn(selectedDate).filter(m => !submittedIds.has(m._id?.toString()));
+  }, [selectedDate, selectedDateLogs, expectedOn]);
 
   // Calendar Day Generation (Monday start: Mo, Tu, We, Th, Fr, Sa, Su)
   const calendarDays = useMemo(() => {
@@ -2272,17 +2275,17 @@ const TeamDailyLogsPage = () => {
                 const isSelected = item.dateStr === selectedDate;
                 const isToday = item.dateStr === todayStr;
                 const dObj = new Date(item.dateStr);
-                const isWeekend = dObj.getDay() === 0 || dObj.getDay() === 6;
+                const expected = expectedOn(item.dateStr).length;
                 const isFuture = dObj > today;
 
                 const logCount = logsByDate[item.dateStr]?.length || 0;
                 let dotColorClass = null;
                 if (!isFuture) {
-                  if (logCount >= totalRosterCount && totalRosterCount > 0) {
+                  if (logCount > 0 && logCount >= expected) {
                     dotColorClass = 'bg-emerald-500 ring-1 ring-white shadow-[0_0_6px_rgba(16,185,129,0.8)]';
                   } else if (logCount > 0) {
                     dotColorClass = 'bg-amber-400 ring-1 ring-white shadow-[0_0_6px_rgba(251,191,36,0.8)]';
-                  } else if (!isWeekend) {
+                  } else if (expected > 0) {
                     dotColorClass = 'bg-rose-400 ring-1 ring-white shadow-[0_0_6px_rgba(244,63,94,0.8)]';
                   }
                 }
@@ -2895,10 +2898,10 @@ const ManagerProfilePage = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Name */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="app-f1" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <UserCircle2 size={12} /> Full Name
             </label>
-            <input
+            <input id="app-f1"
               type="text"
               value={form.name}
               onChange={e => setForm({ ...form, name: e.target.value })}
@@ -2909,10 +2912,10 @@ const ManagerProfilePage = () => {
 
           {/* Phone */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="app-f2" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <Phone size={12} /> Phone
             </label>
-            <input
+            <input id="app-f2"
               type="tel"
               value={form.phone}
               onChange={e => setForm({ ...form, phone: e.target.value })}
@@ -2923,10 +2926,10 @@ const ManagerProfilePage = () => {
 
           {/* Designation */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="app-f3" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <Briefcase size={12} /> Designation
             </label>
-            <input
+            <input id="app-f3"
               type="text"
               value={form.designation}
               onChange={e => setForm({ ...form, designation: e.target.value })}

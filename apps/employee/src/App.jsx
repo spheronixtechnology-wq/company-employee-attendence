@@ -166,8 +166,8 @@ const ManualAttendancePage = () => {
             <p className="text-xs text-slate-400 mb-5">Fill in the details below and submit for manager review.</p>
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="label text-xs">Work Date *</label>
-                <input
+                <label htmlFor="app-f1" className="label text-xs">Work Date *</label>
+                <input id="app-f1"
                   type="date"
                   className="input text-sm"
                   required
@@ -177,8 +177,8 @@ const ManualAttendancePage = () => {
                 <p className="text-[11px] text-slate-400 mt-1.5">The day you were unable to check in.</p>
               </div>
               <div>
-                <label className="label text-xs">Reason *</label>
-                <textarea
+                <label htmlFor="app-f2" className="label text-xs">Reason *</label>
+                <textarea id="app-f2"
                   className="input text-sm resize-none"
                   rows={4}
                   required

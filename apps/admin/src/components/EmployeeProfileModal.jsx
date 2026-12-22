@@ -6,6 +6,7 @@ import {
   Timer, XCircle, Info, ChevronDown, Check, User, Pencil
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { notify } from '../shared/notify';
 import { lazyPage } from '../shared/lazyPage';
 
@@ -204,7 +205,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
               {member?.avatarUrl ? (
                 <img
                   src={member.avatarUrl}
-                  alt={member?.name || 'Employee'}
+                  alt={member?.fullName || 'Employee'}
                   className="w-14 h-14 rounded-2xl object-cover ring-2 ring-violet-200 shadow-md shadow-violet-500/20 flex-shrink-0"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
@@ -221,7 +222,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-xl font-extrabold text-slate-900 truncate">
-                    {member?.name || (loading ? 'Loading…' : 'Employee Profile')}
+                    {member?.fullName || (loading ? 'Loading…' : 'Employee Profile')}
                   </h2>
 
                   <div className="flex items-center gap-1.5">
@@ -448,13 +449,13 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                       <div>
                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Full Name</p>
                         <p className="text-sm font-semibold text-slate-800">
-                          {[member?.name, member?.middleName, member?.lastName].filter(Boolean).join(' ') || '—'}
+                          {member?.fullName || '—'}
                         </p>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Date of Birth</p>
-                          <p className="text-sm font-semibold text-slate-800">{member?.dob ? new Date(member.dob).toLocaleDateString('en-GB') : '—'}</p>
+                          <p className="text-sm font-semibold text-slate-800">{member?.dob ? fmtDay(member.dob) : '—'}</p>
                         </div>
                         <div>
                           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Gender</p>
@@ -511,7 +512,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                         </div>
                         <div>
                           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Date of Joining</p>
-                          <p className="text-sm font-semibold text-slate-800">{member?.joinedDate ? new Date(member.joinedDate).toLocaleDateString('en-GB') : '—'}</p>
+                          <p className="text-sm font-semibold text-slate-800">{member?.joinedDate ? fmtDay(member.joinedDate) : '—'}</p>
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
@@ -1367,10 +1368,10 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
 
             <form onSubmit={handleUpdateEmployeeId} className="space-y-4">
               <div>
-                <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                <label htmlFor="employeeprofilemodal-f1" className="text-[11px] font-bold text-slate-600 block mb-1">
                   Employee ID (e.g. EMP-0001)
                 </label>
-                <input
+                <input id="employeeprofilemodal-f1"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider outline-none focus:border-violet-500 focus:bg-white transition-all"
                   value={newEmployeeId}
                   onChange={(e) => setNewEmployeeId(e.target.value.toUpperCase())}

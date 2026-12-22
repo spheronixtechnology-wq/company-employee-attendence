@@ -148,10 +148,10 @@ export default function ProfilePage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Name */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="profilepage-f1" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <UserCircle2 size={12} /> Full Name
             </label>
-            <input
+            <input id="profilepage-f1"
               type="text"
               value={form.name}
               onChange={e => setForm({ ...form, name: e.target.value })}
@@ -162,10 +162,10 @@ export default function ProfilePage() {
 
           {/* Phone */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="profilepage-f2" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <Phone size={12} /> Phone
             </label>
-            <input
+            <input id="profilepage-f2"
               type="tel"
               value={form.phone}
               onChange={e => setForm({ ...form, phone: e.target.value })}
@@ -176,10 +176,10 @@ export default function ProfilePage() {
 
           {/* Designation */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+            <label htmlFor="profilepage-f3" className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
               <Briefcase size={12} /> Designation
             </label>
-            <input
+            <input id="profilepage-f3"
               type="text"
               value={form.designation}
               onChange={e => setForm({ ...form, designation: e.target.value })}

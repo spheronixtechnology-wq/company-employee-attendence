@@ -54,7 +54,7 @@ export default function PayrollExportPage() {
   const teamList = teams.data?.teams || (Array.isArray(teams.data) ? teams.data : []);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[220px]">
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2"><FileSpreadsheet size={24} /> Monthly attendance export</h1>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { getDeviceFingerprint } from '../lib/fingerprint';
 import {
   LogIn, LogOut, Coffee, Timer, FileText, Bell,
@@ -816,7 +817,7 @@ const DeviceStatusCard = ({ deviceStatus, navigate }) => {
 
   const cfg = {
     active:    { dot: 'bg-emerald-400', color: 'text-emerald-500', desc: 'This device is registered and authorized for attendance.' },
-    temporary: { dot: 'bg-amber-400',   color: 'text-amber-500',   desc: `Temporary access expires ${device?.temporaryUntil ? new Date(device.temporaryUntil).toLocaleDateString('en-IN') : 'soon'}.` },
+    temporary: { dot: 'bg-amber-400',   color: 'text-amber-500',   desc: `Temporary access expires ${device?.temporaryUntil ? fmtDay(device.temporaryUntil) : 'soon'}.` },
     pending:   { dot: 'bg-sky-400',    color: 'text-sky-500',    desc: 'Your registration is awaiting admin approval.' },
     registered_other_device: { dot: 'bg-rose-400', color: 'text-rose-500', desc: 'You already have another device registered. Request a replacement to use this one.' },
     pending_other_device: { dot: 'bg-amber-400', color: 'text-amber-500', desc: 'You have a pending registration on another device.' },
@@ -3511,10 +3512,10 @@ export default function EmployeeDashboard() {
                       You were automatically checked out due to presence validation failure. Submit an explanation to request session reactivation.
                     </p>
                     <div className="mb-4 text-left">
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label htmlFor="dashboardpage-f1" className="block text-xs font-bold text-slate-700 mb-1">
                         Reason for leaving premises / silence:
                       </label>
-                      <textarea 
+                      <textarea id="dashboardpage-f1" 
                         value={outOfBoundsReason}
                         onChange={(e) => setOutOfBoundsReason(e.target.value)}
                         className="w-full text-xs p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 focus:outline-none"

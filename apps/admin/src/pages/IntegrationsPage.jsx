@@ -5,6 +5,7 @@ import {
   RefreshCw, Info, Calendar, Server, ShieldAlert, Users, Search, Sliders, Edit3
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { useAuth } from '../contexts/AuthContext';
 import SyncHealthBadge from '../components/integrations/SyncHealthBadge';
 import EmployeeAudiencePicker from '../components/integrations/EmployeeAudiencePicker';
@@ -577,7 +578,7 @@ export default function IntegrationsPage() {
 
                       <td className="py-3.5 px-4 text-slate-600">
                         <div className="flex flex-col">
-                          <span>{new Date(k.expiresAt).toLocaleDateString()}</span>
+                          <span>{fmtDay(k.expiresAt)}</span>
                           <span className="text-[10px] text-slate-400">
                             {new Date(k.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
@@ -586,7 +587,7 @@ export default function IntegrationsPage() {
 
                       <td className="py-3.5 px-4 text-slate-500">
                         {k.lastUsedAt ? (
-                          <span>{new Date(k.lastUsedAt).toLocaleDateString()}</span>
+                          <span>{fmtDay(k.lastUsedAt)}</span>
                         ) : (
                           <span className="text-slate-400 italic">Never used</span>
                         )}
@@ -849,8 +850,8 @@ function StepUpModal({ onClose, onSuccess, operation, targetKeyId, mfaEnabled })
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Account Password</label>
-            <input
+            <label htmlFor="integrationspage-f1" className="block text-xs font-semibold text-slate-700 mb-1">Account Password</label>
+            <input id="integrationspage-f1"
               type="password"
               required
               autoFocus
@@ -863,10 +864,10 @@ function StepUpModal({ onClose, onSuccess, operation, targetKeyId, mfaEnabled })
 
           {mfaEnabled && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="integrationspage-f2" className="block text-xs font-semibold text-slate-700 mb-1">
                 6-Digit Authenticator Code (MFA)
               </label>
-              <input
+              <input id="integrationspage-f2"
                 type="text"
                 required
                 maxLength={6}
@@ -979,8 +980,8 @@ function CreateKeyModal({ onClose, onSubmit }) {
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 overflow-y-auto pr-1 flex-1">
           {/* Key Label */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Key Label / Name</label>
-            <input
+            <label htmlFor="integrationspage-f3" className="block text-xs font-semibold text-slate-700 mb-1">Key Label / Name</label>
+            <input id="integrationspage-f3"
               type="text"
               required
               value={name}
@@ -1372,10 +1373,10 @@ function ConfigurePollIntervalModal({ keyRecord, currentHealth, onClose, onSubmi
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="integrationspage-f4" className="block text-xs font-semibold text-slate-700 mb-1">
               Custom Interval (1 – 1440 Minutes)
             </label>
-            <input
+            <input id="integrationspage-f4"
               type="number"
               min={1}
               max={1440}
@@ -1505,8 +1506,8 @@ function RotateKeyModal({ keyRecord, onClose, onSubmit }) {
 
           {/* New Key Expiry */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">New Key Expiry (1 to 180 Days)</label>
-            <input
+            <label htmlFor="integrationspage-f5" className="block text-xs font-semibold text-slate-700 mb-1">New Key Expiry (1 to 180 Days)</label>
+            <input id="integrationspage-f5"
               type="number"
               min={1}
               max={180}
@@ -1562,8 +1563,8 @@ function RevokeConfirmModal({ keyRecord, onClose, onConfirm }) {
         </p>
 
         <div className="mt-4">
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Revocation Reason</label>
-          <select
+          <label htmlFor="integrationspage-f6" className="block text-xs font-semibold text-slate-700 mb-1">Revocation Reason</label>
+          <select id="integrationspage-f6"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none"

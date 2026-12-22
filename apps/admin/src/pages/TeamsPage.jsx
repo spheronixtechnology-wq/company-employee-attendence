@@ -244,8 +244,8 @@ export default function TeamsPage() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="label text-slate-700 font-semibold">Team / Department Name *</label>
-                <input
+                <label htmlFor="teamspage-f1" className="label text-slate-700 font-semibold">Team / Department Name *</label>
+                <input id="teamspage-f1"
                   type="text"
                   required
                   placeholder="e.g. Engineering, Sales, Human Resources"
@@ -256,8 +256,8 @@ export default function TeamsPage() {
               </div>
 
               <div>
-                <label className="label text-slate-700 font-semibold">Description (Optional)</label>
-                <textarea
+                <label htmlFor="teamspage-f2" className="label text-slate-700 font-semibold">Description (Optional)</label>
+                <textarea id="teamspage-f2"
                   rows={2}
                   placeholder="Brief description of the team's responsibilities"
                   className="input resize-none border-slate-200 bg-white text-slate-900"
@@ -267,8 +267,8 @@ export default function TeamsPage() {
               </div>
 
               <div>
-                <label className="label text-slate-700 font-semibold">Assign Team Lead / Manager</label>
-                <select
+                <label htmlFor="teamspage-f3" className="label text-slate-700 font-semibold">Assign Team Lead / Manager</label>
+                <select id="teamspage-f3"
                   className="input border-slate-200 bg-white text-slate-900"
                   value={form.leadUserId}
                   onChange={(e) => setForm({ ...form, leadUserId: e.target.value })}

@@ -166,10 +166,6 @@ export default function AttendanceHistoryPage() {
 
             const now = new Date();
             const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
-            const istHour = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(now), 10);
-            const istMin = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', minute: '2-digit', hour12: false }).format(now), 10);
-            const isPastShiftEndToday = istHour > 18 || (istHour === 18 && istMin >= 30);
-            const isConcludedShift = rec.date < todayStr || (rec.date === todayStr && isPastShiftEndToday);
 
             return (
               <div
@@ -197,8 +193,8 @@ export default function AttendanceHistoryPage() {
                         <LogOut size={13} className="text-rose-400" />
                         {rec.checkOutTime ? (
                           formatTime(rec.checkOutTime)
-                        ) : isConcludedShift ? (
-                          '6:30 pm'
+                        ) : !rec.checkInTime || rec.date < todayStr ? (
+                          'No check-out'
                         ) : (
                           <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />

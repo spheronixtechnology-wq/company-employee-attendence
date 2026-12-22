@@ -142,6 +142,10 @@ function HolidaysTab() {
   );
 }
 
+/** 22:00 to 06:00 is a night shift; for an office it is usually a typing mistake. */
+const endsNextDay = (start, end) => Boolean(start && end && end <= start);
+const NextDay = ({ start, end }) => (endsNextDay(start, end) ? <p role="status" className="text-sm text-amber-800">Ends the next day, at {end}. Right for a night shift only.</p> : null);
+
 function HoursTab() {
   const { data, error, loading, reload } = useLoad('/calendar/hours');
   const [hours, setHours] = useState(null);
@@ -195,6 +199,7 @@ function HoursTab() {
             <input id="oh-grace" type="number" min={0} max={120} className="input" disabled={!canEdit} value={hours.lateGraceMinutes} onChange={(e) => setHours({ ...hours, lateGraceMinutes: e.target.value })} />
           </div>
         </div>
+        <NextDay start={hours.startTime} end={hours.endTime} />
         <div>
           <span className="label">Working days</span>
           <DayPicker value={hours.workingDays} disabled={!canEdit} onChange={(workingDays) => setHours({ ...hours, workingDays })} />
@@ -204,7 +209,7 @@ function HoursTab() {
             type="button"
             className="btn-primary"
             disabled={busy || hours.workingDays.length === 0}
-            onClick={() => act(() => api.put('/calendar/hours', { startTime: hours.startTime || null, endTime: hours.endTime || null, lateGraceMinutes: Number(hours.lateGraceMinutes) || 0, workingDays: hours.workingDays }))}
+            onClick={async () => (!endsNextDay(hours.startTime, hours.endTime) || (await askFirst(`The office would open at ${hours.startTime} and close at ${hours.endTime} the next day. Is that right?`, { yes: 'Yes, save', danger: false }))) && act(() => api.put('/calendar/hours', { startTime: hours.startTime || null, endTime: hours.endTime || null, lateGraceMinutes: Number(hours.lateGraceMinutes) || 0, workingDays: hours.workingDays }))}
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save office hours
           </button>
@@ -265,6 +270,7 @@ function HoursTab() {
                 <input id="sh-grace" type="number" min={0} max={120} className="input" value={shiftForm.lateGraceMinutes} onChange={(e) => setShiftForm({ ...shiftForm, lateGraceMinutes: e.target.value })} />
               </div>
             </div>
+            <NextDay start={shiftForm.startTime} end={shiftForm.endTime} />
             <DayPicker value={shiftForm.workingDays} onChange={(workingDays) => setShiftForm({ ...shiftForm, workingDays })} />
             <button type="submit" className="btn-primary" disabled={busy || shiftForm.workingDays.length === 0}><Plus size={16} /> Add shift</button>
           </form>
@@ -292,6 +298,25 @@ function HoursTab() {
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Which days a leave takes from the balance, and how far back it may be asked for. */
+function LeaveCounting({ rules, canEdit, busy, save }) {
+  const [past, setPast] = useState(rules.maxPastDays);
+  return (
+    <div className="space-y-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-800">
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5 h-5 w-5" disabled={!canEdit || busy} checked={rules.countsDaysOff} onChange={(e) => save({ countsDaysOff: e.target.checked })} />
+        <span>Weekends and holidays inside a leave also count as leave days<span className="block text-slate-600">Off: only working days are taken from the balance, the same way payroll counts. Applies to new requests.</span></span>
+      </label>
+      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); save({ maxPastDays: Number(past) }); }}>
+        <label htmlFor="lr-past">Leave can be asked for up to</label>
+        <input id="lr-past" type="number" min={0} max={365} required className="input !w-20 !py-2" disabled={!canEdit} value={past} onChange={(e) => setPast(e.target.value)} />
+        <span>days back</span>
+        {canEdit && String(past) !== String(rules.maxPastDays) && <button type="submit" className="btn-primary !py-2" disabled={busy}><Save size={14} /> Save</button>}
+      </form>
     </div>
   );
 }
@@ -385,6 +410,7 @@ function LeaveRulesTab() {
             </tbody>
           </table>
         </div>
+        {types.data?.rules && <LeaveCounting rules={types.data.rules} canEdit={canEdit} busy={busy} save={(changes) => act(() => api.put('/leave-rules/rules', changes), types.reload)} />}
         {canEdit && !hasCompOff && (
           <button type="button" className="btn-ghost" disabled={busy} onClick={() => act(() => api.post('/leave-rules/types', { name: 'Comp-off', code: 'CO', isCompOff: true, isPaid: true, compOffValidDays: 90 }), types.reload)}>
             <Plus size={16} /> Turn on comp-off
@@ -447,7 +473,7 @@ function LeaveRulesTab() {
 export default function HolidaysHoursPage() {
   const [tab, setTab] = useState('holidays');
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Holidays &amp; hours</h1>
         <p className="text-sm text-slate-500">Nobody is marked absent on a holiday or on a day their hours say is off.</p>

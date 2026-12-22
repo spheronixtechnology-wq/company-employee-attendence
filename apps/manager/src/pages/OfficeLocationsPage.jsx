@@ -276,8 +276,8 @@ export default function OfficeLocationsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="label">Office Name *</label>
-              <input
+              <label htmlFor="officelocationspage-f1" className="label">Office Name *</label>
+              <input id="officelocationspage-f1"
                 placeholder="e.g. Headquarters - Tech Park"
                 className="input"
                 value={form.officeName}
@@ -285,8 +285,8 @@ export default function OfficeLocationsPage() {
               />
             </div>
             <div>
-              <label className="label">Latitude *</label>
-              <input
+              <label htmlFor="officelocationspage-f2" className="label">Latitude *</label>
+              <input id="officelocationspage-f2"
                 type="number"
                 step="any"
                 placeholder="e.g. 12.9716"
@@ -296,8 +296,8 @@ export default function OfficeLocationsPage() {
               />
             </div>
             <div>
-              <label className="label">Longitude *</label>
-              <input
+              <label htmlFor="officelocationspage-f3" className="label">Longitude *</label>
+              <input id="officelocationspage-f3"
                 type="number"
                 step="any"
                 placeholder="e.g. 77.5946"
@@ -307,8 +307,8 @@ export default function OfficeLocationsPage() {
               />
             </div>
             <div>
-              <label className="label">Geofence Radius (meters) *</label>
-              <input
+              <label htmlFor="officelocationspage-f4" className="label">Geofence Radius (meters) *</label>
+              <input id="officelocationspage-f4"
                 type="number"
                 placeholder="e.g. 200"
                 className="input"
@@ -325,8 +325,8 @@ export default function OfficeLocationsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="label">Office WiFi SSID</label>
-                <input
+                <label htmlFor="officelocationspage-f5" className="label">Office WiFi SSID</label>
+                <input id="officelocationspage-f5"
                   placeholder="e.g. Spheronix-Office-5G"
                   className="input"
                   value={form.wifiSsid}
@@ -336,8 +336,8 @@ export default function OfficeLocationsPage() {
               </div>
 
               <div>
-                <label className="label">Allowed Public IPs / CIDR Subnets</label>
-                <input
+                <label htmlFor="officelocationspage-f6" className="label">Allowed Public IPs / CIDR Subnets</label>
+                <input id="officelocationspage-f6"
                   placeholder="e.g. 103.5.135.77, 103.5.135.64/28"
                   className="input font-mono text-xs"
                   value={form.allowedIps}

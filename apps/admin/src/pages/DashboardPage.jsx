@@ -182,13 +182,11 @@ export default function AdminDashboard() {
     const present = data.checkedInToday || 0;
     const absent = data.absentToday || 0;
     const onLeave = data.onLeaveToday || 0;
-    const missingLogs = data.missingDailyLogs || 0;
 
     return [
       { name: 'Present & Checked In', value: present, color: '#10b981', key: 'present' },
       { name: 'Absent', value: absent, color: '#f43f5e', key: 'absent' },
       { name: 'On Approved Leave', value: onLeave, color: '#f59e0b', key: 'leave' },
-      { name: 'Missing Work Logs', value: missingLogs, color: '#8b5cf6', key: 'missing_logs' },
     ];
   }, [data]);
 

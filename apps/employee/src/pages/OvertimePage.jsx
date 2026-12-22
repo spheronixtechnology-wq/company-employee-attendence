@@ -634,8 +634,8 @@ export default function OvertimePage() {
 
             <form onSubmit={handleRequestSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Overtime Date</label>
-                <input
+                <label htmlFor="overtimepage-f1" className="block text-xs font-semibold text-slate-700 mb-1">Overtime Date</label>
+                <input id="overtimepage-f1"
                   type="date"
                   value={requestForm.date}
                   min={new Date().toISOString().split('T')[0]}
@@ -647,8 +647,8 @@ export default function OvertimePage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Start Time</label>
-                  <input
+                  <label htmlFor="overtimepage-f2" className="block text-xs font-semibold text-slate-700 mb-1">Start Time</label>
+                  <input id="overtimepage-f2"
                     type="time"
                     value={requestForm.startTime}
                     onChange={(e) => setRequestForm({ ...requestForm, startTime: e.target.value })}
@@ -657,8 +657,8 @@ export default function OvertimePage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">End Time</label>
-                  <input
+                  <label htmlFor="overtimepage-f3" className="block text-xs font-semibold text-slate-700 mb-1">End Time</label>
+                  <input id="overtimepage-f3"
                     type="time"
                     value={requestForm.endTime}
                     onChange={(e) => setRequestForm({ ...requestForm, endTime: e.target.value })}
@@ -669,8 +669,8 @@ export default function OvertimePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Business Reason & Scope</label>
-                <textarea
+                <label htmlFor="overtimepage-f4" className="block text-xs font-semibold text-slate-700 mb-1">Business Reason & Scope</label>
+                <textarea id="overtimepage-f4"
                   rows={3}
                   value={requestForm.reason}
                   onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })}
@@ -745,10 +745,10 @@ export default function OvertimePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="overtimepage-f5" className="block text-xs font-semibold text-slate-700 mb-1">
                   Work Completed & Deliverables Generated <span className="text-rose-500">*</span>
                 </label>
-                <textarea
+                <textarea id="overtimepage-f5"
                   rows={4}
                   value={workDetails}
                   onChange={(e) => setWorkDetails(e.target.value)}

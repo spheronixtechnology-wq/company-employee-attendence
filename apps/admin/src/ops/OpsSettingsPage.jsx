@@ -62,13 +62,13 @@ const Field = ({ s, draft, onChange, onReset }) => {
     <div className={`rounded-2xl border p-3 ${changed ? 'border-violet-300 bg-violet-50/40' : 'border-slate-200 bg-white/70'}`}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="flex-1 min-w-[14rem]">
-          <div className="font-mono text-xs text-slate-800">{s.key}</div>
-          <div className="text-xs text-slate-500">{s.description}</div>
+          <div id={`set-${s.key}`} className="text-sm font-medium text-slate-900">{s.description}</div>
+          <div className="mt-0.5 font-mono text-xs text-slate-600">{s.key}</div>
         </div>
         <div className="flex items-center gap-2">
           {!s.isDefault && <span className="badge-info">changed · v{s.version}</span>}
           {!s.isDefault && (
-            <button type="button" className="btn-ghost text-xs px-2 py-1" onClick={onReset} title="Reset to default">
+            <button type="button" className="btn-ghost text-xs px-2 py-1" onClick={onReset} title="Reset to default" aria-label={`Reset to default: ${s.description}`}>
               <RotateCcw size={12} />
             </button>
           )}
@@ -77,12 +77,12 @@ const Field = ({ s, draft, onChange, onReset }) => {
       <div className="mt-2">
         {kind === 'bool' && (
           <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
-            <input type="checkbox" className="h-4 w-4" checked={draft !== undefined ? draft : !!s.value} onChange={(e) => onChange(e.target.checked)} />
+            <input type="checkbox" aria-labelledby={`set-${s.key}`} className="h-4 w-4" checked={draft !== undefined ? draft : !!s.value} onChange={(e) => onChange(e.target.checked)} />
             {(draft !== undefined ? draft : s.value) ? 'On' : 'Off'}
           </label>
         )}
         {kind === 'days' && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`set-${s.key}`}>
             {DAYS.map((label, d) => {
               const on = value.includes(d);
               return (
@@ -94,18 +94,18 @@ const Field = ({ s, draft, onChange, onReset }) => {
           </div>
         )}
         {kind === 'mode' && (
-          <select className="input py-2 w-40" value={value} onChange={(e) => onChange(e.target.value)}>
+          <select aria-labelledby={`set-${s.key}`} className="input py-2 w-40" value={value} onChange={(e) => onChange(e.target.value)}>
             {['off', 'mock', 'live'].map((m) => (
               <option key={m}>{m}</option>
             ))}
           </select>
         )}
-        {kind === 'time' && <input type="time" className="input py-2 w-40" value={value} onChange={(e) => onChange(e.target.value)} />}
-        {kind === 'number' && <input type="number" className="input py-2 w-40" value={value} step="any" onChange={(e) => onChange(e.target.value)} />}
-        {kind === 'text' && <input className="input py-2" value={value} placeholder="empty" onChange={(e) => onChange(e.target.value)} />}
-        {kind === 'json' && <textarea className="input font-mono text-xs" rows={Math.min(14, String(value).split('\n').length + 1)} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />}
+        {kind === 'time' && <input type="time" aria-labelledby={`set-${s.key}`} className="input py-2 w-40" value={value} onChange={(e) => onChange(e.target.value)} />}
+        {kind === 'number' && <input type="number" aria-labelledby={`set-${s.key}`} className="input py-2 w-40" value={value} step="any" onChange={(e) => onChange(e.target.value)} />}
+        {kind === 'text' && <input aria-labelledby={`set-${s.key}`} className="input py-2" value={value} placeholder="empty" onChange={(e) => onChange(e.target.value)} />}
+        {kind === 'json' && <textarea aria-labelledby={`set-${s.key}`} className="input font-mono text-xs" rows={Math.min(14, String(value).split('\n').length + 1)} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />}
       </div>
-      <div className="text-[11px] text-slate-400 mt-1">Default: {kind === 'days' ? s.default.map((d) => DAYS[d]).join(', ') : kind === 'json' ? JSON.stringify(s.default) : String(s.default)}</div>
+      <div className="mt-1 break-words text-xs text-slate-600">Default: {kind === 'days' ? s.default.map((d) => DAYS[d]).join(', ') : kind === 'json' ? JSON.stringify(s.default) : String(s.default)}</div>
     </div>
   );
 };

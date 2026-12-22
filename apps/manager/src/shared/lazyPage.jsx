@@ -35,7 +35,8 @@ export const lazyPage = (load, name = 'default') =>
       remember(false);
       return { default: module[name] };
     } catch (err) {
-      if (!alreadyReloaded() && remember(true)) {
+      // Reloading without a connection would replace the website with the browser's own error page.
+      if (navigator.onLine !== false && !alreadyReloaded() && remember(true)) {
         window.location.reload();
         return new Promise(() => {}); // the page is going away
       }
@@ -54,12 +55,29 @@ class PageProblem extends Component {
     return { broken: true };
   }
 
+  componentDidMount() {
+    this.online = () => this.state.broken && window.location.reload(); // the connection is back: open the page
+    window.addEventListener('online', this.online);
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener('online', this.online);
+  }
+
   componentDidCatch(err) {
     console.error('[Page]', err);
   }
 
   render() {
     if (!this.state.broken) return this.props.children;
+    if (navigator.onLine === false) {
+      return (
+        <div role="alert" className="card mx-auto mt-10 max-w-md text-center">
+          <p className="font-semibold text-slate-900">You are offline.</p>
+          <p className="mt-1 text-sm text-slate-600">This page opens by itself when your internet is back.</p>
+        </div>
+      );
+    }
     return (
       <div role="alert" className="card mx-auto mt-10 max-w-md text-center">
         <p className="font-semibold text-slate-900">This page could not be shown.</p>

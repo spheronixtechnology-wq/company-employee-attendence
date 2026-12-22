@@ -44,6 +44,7 @@ const KINDS = {
 
 const hours = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`);
 const when = (item) => (!item.from ? null : item.from === item.to ? fmtDay(item.from) : `${fmtDay(item.from)} to ${fmtDay(item.to)}`);
+const clock = (iso) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
 const waited = (iso) => {
   if (!iso) return '';
   const h = Math.floor((Date.now() - new Date(iso)) / 3600000);
@@ -223,6 +224,7 @@ export default function ApprovalsPage() {
                         <Icon size={15} aria-hidden="true" /> <span className="sr-only">{label}:</span> {item.title}
                         {when(item) && <span>· {when(item)}</span>}
                         {item.days != null && <span>· {item.days} day{item.days === 1 ? '' : 's'}</span>}
+                        {item.startAt && item.endAt && <span>· {clock(item.startAt)} to {clock(item.endAt)}</span>}
                         {item.minutes != null && <span>· {hours(item.minutes)}</span>}
                       </p>
                       {item.reason && <p className="mt-1 text-sm text-slate-600 break-words">“{item.reason}”</p>}

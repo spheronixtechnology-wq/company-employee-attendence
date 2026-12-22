@@ -1,4 +1,5 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { shares } from '../../ops/opsUi';
 
 export default function DonutChart({
   data = [],
@@ -6,6 +7,7 @@ export default function DonutChart({
   centerValue = '',
 }) {
   const total = data.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const percent = shares(data.map((d) => d.value));
   const displayData = total === 0 ? [{ name: 'No Data', value: 1, color: '#e2e8f0' }] : data;
 
   return (
@@ -59,7 +61,7 @@ export default function DonutChart({
       {/* Legend with progress bars — reference style */}
       <div className="flex-1 w-full space-y-3.5 text-xs">
         {data.map((item, idx) => {
-          const pct = total > 0 ? Math.round(((item.value || 0) / total) * 100) : 0;
+          const pct = percent[idx];
           return (
             <div key={idx} className="group">
               <div className="flex items-center justify-between mb-1.5">

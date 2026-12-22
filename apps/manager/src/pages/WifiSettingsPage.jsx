@@ -772,8 +772,8 @@ export default function WifiSettingsPage() {
             {/* Office Name & SSID */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="label text-slate-700 font-semibold">Office Name</label>
-                <input
+                <label htmlFor="wifisettingspage-f1" className="label text-slate-700 font-semibold">Office Name</label>
+                <input id="wifisettingspage-f1"
                   type="text"
                   placeholder="e.g. Main Headquarters"
                   className="input text-sm border-slate-200 bg-white text-slate-900"
@@ -783,8 +783,8 @@ export default function WifiSettingsPage() {
               </div>
 
               <div>
-                <label className="label text-slate-700 font-semibold">Office WiFi Name (SSID)</label>
-                <input
+                <label htmlFor="wifisettingspage-f2" className="label text-slate-700 font-semibold">Office WiFi Name (SSID)</label>
+                <input id="wifisettingspage-f2"
                   type="text"
                   placeholder="e.g. Spheronix-Office-5G"
                   className="input text-sm border-slate-200 bg-white text-slate-900"
@@ -930,8 +930,8 @@ export default function WifiSettingsPage() {
             {/* Lat / Lng Inputs */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label text-slate-700 font-semibold">Latitude</label>
-                <input
+                <label htmlFor="wifisettingspage-f3" className="label text-slate-700 font-semibold">Latitude</label>
+                <input id="wifisettingspage-f3"
                   type="number"
                   step="any"
                   placeholder="e.g. 17.4325"
@@ -942,8 +942,8 @@ export default function WifiSettingsPage() {
               </div>
 
               <div>
-                <label className="label text-slate-700 font-semibold">Longitude</label>
-                <input
+                <label htmlFor="wifisettingspage-f4" className="label text-slate-700 font-semibold">Longitude</label>
+                <input id="wifisettingspage-f4"
                   type="number"
                   step="any"
                   placeholder="e.g. 78.3872"

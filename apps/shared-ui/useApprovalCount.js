@@ -4,7 +4,7 @@ import { useSocket } from '../contexts/SocketContext';
 
 /** Live notices after which the list of waiting requests may have changed. */
 export const APPROVAL_EVENTS = [
-  'leave:request_created', 'leave:request_resolved', 'overtime:request_created', 'overtime:work_submitted', 'reactivation:requested',
+  'leave:request_created', 'leave:request_resolved', 'leave:request_cancelled', 'overtime:resolved', 'overtime:request_created', 'overtime:work_submitted', 'reactivation:requested',
   'device:request_created', 'device:request_resolved', 'attendance:manual_request_created', 'attendance:update',
 ];
 
