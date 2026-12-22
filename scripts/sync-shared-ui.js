@@ -8,10 +8,11 @@ const fs = require('fs');
 const path = require('path');
 
 const SRC = path.join(__dirname, '..', 'apps', 'shared-ui');
+const EVERYWHERE = ['ForgotPasswordPage.jsx', 'ResetPasswordPage.jsx', 'passwordRule.js', 'ChangePassword.jsx', 'notify.jsx', 'lazyPage.jsx'];
 const TARGETS = {
-  employee: ['ForgotPasswordPage.jsx', 'ResetPasswordPage.jsx', 'passwordRule.js', 'ChangePassword.jsx'],
-  manager: ['ForgotPasswordPage.jsx', 'ResetPasswordPage.jsx', 'passwordRule.js', 'ChangePassword.jsx', 'TwoStepLogin.jsx', 'HolidaysHoursPage.jsx', 'PayrollExportPage.jsx'],
-  admin: ['ForgotPasswordPage.jsx', 'ResetPasswordPage.jsx', 'passwordRule.js', 'ChangePassword.jsx', 'TwoStepLogin.jsx', 'HolidaysHoursPage.jsx', 'PayrollExportPage.jsx', 'AuditLogPage.jsx'],
+  employee: [...EVERYWHERE, 'PrivacyNotice.jsx', 'PrivacyPage.jsx'],
+  manager: [...EVERYWHERE, 'PrivacyNotice.jsx', 'PrivacyPage.jsx', 'ApprovalsPage.jsx', 'useApprovalCount.js', 'readSheets.js', 'TwoStepLogin.jsx', 'HolidaysHoursPage.jsx', 'PayrollExportPage.jsx'],
+  admin: [...EVERYWHERE, 'PrivacyAdminPage.jsx', 'ApprovalsPage.jsx', 'useApprovalCount.js', 'readSheets.js', 'TwoStepLogin.jsx', 'HolidaysHoursPage.jsx', 'PayrollExportPage.jsx', 'AuditLogPage.jsx'],
 };
 const BANNER = '// Generated from apps/shared-ui by scripts/sync-shared-ui.js. Edit the file in apps/shared-ui, then run: npm run sync:shared-ui\n';
 const check = process.argv.includes('--check');

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { useSocket } from '../contexts/SocketContext';
+import { notify, askFirst } from '../shared/notify';
 
 export default function OfficeLocationsPage() {
   const [locations, setLocations] = useState([]);
@@ -112,39 +113,39 @@ export default function OfficeLocationsPage() {
 
   const handleSave = async () => {
     if (!form.officeName || !form.latitude || !form.longitude || !form.radiusMeters) {
-      return alert('Office name, latitude, longitude, and radius are required');
+      return notify.error('Office name, latitude, longitude, and radius are required');
     }
 
     setSaving(true);
     try {
       if (editingId) {
         await api.patch(`/manager/office-locations/${editingId}`, form);
-        alert('Office location updated successfully');
+        notify.success('Office location updated successfully');
       } else {
         await api.post('/manager/office-locations', form);
-        alert('Office location added successfully');
+        notify.success('Office location added successfully');
       }
       resetForm();
       fetchLocations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to save location');
+      notify.error(err.response?.data?.message || 'Failed to save location');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this office location?')) return;
+    if (!(await askFirst('Delete this office? People can no longer check in there.', { yes: 'Delete' }))) return;
     try {
       await api.delete(`/manager/office-locations/${id}`);
       fetchLocations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete location');
+      notify.error(err.response?.data?.message || 'Failed to delete location');
     }
   };
 
   const autoDetectGps = () => {
-    if (!navigator.geolocation) return alert('Geolocation is not supported by your browser.');
+    if (!navigator.geolocation) return notify.error('Geolocation is not supported by your browser.');
     setDetecting(true);
     setGpsAccuracy(null);
     navigator.geolocation.getCurrentPosition(
@@ -158,7 +159,7 @@ export default function OfficeLocationsPage() {
         setDetecting(false);
       },
       (err) => {
-        alert('Failed to detect location. Please ensure location permissions are enabled in your browser.');
+        notify.error('Failed to detect location. Please ensure location permissions are enabled in your browser.');
         setDetecting(false);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -184,7 +185,7 @@ export default function OfficeLocationsPage() {
         });
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to detect current IP');
+      notify.error(err.response?.data?.message || 'Failed to detect current IP');
     } finally {
       setDetectingIp(false);
     }

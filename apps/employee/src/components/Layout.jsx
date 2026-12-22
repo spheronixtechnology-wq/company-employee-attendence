@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import {
   LayoutDashboard, FileText, Calendar, Smartphone,
-  ClipboardList, User, LogOut, Menu, X, ChevronRight, Loader2, ShieldAlert, Clock, ClipboardCheck, FlaskConical
+  ClipboardList, User, LogOut, Menu, X, ChevronRight, Loader2, ShieldAlert, Clock, ClipboardCheck, FlaskConical, ShieldCheck
 } from 'lucide-react';
 import api from '../lib/api';
 import companyLogo from '../images/company logo.png';
@@ -25,6 +25,7 @@ const navItems = [
   { path: '/devices', label: 'My Devices', icon: Smartphone, id: 'nav-devices' },
   { path: '/manual-attendance', label: 'Manual Request', icon: ClipboardList, id: 'nav-manual' },
   { path: '/profile', label: 'Profile', icon: User, id: 'nav-profile' },
+  { path: '/privacy', label: 'Privacy', icon: ShieldCheck, id: 'nav-privacy' },
 ];
 
 export default function Layout({ children }) {

@@ -17,3 +17,11 @@ so the same screen works in every portal with that portal's login.
 | HolidaysHoursPage.jsx | admin, manager | Holidays, office hours and shifts |
 | PayrollExportPage.jsx | admin, manager | Monthly attendance / payroll Excel export |
 | AuditLogPage.jsx | admin | Who changed what, and when |
+| notify.jsx | admin, manager, employee | Messages and yes/no questions. Use these instead of `alert()` and `confirm()` |
+| lazyPage.jsx | admin, manager, employee | Loads a page's code when it is opened, and shows a way out when a page breaks |
+| ApprovalsPage.jsx | admin, manager | Everything that waits for a decision, in one list |
+| useApprovalCount.js | admin, manager | The number next to Approvals in the menu |
+| readSheets.js | admin, manager | Reads uploaded .xlsx and .csv files for the document preview |
+| PrivacyNotice.jsx | manager, employee | The privacy notice, shown once before the site is used |
+| PrivacyPage.jsx | manager, employee | The notice, a person's own data, and requests to HR |
+| PrivacyAdminPage.jsx | admin | HR's answers, and how long positions are kept |

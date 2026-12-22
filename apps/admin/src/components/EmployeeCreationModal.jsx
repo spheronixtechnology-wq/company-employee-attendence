@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, ChevronRight, Check, ChevronDown, ChevronLeft, Calendar, Lock, KeyRound, AlertCircle } from 'lucide-react';
 import api from '../lib/api';
 import { passwordProblem } from '../shared/passwordRule';
+import { notify } from '../shared/notify';
 
 const CustomSelect = ({ value, onChange, options, placeholder, name }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -363,7 +364,7 @@ const EmployeeCreationModal = ({ onClose, onSuccess, teams = [] }) => {
       const payload = form.sendInvite ? { ...form, password: undefined } : form;
       const res = await api.post('/admin/users', payload);
       if (form.sendInvite && res.data?.data?.invite && !res.data.data.invite.sent) {
-        window.alert(res.data.data.invite.error || 'The account was created, but email is not set up yet, so no invitation was sent. Set SMTP_* on the server, then use "Resend invite".');
+        notify.error(res.data.data.invite.error || 'The account was created, but email is not set up yet, so no invitation was sent. Set SMTP_* on the server, then use "Resend invite".');
       }
       onSuccess();
     } catch (err) {

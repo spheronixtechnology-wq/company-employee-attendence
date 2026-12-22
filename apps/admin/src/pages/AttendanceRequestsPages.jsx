@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { useSocket } from '../contexts/SocketContext';
+import { notify, askFirst } from '../shared/notify';
 
 // --- 1. Device Requests Page ---
 export const DeviceRequestsPage = () => {
@@ -439,7 +440,7 @@ export const OfficeLocationsPage = () => {
 
   const handleSave = async () => {
     if (!form.officeName || !form.latitude || !form.longitude || !form.radiusMeters) {
-      return alert('Office name, latitude, longitude, and radius are required');
+      return notify.error('Office name, latitude, longitude, and radius are required');
     }
     setSaving(true);
     try {
@@ -457,7 +458,7 @@ export const OfficeLocationsPage = () => {
       setDetectedIpInfo(null);
       fetchLocations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to save location');
+      notify.error(err.response?.data?.message || 'Failed to save location');
     } finally {
       setSaving(false);
     }
@@ -482,24 +483,24 @@ export const OfficeLocationsPage = () => {
         });
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to detect current IP');
+      notify.error(err.response?.data?.message || 'Failed to detect current IP');
     } finally {
       setDetectingIp(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this location?')) return;
+    if (!(await askFirst('Delete this office? People can no longer check in there.', { yes: 'Delete' }))) return;
     try {
       await api.delete(`/admin/office-locations/${id}`);
       fetchLocations();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete location');
+      notify.error(err.response?.data?.message || 'Failed to delete location');
     }
   };
 
   const autoDetect = () => {
-    if (!navigator.geolocation) return alert('Geolocation is not supported by your browser.');
+    if (!navigator.geolocation) return notify.error('Geolocation is not supported by your browser.');
     setDetecting(true);
     setGpsAccuracy(null);
     navigator.geolocation.getCurrentPosition(
@@ -509,7 +510,7 @@ export const OfficeLocationsPage = () => {
         setDetecting(false);
       },
       (err) => {
-        alert('Failed to detect location. Please ensure location permissions are granted.');
+        notify.error('Failed to detect location. Please ensure location permissions are granted.');
         setDetecting(false);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }

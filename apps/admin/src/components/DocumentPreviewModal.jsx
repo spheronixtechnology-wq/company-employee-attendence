@@ -10,8 +10,8 @@ import {
   AlertCircle,
   Table,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
+import { readSheets } from '../shared/readSheets';
 
 // Helper to convert Base64 string to ArrayBuffer for Mammoth & binary parsers
 function base64ToArrayBuffer(base64) {
@@ -36,10 +36,10 @@ export default function DocumentPreviewModal({
   const [error, setError] = useState(null);
 
   // Excel state
-  const [workbook, setWorkbook] = useState(null);
-  const [sheetNames, setSheetNames] = useState([]);
+  const [sheets, setSheets] = useState([]);
   const [activeSheet, setActiveSheet] = useState('');
-  const [sheetData, setSheetData] = useState([]);
+  const sheetNames = sheets.map((s) => s.name);
+  const sheetData = sheets.find((s) => s.name === activeSheet)?.rows || [];
 
   // Word state (.docx HTML preview)
   const [wordHtml, setWordHtml] = useState('');
@@ -56,16 +56,15 @@ export default function DocumentPreviewModal({
   useEffect(() => {
     // Only execute parser when modal is open and URL is present
     if (!isOpen || !documentUrl) {
-      setWorkbook(null);
-      setSheetNames([]);
+      setSheets([]);
       setActiveSheet('');
-      setSheetData([]);
       setWordHtml('');
       setTextContent('');
       setError(null);
-      return;
+      return undefined;
     }
 
+    let gone = false; // closed, or another document opened, before this one was read
     setError(null);
     setLoading(true);
 
@@ -73,55 +72,21 @@ export default function DocumentPreviewModal({
     const rawBase64 = isBase64 ? documentUrl.split(',')[1] : null;
 
     if (isExcel) {
-      try {
-        if (isBase64 && rawBase64) {
-          const wb = XLSX.read(rawBase64, { type: 'base64' });
-          setWorkbook(wb);
-          setSheetNames(wb.SheetNames || []);
-          if (wb.SheetNames && wb.SheetNames.length > 0) {
-            const firstSheet = wb.SheetNames[0];
-            setActiveSheet(firstSheet);
-            const data = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], {
-              header: 1,
-              defval: '',
-              blankrows: false,
-            });
-            setSheetData(data);
-          }
-          setLoading(false);
-        } else {
-          // Standard HTTP URL fallback
-          fetch(documentUrl)
-            .then((res) => {
-              if (!res.ok) throw new Error(`Failed to load spreadsheet (${res.status})`);
-              return res.arrayBuffer();
-            })
-            .then((buffer) => {
-              const wb = XLSX.read(new Uint8Array(buffer), { type: 'array' });
-              setWorkbook(wb);
-              setSheetNames(wb.SheetNames || []);
-              if (wb.SheetNames && wb.SheetNames.length > 0) {
-                const firstSheet = wb.SheetNames[0];
-                setActiveSheet(firstSheet);
-                const data = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], {
-                  header: 1,
-                  defval: '',
-                  blankrows: false,
-                });
-                setSheetData(data);
-              }
-              setLoading(false);
-            })
-            .catch((err) => {
-              setError(err.message || 'Could not parse spreadsheet preview.');
-              setLoading(false);
-            });
-        }
-      } catch (err) {
-        console.error('Excel parse error:', err);
-        setError(err.message || 'Could not parse spreadsheet preview.');
-        setLoading(false);
-      }
+      const bytes = isBase64 && rawBase64
+        ? Promise.resolve(base64ToArrayBuffer(rawBase64))
+        : fetch(documentUrl).then((res) => {
+            if (!res.ok) throw new Error(`Failed to load spreadsheet (${res.status})`);
+            return res.arrayBuffer();
+          });
+      bytes
+        .then((buffer) => readSheets(buffer, ext))
+        .then((read) => {
+          if (gone) return;
+          setSheets(read);
+          setActiveSheet(read[0]?.name || '');
+        })
+        .catch((err) => !gone && setError(err.message || 'Could not parse spreadsheet preview.'))
+        .finally(() => !gone && setLoading(false));
     } else if (isWord) {
       // Word document preview using mammoth
       try {
@@ -132,6 +97,7 @@ export default function DocumentPreviewModal({
         getBufferPromise
           .then((arrayBuffer) => mammoth.convertToHtml({ arrayBuffer }))
           .then((result) => {
+            if (gone) return;
             setWordHtml(result.value || '<p>Document is empty.</p>');
             setLoading(false);
           })
@@ -171,18 +137,10 @@ export default function DocumentPreviewModal({
       // PDF or other documents
       setLoading(false);
     }
-  }, [isOpen, documentUrl, isExcel, isPdf, isWord, isText]);
-
-  const handleSheetChange = (name) => {
-    if (!workbook || !workbook.Sheets[name]) return;
-    setActiveSheet(name);
-    const data = XLSX.utils.sheet_to_json(workbook.Sheets[name], {
-      header: 1,
-      defval: '',
-      blankrows: false,
-    });
-    setSheetData(data);
-  };
+    return () => {
+      gone = true;
+    };
+  }, [isOpen, documentUrl, ext, isExcel, isPdf, isWord, isText]);
 
   const handleDownload = (e) => {
     e.preventDefault();
@@ -280,7 +238,7 @@ export default function DocumentPreviewModal({
             {sheetNames.map((name) => (
               <button
                 key={name}
-                onClick={() => handleSheetChange(name)}
+                onClick={() => setActiveSheet(name)}
                 className={`px-3 py-1 rounded-lg font-medium transition-all ${
                   activeSheet === name
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-sm'
@@ -371,9 +329,13 @@ export default function DocumentPreviewModal({
             </div>
           ) : isWord && wordHtml ? (
             /* Word Document HTML Preview */
-            <div className="flex-1 min-h-0 rounded-xl border border-slate-200 bg-white p-6 md:p-8 text-slate-900 text-sm overflow-y-auto shadow-sm leading-relaxed prose prose-sm max-w-none">
-              <div dangerouslySetInnerHTML={{ __html: wordHtml }} />
-            </div>
+            // The file comes from someone else, and links in it can carry scripts. In a sandbox nothing in it can run.
+            <iframe
+              title="Document"
+              sandbox=""
+              srcDoc={`<!doctype html><meta charset="utf-8"><style>body{font:14px/1.6 system-ui,sans-serif;color:#0f172a;margin:24px}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #cbd5e1;padding:4px 8px}</style>${wordHtml}`}
+              className="flex-1 min-h-[60vh] w-full rounded-xl border border-slate-200 bg-white"
+            />
           ) : isPdf ? (
             /* PDF Embedded Preview */
             <div className="w-full flex-1 min-h-0 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm flex flex-col" style={{ height: '100%' }}>

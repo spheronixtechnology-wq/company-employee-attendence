@@ -3,16 +3,18 @@ import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../lib/api';
+import useApprovalCount from '../shared/useApprovalCount';
 import companyLogo from '../images/company logo.png';
 import {
   LayoutDashboard, ClipboardList, Calendar, FileText,
   LogOut, Menu, X, Smartphone, MapPin, Users,
   Settings, Wifi, Building2, Clock, UserCircle2, ShieldAlert,
-  ClipboardCheck, ListChecks, Inbox, Trophy, FlaskConical, CalendarDays, FileSpreadsheet
+  ClipboardCheck, ListChecks, Inbox, Trophy, FlaskConical, CalendarDays, FileSpreadsheet, CheckCheck, ShieldCheck
 } from 'lucide-react';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, id: 'nav-dashboard' },
+  { path: '/approvals', label: 'Approvals', icon: CheckCheck, id: 'nav-approvals' },
   { path: '/my-day', label: 'My Day', icon: ClipboardCheck, id: 'nav-my-day' },
   { path: '/ops/today', label: 'Ops Today', icon: ListChecks, id: 'nav-ops-today' },
   { path: '/ops/inbox', label: 'Ops Inbox', icon: Inbox, id: 'nav-ops-inbox' },
@@ -31,6 +33,7 @@ const navItems = [
   { path: '/wifi-settings', label: 'WiFi / IP Settings', icon: Wifi, id: 'nav-wifi' },
   { path: '/office-locations', label: 'Office Locations', icon: Building2, id: 'nav-locations' },
   { path: '/profile', label: 'My Profile', icon: UserCircle2, id: 'nav-profile' },
+  { path: '/privacy', label: 'Privacy', icon: ShieldCheck, id: 'nav-privacy' },
 ];
 
 export default function ManagerLayout({ children }) {
@@ -39,6 +42,7 @@ export default function ManagerLayout({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const approvalCount = useApprovalCount();
   const [unreadCount, setUnreadCount] = useState(0);
   const [manualPendingCount, setManualPendingCount] = useState(0);
   const [pendingReactivationsCount, setPendingReactivationsCount] = useState(0);
@@ -150,10 +154,13 @@ export default function ManagerLayout({ children }) {
           <nav className="hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 py-3.5 -my-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:flex">
             {navItems.map((item) => {
               const active = location.pathname === item.path;
-              const showBadge = (unreadCount > 0 && item.id === 'nav-device-requests') ||
+              const showBadge = (approvalCount > 0 && item.id === 'nav-approvals') ||
+                                (unreadCount > 0 && item.id === 'nav-device-requests') ||
                                 (manualPendingCount > 0 && item.id === 'nav-attendance') ||
                                 (pendingReactivationsCount > 0 && item.id === 'nav-session-reactivations');
-              const badgeVal = item.id === 'nav-session-reactivations'
+              const badgeVal = item.id === 'nav-approvals'
+                ? approvalCount
+                : item.id === 'nav-session-reactivations'
                 ? pendingReactivationsCount
                 : item.id === 'nav-attendance'
                 ? manualPendingCount
@@ -172,7 +179,7 @@ export default function ManagerLayout({ children }) {
                   <item.icon size={14} />
                   <span>{item.label}</span>
                   {showBadge && (
-                    <span id={item.id === 'nav-session-reactivations' ? 'reactivation-badge' : 'manager-unread-badge'} className={`ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold text-white shadow-sm ${
+                    <span id={item.id === 'nav-approvals' ? 'approvals-badge' : item.id === 'nav-session-reactivations' ? 'reactivation-badge' : 'manager-unread-badge'} className={`ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold text-white shadow-sm ${
                       item.id === 'nav-session-reactivations' ? 'bg-amber-500 animate-pulse' : 'bg-gradient-to-r from-rose-500 to-orange-400'
                     }`}>
                       {badgeVal > 9 ? '9+' : badgeVal}
@@ -187,10 +194,13 @@ export default function ManagerLayout({ children }) {
           <nav className="hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 py-3.5 -my-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex xl:hidden">
             {navItems.slice(0, 7).map((item) => {
               const active = location.pathname === item.path;
-              const showBadge = (unreadCount > 0 && item.id === 'nav-device-requests') ||
+              const showBadge = (approvalCount > 0 && item.id === 'nav-approvals') ||
+                                (unreadCount > 0 && item.id === 'nav-device-requests') ||
                                 (manualPendingCount > 0 && item.id === 'nav-attendance') ||
                                 (pendingReactivationsCount > 0 && item.id === 'nav-session-reactivations');
-              const badgeVal = item.id === 'nav-session-reactivations'
+              const badgeVal = item.id === 'nav-approvals'
+                ? approvalCount
+                : item.id === 'nav-session-reactivations'
                 ? pendingReactivationsCount
                 : item.id === 'nav-attendance'
                 ? manualPendingCount
@@ -316,10 +326,13 @@ export default function ManagerLayout({ children }) {
             <nav className="flex-1 py-3 overflow-y-auto space-y-1">
               {navItems.map((item) => {
                 const active = location.pathname === item.path;
-                const showBadge = (unreadCount > 0 && item.id === 'nav-device-requests') ||
+                const showBadge = (approvalCount > 0 && item.id === 'nav-approvals') ||
+                                (unreadCount > 0 && item.id === 'nav-device-requests') ||
                                   (manualPendingCount > 0 && item.id === 'nav-attendance') ||
                                   (pendingReactivationsCount > 0 && item.id === 'nav-session-reactivations');
-                const badgeVal = item.id === 'nav-session-reactivations'
+                const badgeVal = item.id === 'nav-approvals'
+                ? approvalCount
+                : item.id === 'nav-session-reactivations'
                   ? pendingReactivationsCount
                   : item.id === 'nav-attendance'
                   ? manualPendingCount

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { useSocket } from '../contexts/SocketContext';
+import { notify } from '../shared/notify';
 
 const methods = [
   {
@@ -92,7 +93,7 @@ export default function AttendanceMethodPage() {
       });
       setTimeout(() => setFeedbackMessage(null), 4000);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to switch attendance method');
+      notify.error(err.response?.data?.message || 'Failed to switch attendance method');
     } finally {
       setSwitching(false);
     }
@@ -117,7 +118,7 @@ export default function AttendanceMethodPage() {
       });
       setTimeout(() => setFeedbackMessage(null), 4500);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to toggle heartbeat monitoring');
+      notify.error(err.response?.data?.message || 'Failed to toggle heartbeat monitoring');
     } finally {
       setTogglingHeartbeat(false);
     }

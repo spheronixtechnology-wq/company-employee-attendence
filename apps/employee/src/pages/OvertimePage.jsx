@@ -9,6 +9,7 @@ import { useSocket } from '../contexts/SocketContext';
 import PageHeader from '../components/timechamp/PageHeader';
 import KpiTile from '../components/timechamp/KpiTile';
 import Panel from '../components/timechamp/Panel';
+import { askFirst } from '../shared/notify';
 
 export default function OvertimePage() {
   const { socket } = useSocket();
@@ -209,7 +210,7 @@ export default function OvertimePage() {
 
   // Cancel Request
   const handleCancelRequest = async (sessionId) => {
-    if (!window.confirm('Are you sure you want to cancel this overtime request?')) return;
+    if (!(await askFirst('Cancel this overtime request?', { yes: 'Cancel request', no: 'Keep it' }))) return;
     setActionLoading(`cancel_${sessionId}`);
     setErrorMsg(null);
 

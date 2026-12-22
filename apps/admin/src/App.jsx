@@ -3,36 +3,43 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SocketProvider } from './contexts/SocketContext';
 import AdminLayout from './components/AdminLayout';
 import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import EmployeesPage from './pages/EmployeesPage';
-import TeamsPage from './pages/TeamsPage';
-import ManagerPermissionsPage from './pages/ManagerPermissionsPage';
-import { DeviceRequestsPage, OfficeLocationsPage } from './pages/AttendanceRequestsPages';
-import WifiSettingsPage from './pages/WifiSettingsPage';
-import AttendanceRecordsPage from './pages/AttendanceRecordsPage';
-import LeaveRequestsPage from './pages/LeaveRequestsPage';
-import AdminOvertimePage from './pages/AdminOvertimePage';
-import SessionReactivationsPage from './pages/SessionReactivationsPage';
-import ProfilePage from './pages/ProfilePage';
-import IntegrationsPage from './pages/IntegrationsPage';
 import { Loader2, QrCode, Wifi, Smartphone, Fingerprint, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from './lib/api';
-import TeamTodayPage from './ops/TeamTodayPage';
-import InboxPage from './ops/InboxPage';
-import ScorecardPage from './ops/ScorecardPage';
-import OpsSettingsPage from './ops/OpsSettingsPage';
-import ConnectionsPage from './ops/ConnectionsPage';
-import DeliveryPage from './ops/DeliveryPage';
-import TestingPage from './ops/TestingPage';
-import ReleasesPage from './ops/ReleasesPage';
 import ForgotPasswordPage from './shared/ForgotPasswordPage';
 import ResetPasswordPage from './shared/ResetPasswordPage';
 import sharedLogo from './images/company logo.png';
-import HolidaysHoursPage from './shared/HolidaysHoursPage';
-import PayrollExportPage from './shared/PayrollExportPage';
-import AuditLogPage from './shared/AuditLogPage';
 import { RequireOwnPassword } from './shared/ChangePassword';
+import Notifications, { notify } from './shared/notify';
+import { Pages, lazyPage } from './shared/lazyPage';
+
+// Loaded when opened, so signing in stays fast
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage'));
+const EmployeesPage = lazyPage(() => import('./pages/EmployeesPage'));
+const TeamsPage = lazyPage(() => import('./pages/TeamsPage'));
+const ManagerPermissionsPage = lazyPage(() => import('./pages/ManagerPermissionsPage'));
+const WifiSettingsPage = lazyPage(() => import('./pages/WifiSettingsPage'));
+const AttendanceRecordsPage = lazyPage(() => import('./pages/AttendanceRecordsPage'));
+const LeaveRequestsPage = lazyPage(() => import('./pages/LeaveRequestsPage'));
+const AdminOvertimePage = lazyPage(() => import('./pages/AdminOvertimePage'));
+const SessionReactivationsPage = lazyPage(() => import('./pages/SessionReactivationsPage'));
+const ProfilePage = lazyPage(() => import('./pages/ProfilePage'));
+const IntegrationsPage = lazyPage(() => import('./pages/IntegrationsPage'));
+const TeamTodayPage = lazyPage(() => import('./ops/TeamTodayPage'));
+const InboxPage = lazyPage(() => import('./ops/InboxPage'));
+const ScorecardPage = lazyPage(() => import('./ops/ScorecardPage'));
+const OpsSettingsPage = lazyPage(() => import('./ops/OpsSettingsPage'));
+const ConnectionsPage = lazyPage(() => import('./ops/ConnectionsPage'));
+const DeliveryPage = lazyPage(() => import('./ops/DeliveryPage'));
+const TestingPage = lazyPage(() => import('./ops/TestingPage'));
+const ReleasesPage = lazyPage(() => import('./ops/ReleasesPage'));
+const HolidaysHoursPage = lazyPage(() => import('./shared/HolidaysHoursPage'));
+const PayrollExportPage = lazyPage(() => import('./shared/PayrollExportPage'));
+const AuditLogPage = lazyPage(() => import('./shared/AuditLogPage'));
+const DeviceRequestsPage = lazyPage(() => import('./pages/AttendanceRequestsPages'), 'DeviceRequestsPage');
+const OfficeLocationsPage = lazyPage(() => import('./pages/AttendanceRequestsPages'), 'OfficeLocationsPage');
+const ApprovalsPage = lazyPage(() => import('./shared/ApprovalsPage'));
+const PrivacyAdminPage = lazyPage(() => import('./shared/PrivacyAdminPage'));
 
 // Inline simple pages to avoid too many files
 const SimplePageWrapper = ({ title, description, content }) => (
@@ -78,9 +85,9 @@ const AttendanceMethodPage = () => {
     try {
       await api.patch('/admin/attendance-method/switch', { method: methodKey, reason: reason.trim() });
       setCurrent(methodKey);
-      alert(`Attendance method switched to ${methodObj?.label || methodKey} successfully!`);
+      notify.success(`Attendance method switched to ${methodObj?.label || methodKey} successfully!`);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to switch attendance method');
+      notify.error(err.response?.data?.message || 'Failed to switch attendance method');
     } finally {
       setSwitching(false);
     }
@@ -98,7 +105,7 @@ const AttendanceMethodPage = () => {
       });
       setAllowed(res.data.data.allowedMethods);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to change the backup methods');
+      notify.error(err.response?.data?.message || 'Failed to change the backup methods');
     } finally {
       setSwitching(false);
     }
@@ -280,8 +287,11 @@ function AppRoutes() {
       <Route path="/*" element={
         <ProtectedRoute>
           <AdminLayout>
-            <Routes location={location} key={location.pathname}>
+            <Pages key={location.pathname}>
+            <Routes location={location}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/approvals" element={<ApprovalsPage />} />
+              <Route path="/privacy" element={<PrivacyAdminPage />} />
               <Route path="/ops/today" element={<TeamTodayPage />} />
               <Route path="/ops/inbox" element={<InboxPage leavePath="/leave-requests" />} />
               <Route path="/ops/scorecard" element={<ScorecardPage />} />
@@ -310,6 +320,7 @@ function AppRoutes() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </Pages>
           </AdminLayout>
         </ProtectedRoute>
       } />
@@ -323,6 +334,7 @@ export default function App() {
       <AuthProvider>
         <SocketProvider>
           <AppRoutes />
+          <Notifications />
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>

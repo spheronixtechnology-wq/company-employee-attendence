@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, Clock, Download, Loader2, Plus, Save, Trash2, Users } from 'lucide-react';
+import { askFirst } from './notify';
 import api from '../lib/api';
 import { Notice, Spinner, errText, useLoad } from '../ops/opsUi';
 
@@ -125,7 +126,7 @@ function HolidaysTab() {
                         className="text-rose-600 hover:text-rose-800 p-1"
                         aria-label={`Remove ${h.name}`}
                         disabled={busy}
-                        onClick={() => window.confirm(`Remove ${h.name} (${h.date})? Staff will be expected at work that day.`) && act(() => api.delete(`/calendar/holidays/${h._id}`), 'Removed')}
+                        onClick={async () => (await askFirst(`Remove ${h.name} (${h.date})? Staff will be expected at work that day.`, { yes: 'Remove' })) && act(() => api.delete(`/calendar/holidays/${h._id}`), 'Removed')}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -227,7 +228,7 @@ function HoursTab() {
                     <td className="px-4 py-2">{s.workingDays.map((d) => DAYS[d]).join(', ')}</td>
                     <td className="px-4 py-2 text-right">
                       {canEdit && (
-                        <button type="button" className="text-rose-600 p-1" aria-label={`Delete ${s.name}`} disabled={busy} onClick={() => window.confirm(`Delete shift "${s.name}"?`) && act(() => api.delete(`/calendar/shifts/${s._id}`))}>
+                        <button type="button" className="text-rose-600 p-1" aria-label={`Delete ${s.name}`} disabled={busy} onClick={async () => (await askFirst(`Delete shift "${s.name}"?`, { yes: 'Delete' })) && act(() => api.delete(`/calendar/shifts/${s._id}`))}>
                           <Trash2 size={16} />
                         </button>
                       )}

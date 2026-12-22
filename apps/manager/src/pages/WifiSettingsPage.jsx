@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../lib/api';
+import { notify } from '../shared/notify';
 
 // Helper Haversine distance calculator for on-page simulation
 const calculateDistanceMeters = (lat1, lon1, lat2, lon2) => {
@@ -354,7 +355,7 @@ export default function WifiSettingsPage() {
   // ── 4. Live GPS Location Capture ────────────────────────────────────────────
   const handleDetectGps = () => {
     if (!navigator.geolocation) {
-      return alert('Geolocation is not supported by your browser.');
+      return notify.error('Geolocation is not supported by your browser.');
     }
     setDetectingGps(true);
     setGpsAccuracy(null);
@@ -373,7 +374,7 @@ export default function WifiSettingsPage() {
       },
       (err) => {
         setDetectingGps(false);
-        alert(err.message || 'Failed to detect location. Please ensure location permissions are granted.');
+        notify.error(err.message || 'Failed to detect location. Please ensure location permissions are granted.');
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -382,7 +383,7 @@ export default function WifiSettingsPage() {
   // ── 5. Save Office Location & Network Settings ──────────────────────────────
   const handleSave = async () => {
     if (!form.officeName || form.latitude === '' || form.longitude === '' || !form.radiusMeters) {
-      return alert('Please fill in Office Name, Latitude, Longitude, and Radius.');
+      return notify.error('Please fill in Office Name, Latitude, Longitude, and Radius.');
     }
 
     setSaving(true);
@@ -435,7 +436,7 @@ export default function WifiSettingsPage() {
   // ── 7. Live Check-In Simulator ──────────────────────────────────────────────
   const handleRunSimulation = async () => {
     if (!navigator.geolocation) {
-      return alert('Geolocation is not supported in this browser.');
+      return notify.error('Geolocation is not supported in this browser.');
     }
 
     setSimulating(true);
@@ -477,7 +478,7 @@ export default function WifiSettingsPage() {
       },
       (err) => {
         setSimulating(false);
-        alert('Simulation failed: ' + err.message);
+        notify.error('Simulation failed: ' + err.message);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );

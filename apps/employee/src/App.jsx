@@ -1,30 +1,36 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SocketProvider } from './contexts/SocketContext';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import DailyLogPage from './pages/DailyLogPage';
-import LeavePage from './pages/LeavePage';
-import DeviceOnboardingPage from './pages/DeviceOnboardingPage';
-import DeviceStatusPage from './pages/DeviceStatusPage';
 import OfficeDisplayPage from './pages/OfficeDisplayPage';
-import AttendanceHistoryPage from './pages/AttendanceHistoryPage';
-import ProfilePage from './pages/ProfilePage';
+import PrivacyGate from './shared/PrivacyNotice';
 import { RequireOwnPassword } from './shared/ChangePassword';
-import OvertimePage from './pages/OvertimePage';
-import MyDayPage from './ops/MyDayPage';
-import TestingPage from './ops/TestingPage';
 import ForgotPasswordPage from './shared/ForgotPasswordPage';
 import ResetPasswordPage from './shared/ResetPasswordPage';
 import sharedLogo from './images/company logo.png';
 import { Loader2, ClipboardList, CheckCircle, XCircle, Clock, Send } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from './lib/api';
+import Notifications from './shared/notify';
+import { Pages, lazyPage } from './shared/lazyPage';
+
+// Loaded when opened, so signing in stays fast
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage'));
+const DailyLogPage = lazyPage(() => import('./pages/DailyLogPage'));
+const LeavePage = lazyPage(() => import('./pages/LeavePage'));
+const DeviceOnboardingPage = lazyPage(() => import('./pages/DeviceOnboardingPage'));
+const DeviceStatusPage = lazyPage(() => import('./pages/DeviceStatusPage'));
+const AttendanceHistoryPage = lazyPage(() => import('./pages/AttendanceHistoryPage'));
+const ProfilePage = lazyPage(() => import('./pages/ProfilePage'));
+const OvertimePage = lazyPage(() => import('./pages/OvertimePage'));
+const MyDayPage = lazyPage(() => import('./ops/MyDayPage'));
+const TestingPage = lazyPage(() => import('./ops/TestingPage'));
+const PrivacyPage = lazyPage(() => import('./shared/PrivacyPage'));
 
 // Protected route wrapper
 const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
 
   if (loading) {
     return (
@@ -35,7 +41,11 @@ const ProtectedRoute = ({ children }) => {
   }
 
   if (!user) return <Navigate to="/login" replace />;
-  return <RequireOwnPassword>{children}</RequireOwnPassword>;
+  return (
+    <RequireOwnPassword>
+      <PrivacyGate onSignOut={logout}>{children}</PrivacyGate>
+    </RequireOwnPassword>
+  );
 };
 
 // Manual Attendance Request page
@@ -248,6 +258,7 @@ const ManualAttendancePage = () => {
 
 function AppRoutes() {
   const { user, loading } = useAuth();
+  const { pathname } = useLocation();
 
   if (loading) {
     return (
@@ -261,7 +272,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
       {/* Device Onboarding — full-screen, outside Layout */}
-      <Route path="/device-onboarding" element={<ProtectedRoute><DeviceOnboardingPage onComplete={() => window.location.href = '/dashboard'} /></ProtectedRoute>} />
+      <Route path="/device-onboarding" element={<ProtectedRoute><Pages><DeviceOnboardingPage onComplete={() => window.location.href = '/dashboard'} /></Pages></ProtectedRoute>} />
       {/* Office Display — PUBLIC kiosk page, no login required, no sidebar */}
       <Route path="/office-display" element={<OfficeDisplayPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage portalName="Spheronix Technology — Employee Portal" logo={sharedLogo} />} />
@@ -271,6 +282,7 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <Layout>
+              <Pages key={pathname}>
               <Routes>
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/my-day" element={<MyDayPage />} />
@@ -284,9 +296,11 @@ function AppRoutes() {
                 <Route path="/attendance" element={<AttendanceHistoryPage />} />
                 <Route path="/manual-attendance" element={<ManualAttendancePage />} />
                 <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>
+              </Pages>
             </Layout>
           </ProtectedRoute>
         }
@@ -301,6 +315,7 @@ export default function App() {
       <AuthProvider>
         <SocketProvider>
           <AppRoutes />
+          <Notifications />
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>

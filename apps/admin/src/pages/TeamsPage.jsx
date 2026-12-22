@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../lib/api';
 import { GitBranch, Users, UserCheck, Plus, Edit2, Loader2, Shield, X, Mail, Trash2 } from 'lucide-react';
+import { notify } from '../shared/notify';
 
 export default function TeamsPage() {
   const [teams, setTeams] = useState([]);
@@ -51,21 +52,21 @@ export default function TeamsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return alert('Team name is required');
+    if (!form.name.trim()) return notify.error('Team name is required');
 
     setSubmitting(true);
     try {
       if (editingTeam) {
         await api.patch(`/admin/teams/${editingTeam._id}`, form);
-        alert('Team updated successfully');
+        notify.success('Team updated successfully');
       } else {
         await api.post('/admin/teams', form);
-        alert('Team created successfully');
+        notify.success('Team created successfully');
       }
       setShowModal(false);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to save team');
+      notify.error(err.response?.data?.message || 'Failed to save team');
     } finally {
       setSubmitting(false);
     }
@@ -85,7 +86,7 @@ export default function TeamsPage() {
       setTeamToDelete(null);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete team');
+      notify.error(err.response?.data?.message || 'Failed to delete team');
     } finally {
       setIsDeleting(false);
     }

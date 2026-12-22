@@ -1,35 +1,42 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
 import ForgotPasswordPage from './shared/ForgotPasswordPage';
 import ResetPasswordPage from './shared/ResetPasswordPage';
-import HolidaysHoursPage from './shared/HolidaysHoursPage';
-import PayrollExportPage from './shared/PayrollExportPage';
 import TwoStepLogin from './shared/TwoStepLogin';
+import PrivacyGate from './shared/PrivacyNotice';
 import ChangePassword, { RequireOwnPassword } from './shared/ChangePassword';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SocketProvider, useSocket } from './contexts/SocketContext';
 import ManagerLayout from './components/ManagerLayout';
-import { ManagerDeviceRequestsPage } from './pages/ManagerRequestsPages';
-import DashboardPage from './pages/DashboardPage';
-import AttendanceMethodPage from './pages/AttendanceMethodPage';
-import OfficeLocationsPage from './pages/OfficeLocationsPage';
-import WifiSettingsPage from './pages/WifiSettingsPage';
-import TeamOvertimePage from './pages/TeamOvertimePage';
-import SessionReactivationsPage from './pages/SessionReactivationsPage';
 import { Loader2, X, Clock, Coffee, Timer, FileText, AlertTriangle, AlertCircle, ExternalLink, ChevronRight, ChevronLeft, Eye, Download, FileSpreadsheet, CheckCircle2, XCircle, Search, Filter, Users, ArrowRight, Sparkles, RefreshCw, Calendar as CalendarIcon, Plus, LogOut, UserCheck, UserX, MessageSquare, UserCircle2, Camera, Save, Phone, Mail, Briefcase, Shield, Edit3, Trash2 } from 'lucide-react';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import api from './lib/api';
-import DocumentPreviewModal from './components/DocumentPreviewModal';
 import EmployeeProfileModal from './components/EmployeeProfileModal';
 import EmployeeCreationModal from './components/EmployeeCreationModal';
 import UploadDailyLogModal from './components/UploadDailyLogModal';
-import MyDayPage from './ops/MyDayPage';
-import TeamTodayPage from './ops/TeamTodayPage';
-import InboxPage from './ops/InboxPage';
-import ScorecardPage from './ops/ScorecardPage';
-import TestingPage from './ops/TestingPage';
 
 import { EyeOff, LogIn, Check, ArrowLeft } from 'lucide-react';
 import companyLogo from './images/company logo.png';
+import Notifications, { notify } from './shared/notify';
+import { Pages, lazyPage } from './shared/lazyPage';
+
+// Loaded when opened, so signing in stays fast
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage'));
+const DocumentPreviewModal = lazyPage(() => import('./components/DocumentPreviewModal'));
+const HolidaysHoursPage = lazyPage(() => import('./shared/HolidaysHoursPage'));
+const PayrollExportPage = lazyPage(() => import('./shared/PayrollExportPage'));
+const AttendanceMethodPage = lazyPage(() => import('./pages/AttendanceMethodPage'));
+const OfficeLocationsPage = lazyPage(() => import('./pages/OfficeLocationsPage'));
+const WifiSettingsPage = lazyPage(() => import('./pages/WifiSettingsPage'));
+const TeamOvertimePage = lazyPage(() => import('./pages/TeamOvertimePage'));
+const SessionReactivationsPage = lazyPage(() => import('./pages/SessionReactivationsPage'));
+const MyDayPage = lazyPage(() => import('./ops/MyDayPage'));
+const TeamTodayPage = lazyPage(() => import('./ops/TeamTodayPage'));
+const InboxPage = lazyPage(() => import('./ops/InboxPage'));
+const ScorecardPage = lazyPage(() => import('./ops/ScorecardPage'));
+const TestingPage = lazyPage(() => import('./ops/TestingPage'));
+const ManagerDeviceRequestsPage = lazyPage(() => import('./pages/ManagerRequestsPages'), 'ManagerDeviceRequestsPage');
+const ApprovalsPage = lazyPage(() => import('./shared/ApprovalsPage'));
+const PrivacyPage = lazyPage(() => import('./shared/PrivacyPage'));
 
 const LoginPage = () => {
   const { login, setUser } = useAuth();
@@ -174,7 +181,7 @@ const TeamMembersPage = () => {
       setMemberToDelete(null);
       fetchMembers();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to archive team member.');
+      notify.error(err.response?.data?.message || 'Failed to archive team member.');
     } finally {
       setIsDeleting(false);
     }
@@ -456,7 +463,7 @@ const TeamAttendancePage = () => {
       });
       fetchAttendance();
     } catch (err) {
-      alert(err.response?.data?.message || `Failed to ${action} manual attendance request.`);
+      notify.error(err.response?.data?.message || `Failed to ${action} manual attendance request.`);
     } finally {
       setProcessingId(null);
     }
@@ -1812,12 +1819,12 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
                             log.documentUrl = res.data.data.documentUrl;
                             log.attachmentUrl = res.data.data.attachmentUrl;
                           } else {
-                            alert('Could not load the document payload from the server.');
+                            notify.error('Could not load the document payload from the server.');
                             return;
                           }
                         } catch (e) { 
                           console.error('Failed to load document payload', e);
-                          alert('Failed to load document payload: ' + (e.response?.data?.message || e.message));
+                          notify.error('Failed to load document payload: ' + (e.response?.data?.message || e.message));
                           return;
                         }
                       }
@@ -1848,10 +1855,10 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
                           link.click();
                           document.body.removeChild(link);
                         } else {
-                          alert('Document payload could not be loaded.');
+                          notify.error('Document payload could not be loaded.');
                         }
                       } catch (e) {
-                        alert('Failed to download document: ' + e.message);
+                        notify.error('Failed to download document: ' + e.message);
                       }
                     }}
                     className="px-4 py-2.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl shadow-2xs active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
@@ -1886,13 +1893,17 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
       </div>
 
       {/* In-App Document Previewer Modal */}
-      <DocumentPreviewModal
-        isOpen={showPreviewModal}
-        onClose={() => setShowPreviewModal(false)}
-        documentUrl={log.documentUrl || log.attachmentUrl}
-        documentName={log.documentName || log.taskTitle || 'Daily Work Document'}
-        documentSize={log.documentSize}
-      />
+      {showPreviewModal && (
+        <Suspense fallback={null}>
+          <DocumentPreviewModal
+            isOpen
+            onClose={() => setShowPreviewModal(false)}
+            documentUrl={log.documentUrl || log.attachmentUrl}
+            documentName={log.documentName || log.taskTitle || 'Daily Work Document'}
+            documentSize={log.documentSize}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
@@ -2999,7 +3010,11 @@ const ProtectedRoute = ({ children }) => {
       </div>
     );
   }
-  return <RequireOwnPassword>{children}</RequireOwnPassword>;
+  return (
+    <RequireOwnPassword>
+      <PrivacyGate onSignOut={logout}>{children}</PrivacyGate>
+    </RequireOwnPassword>
+  );
 };
 
 function AppRoutes() {
@@ -3015,8 +3030,11 @@ function AppRoutes() {
       <Route path="/*" element={
         <ProtectedRoute>
           <ManagerLayout>
-            <Routes location={location} key={location.pathname}>
+            <Pages key={location.pathname}>
+            <Routes location={location}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/approvals" element={<ApprovalsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/my-day" element={<MyDayPage />} />
               <Route path="/ops/today" element={<TeamTodayPage />} />
               <Route path="/ops/inbox" element={<InboxPage leavePath="/team/leave-requests" />} />
@@ -3038,6 +3056,7 @@ function AppRoutes() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
+            </Pages>
           </ManagerLayout>
         </ProtectedRoute>
       } />
@@ -3051,6 +3070,7 @@ export default function App() {
       <AuthProvider>
         <SocketProvider>
           <AppRoutes />
+          <Notifications />
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>

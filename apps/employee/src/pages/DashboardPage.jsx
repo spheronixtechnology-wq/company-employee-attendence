@@ -17,7 +17,6 @@ import {
   authenticateBiometric,
   formatWebAuthnError
 } from '../lib/webauthn';
-import { Html5Qrcode } from 'html5-qrcode';
 import QRCode from 'qrcode';
 import { useSocket } from '../contexts/SocketContext';
 import DailyLogModal from '../components/checkout/DailyLogModal';
@@ -100,6 +99,8 @@ const CameraQrScanner = ({
         // Wipe any leftovers from previous attempts
         el.innerHTML = '';
 
+        const { Html5Qrcode } = await import('html5-qrcode'); // only needed when scanning
+        if (isCancelled) return;
         html5QrCode = new Html5Qrcode(scannerId);
         el.__html5QrCode = html5QrCode;
 

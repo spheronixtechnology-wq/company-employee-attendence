@@ -3,6 +3,7 @@ import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../lib/api';
+import useApprovalCount from '../shared/useApprovalCount';
 import companyLogo from '../images/company logo.png';
 import {
   LayoutDashboard, Users, Calendar, ClipboardList, Shield,
@@ -10,7 +11,7 @@ import {
   TrendingUp, LogOut, Menu, X, ChevronRight, BarChart3,
   UserCog, GitBranch, Building2, Smartphone, Monitor, Clock, UserCircle2,
   ShieldAlert, KeyRound, ListChecks, Inbox, Trophy, SlidersHorizontal, PlugZap, Rocket, FlaskConical, PackageCheck,
-  CalendarDays, FileSpreadsheet, History
+  CalendarDays, FileSpreadsheet, History, CheckCheck, ShieldCheck
 } from 'lucide-react';
 
 const navSections = [
@@ -18,6 +19,7 @@ const navSections = [
     label: 'Overview',
     items: [
       { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, id: 'nav-dashboard' },
+      { path: '/approvals', label: 'Approvals', icon: CheckCheck, id: 'nav-approvals' },
     ],
   },
   {
@@ -60,6 +62,7 @@ const navSections = [
       { path: '/wifi-settings', label: 'WiFi / IP Settings', icon: Wifi, id: 'nav-wifi' },
       { path: '/office-locations', label: 'Office Locations', icon: Building2, id: 'nav-locations' },
       { path: '/integrations', label: 'Integrations', icon: KeyRound, id: 'nav-integrations' },
+      { path: '/privacy', label: 'Privacy', icon: ShieldCheck, id: 'nav-privacy' },
       { path: '/audit-log', label: 'Audit History', icon: History, id: 'nav-audit' },
       { path: '/profile', label: 'My Profile', icon: UserCircle2, id: 'nav-profile' },
     ],
@@ -73,6 +76,7 @@ export default function AdminLayout({ children }) {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingDevicesCount, setPendingDevicesCount] = useState(0);
+  const approvalCount = useApprovalCount();
   const [pendingReactivationsCount, setPendingReactivationsCount] = useState(0);
 
   const fetchPendingCounts = useCallback(async () => {
@@ -168,6 +172,11 @@ export default function AdminLayout({ children }) {
                       <item.icon size={16} />
                       <span className="text-xs truncate">{item.label}</span>
                     </div>
+                    {item.id === 'nav-approvals' && approvalCount > 0 && (
+                      <span className="px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 flex-shrink-0">
+                        {approvalCount}
+                      </span>
+                    )}
                     {item.id === 'nav-device-requests' && pendingDevicesCount > 0 && (
                       <span className="px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 flex-shrink-0">
                         {pendingDevicesCount}
@@ -230,6 +239,11 @@ export default function AdminLayout({ children }) {
                   }`}
                 >
                   {item.label}
+                  {item.id === 'nav-approvals' && approvalCount > 0 && (
+                    <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-gradient-to-r from-rose-500 to-orange-400 px-1 text-[9px] font-bold text-white shadow-sm">
+                      {approvalCount}
+                    </span>
+                  )}
                   {item.id === 'nav-device-requests' && pendingDevicesCount > 0 && (
                     <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-gradient-to-r from-rose-500 to-orange-400 px-1 text-[9px] font-bold text-white shadow-sm">
                       {pendingDevicesCount}
@@ -249,6 +263,7 @@ export default function AdminLayout({ children }) {
           <nav className="hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 py-3.5 -my-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex xl:hidden">
             {[
               { path: '/dashboard', label: 'Dashboard', id: 'nav-md-dashboard' },
+              { path: '/approvals', label: 'Approvals', id: 'nav-md-approvals' },
               { path: '/ops/today', label: 'Ops', id: 'nav-md-ops-today' },
               { path: '/ops/inbox', label: 'Inbox', id: 'nav-md-ops-inbox' },
               { path: '/employees', label: 'Employees', id: 'nav-md-employees' },

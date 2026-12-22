@@ -8,6 +8,7 @@ import api from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import SyncHealthBadge from '../components/integrations/SyncHealthBadge';
 import EmployeeAudiencePicker from '../components/integrations/EmployeeAudiencePicker';
+import { notify } from '../shared/notify';
 
 // Shared by Create Key and Edit Scopes. `sensitive` scopes expose personal or forensic data.
 const SCOPE_OPTIONS = [
@@ -189,7 +190,7 @@ export default function IntegrationsPage() {
       fetchSyncHealth();
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to generate integration key.');
+      notify.error(err.response?.data?.message || 'Failed to generate integration key.');
       return false;
     }
   };
@@ -220,7 +221,7 @@ export default function IntegrationsPage() {
         fetchSyncHealth();
         return true;
       } else {
-        alert(err.response?.data?.message || 'Failed to rotate integration key.');
+        notify.error(err.response?.data?.message || 'Failed to rotate integration key.');
         return false;
       }
     }
@@ -240,7 +241,7 @@ export default function IntegrationsPage() {
       fetchSyncHealth();
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to revoke integration key.');
+      notify.error(err.response?.data?.message || 'Failed to revoke integration key.');
       return false;
     }
   };
@@ -259,7 +260,7 @@ export default function IntegrationsPage() {
       await Promise.all([fetchKeys(), fetchSyncHealth()]);
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update key audience.');
+      notify.error(err.response?.data?.message || 'Failed to update key audience.');
       return false;
     }
   };
@@ -277,7 +278,7 @@ export default function IntegrationsPage() {
       await Promise.all([fetchKeys(), fetchSyncHealth()]);
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update key scopes.');
+      notify.error(err.response?.data?.message || 'Failed to update key scopes.');
       return false;
     }
   };
@@ -291,7 +292,7 @@ export default function IntegrationsPage() {
       await Promise.all([fetchKeys(), fetchSyncHealth()]);
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update sync poll interval.');
+      notify.error(err.response?.data?.message || 'Failed to update sync poll interval.');
       return false;
     }
   };
@@ -944,7 +945,7 @@ function CreateKeyModal({ onClose, onSubmit }) {
     e.preventDefault();
     if (!name.trim()) return;
     if (employeeScope === 'restricted' && selectedEmployeeIds.length === 0) {
-      alert('Please select at least one employee for the restricted audience.');
+      notify.error('Please select at least one employee for the restricted audience.');
       return;
     }
 
@@ -1142,7 +1143,7 @@ function EditAudienceModal({ keyRecord, onClose, onSubmit }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (employeeScope === 'restricted' && selectedEmployeeIds.length === 0) {
-      alert('Please select at least one employee for the restricted audience.');
+      notify.error('Please select at least one employee for the restricted audience.');
       return;
     }
     onSubmit({
@@ -1318,7 +1319,7 @@ function ConfigurePollIntervalModal({ keyRecord, currentHealth, onClose, onSubmi
     e.preventDefault();
     const val = Number(minutes);
     if (isNaN(val) || val < 1 || val > 1440) {
-      alert('Poll interval must be between 1 and 1440 minutes.');
+      notify.error('Poll interval must be between 1 and 1440 minutes.');
       return;
     }
     setSubmitting(true);

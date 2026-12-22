@@ -41,6 +41,10 @@ const login = async (page, app, email) => {
     await page.locator('button[type="submit"]').click();
   }
   await expect(page).toHaveURL(/\/dashboard/);
+  // The first time, employees and managers see the privacy notice before anything else.
+  const read = page.getByRole('button', { name: 'I have read this' });
+  await expect(read.or(page.locator('header, nav').filter({ visible: true }).first()).first()).toBeVisible();
+  if (await read.isVisible()) await read.click();
 };
 
 /** Runs fn in its own browser session, so two people can take turns in one test. */

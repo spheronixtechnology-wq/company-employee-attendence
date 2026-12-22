@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { Suspense, useState, useEffect, useCallback } from 'react';
 import {
   X, Loader2, Calendar, Clock, FileText, CheckCircle2,
   AlertCircle, ChevronLeft, ChevronRight, ExternalLink,
@@ -6,7 +6,11 @@ import {
   Timer, XCircle, Info, ChevronDown, Check, User
 } from 'lucide-react';
 import api from '../lib/api';
-import DocumentPreviewModal from './DocumentPreviewModal';
+import { notify } from '../shared/notify';
+import { lazyPage } from '../shared/lazyPage';
+
+// Reads Word and Excel files, which is a lot of code: fetched when a document is opened
+const DocumentPreviewModal = lazyPage(() => import('./DocumentPreviewModal'));
 
 const formatAuditTime = (d) => {
   if (!d) return '—';
@@ -916,12 +920,12 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                                           log.documentUrl = res.data.data.documentUrl;
                                           log.attachmentUrl = res.data.data.attachmentUrl;
                                         } else {
-                                          alert('Could not load the document payload from the server.');
+                                          notify.error('Could not load the document payload from the server.');
                                           return;
                                         }
                                       } catch (e) {
                                         console.error('Failed to load document payload', e);
-                                        alert('Failed to load document payload: ' + (e.response?.data?.message || e.message));
+                                        notify.error('Failed to load document payload: ' + (e.response?.data?.message || e.message));
                                         return;
                                       }
                                     }
@@ -950,10 +954,10 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
                                         link.click();
                                         document.body.removeChild(link);
                                       } else {
-                                        alert('Document payload could not be loaded.');
+                                        notify.error('Document payload could not be loaded.');
                                       }
                                     } catch (e) {
-                                      alert('Failed to download document: ' + e.message);
+                                      notify.error('Failed to download document: ' + e.message);
                                     }
                                   }}
                                   className="btn bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] py-1 px-2.5 flex items-center gap-1 font-semibold rounded-lg shadow-xs"
@@ -1334,13 +1338,15 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose 
 
       {/* Embedded Document Previewer */}
       {previewDoc && (
-        <DocumentPreviewModal
-          isOpen={!!previewDoc}
-          onClose={() => setPreviewDoc(null)}
-          documentUrl={previewDoc.documentUrl || previewDoc.attachmentUrl}
-          documentName={previewDoc.documentName || previewDoc.taskTitle || 'Daily Work Document'}
-          documentSize={previewDoc.documentSize}
-        />
+        <Suspense fallback={null}>
+          <DocumentPreviewModal
+            isOpen={!!previewDoc}
+            onClose={() => setPreviewDoc(null)}
+            documentUrl={previewDoc.documentUrl || previewDoc.attachmentUrl}
+            documentName={previewDoc.documentName || previewDoc.taskTitle || 'Daily Work Document'}
+            documentSize={previewDoc.documentSize}
+          />
+        </Suspense>
       )}
     </div>
   );
