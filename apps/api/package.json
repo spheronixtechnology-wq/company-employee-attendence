@@ -12,12 +12,12 @@
   },
   "dependencies": {
     "@simplewebauthn/server": "^10.0.1",
-    "@supabase/supabase-js": "^2.117.1",
+    "@supabase/supabase-js": "^2.120.1",
     "attendance-system-monorepo": "file:../..",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
-    "docx": "^9.7.1",
+    "docx": "^9.18.0",
     "dotenv": "^16.4.5",
     "exceljs": "^4.4.0",
     "express": "^4.19.2",
@@ -30,17 +30,17 @@
     "multer": "^1.4.5-lts.1",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.10",
-    "pdfkit": "^0.15.2",
+    "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4",
-    "socket.io": "^4.8.3",
-    "ua-parser-js": "^2.0.10",
+    "socket.io": "^4.8.4",
+    "ua-parser-js": "^2.0.11",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "jest": "^30.5.2",
     "mongodb-memory-server": "^11.3.0",
-    "nodemon": "^3.1.4",
-    "supertest": "^7.3.0"
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2"
   },
   "overrides": {
     "mongoose": {
