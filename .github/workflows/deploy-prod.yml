@@ -29,7 +29,7 @@ jobs:
     steps:
       - if: github.ref != 'refs/heads/main'
         run: echo "::error::Start this from the main branch." && exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: The version must be on main
@@ -61,7 +61,7 @@ jobs:
     env:
       COMMIT: ${{ needs.check.outputs.commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
