@@ -162,7 +162,7 @@ export default function OpsSettingsPage() {
   return (
     <div className="page-container space-y-4 max-w-4xl pb-28">
       <div className="flex items-center gap-3">
-        <SlidersHorizontal className="text-violet-600" />
+        <SlidersHorizontal className="shrink-0 text-violet-600" />
         <div>
           <h1 className="page-title">Ops settings</h1>
           <p className="page-subtitle">Every rule of the Ops Portal. Changes apply within 30 seconds, are versioned, and are written to the audit log.</p>

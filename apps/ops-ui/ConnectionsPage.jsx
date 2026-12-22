@@ -125,9 +125,9 @@ const People = () => {
               const d = drafts[p._id] || {};
               const val = (k) => (d[k] !== undefined ? d[k] : p[k] || '');
               return (
-                <tr key={p._id} className={`border-b border-slate-100 ${p.isActive ? '' : 'opacity-50'}`}>
+                <tr key={p._id} className={`border-b border-slate-100 ${p.isActive ? '' : 'bg-slate-50'}`}>
                   <td className="p-3">
-                    <div className="font-medium text-slate-900">{p.name}</div>
+                    <div className="font-medium text-slate-900">{p.name}{!p.isActive && <span className="ml-2 text-xs font-normal text-slate-600">not active</span>}</div>
                     <div className="text-xs text-slate-500">
                       {p.team || 'No team'} · {p.role}
                       {!p.isActive && ' · deactivated'}
@@ -140,7 +140,7 @@ const People = () => {
                     </td>
                   ))}
                   <td className="p-2">
-                    <button type="button" className="btn-ghost text-xs px-3 py-1.5" disabled={!drafts[p._id]} onClick={() => save(p)}>
+                    <button type="button" className="btn-ghost text-xs px-3 py-1.5" disabled={!drafts[p._id]} aria-label={`Save the ids of ${p.name}`} onClick={() => save(p)}>
                       <Save size={14} />
                     </button>
                   </td>

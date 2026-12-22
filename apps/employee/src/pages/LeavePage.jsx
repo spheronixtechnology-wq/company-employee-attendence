@@ -174,12 +174,12 @@ export default function LeavePage() {
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="label text-xs !mb-0">Leave Type *</label>
+                    <label htmlFor="leave-leaveTypeId" className="label text-xs !mb-0">Leave Type *</label>
                     {errors.leaveTypeId && (
                       <span className="text-[11px] text-rose-500 font-medium">{errors.leaveTypeId.message}</span>
                     )}
                   </div>
-                  <select
+                  <select id="leave-leaveTypeId"
                     className={`input text-sm ${errors.leaveTypeId ? 'border-rose-300 focus:ring-rose-300' : ''}`}
                     {...register('leaveTypeId', { required: 'Please select a leave type' })}
                   >
@@ -195,12 +195,12 @@ export default function LeavePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="label text-xs !mb-0">Start Date *</label>
+                      <label htmlFor="leave-startDate" className="label text-xs !mb-0">Start Date *</label>
                       {errors.startDate && (
                         <span className="text-[11px] text-rose-500 font-medium">{errors.startDate.message}</span>
                       )}
                     </div>
-                    <input
+                    <input id="leave-startDate"
                       type="date"
                       className={`input text-sm ${errors.startDate ? 'border-rose-300 focus:ring-rose-300' : ''}`}
                       {...register('startDate', { required: 'Start date is required' })}
@@ -208,12 +208,12 @@ export default function LeavePage() {
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="label text-xs !mb-0">End Date *</label>
+                      <label htmlFor="leave-endDate" className="label text-xs !mb-0">End Date *</label>
                       {errors.endDate && (
                         <span className="text-[11px] text-rose-500 font-medium">{errors.endDate.message}</span>
                       )}
                     </div>
-                    <input
+                    <input id="leave-endDate"
                       type="date"
                       className={`input text-sm ${errors.endDate ? 'border-rose-300 focus:ring-rose-300' : ''}`}
                       {...register('endDate', {
@@ -227,12 +227,12 @@ export default function LeavePage() {
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="label text-xs !mb-0">Reason *</label>
+                    <label htmlFor="leave-reason" className="label text-xs !mb-0">Reason *</label>
                     {errors.reason && (
                       <span className="text-[11px] text-rose-500 font-medium">{errors.reason.message}</span>
                     )}
                   </div>
-                  <textarea
+                  <textarea id="leave-reason"
                     className={`input text-sm resize-none ${errors.reason ? 'border-rose-300 focus:ring-rose-300' : ''}`}
                     rows={3}
                     placeholder="Briefly describe your reason..."
@@ -254,7 +254,7 @@ export default function LeavePage() {
                   <button
                     type="submit"
                     id="submit-leave-request-btn"
-                    disabled={submitting}
+                    disabled={submitting || count?.days === 0}
                     className="btn-primary flex-1 py-2.5 flex items-center justify-center gap-2 font-medium"
                   >
                     {submitting && <Loader2 size={16} className="animate-spin" />}

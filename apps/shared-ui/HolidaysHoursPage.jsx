@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarDays, Clock, Download, Loader2, Plus, Save, Trash2, Users } from 'lucide-react';
 import { askFirst } from './notify';
 import api from '../lib/api';
-import { Notice, Spinner, errText, useLoad } from '../ops/opsUi';
+import { Notice, Spinner, errText, useLoad, fmtDay } from '../ops/opsUi';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const KINDS = [
@@ -23,7 +23,7 @@ const DayPicker = ({ value, onChange, disabled }) => (
           type="button"
           disabled={disabled}
           onClick={() => onChange(on ? value.filter((x) => x !== i) : [...value, i].sort())}
-          className={`px-3 py-1.5 rounded-lg text-sm border ${on ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-600 border-slate-200'} disabled:opacity-60`}
+          className={`px-3 py-1.5 rounded-lg text-sm border ${on ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-600 border-slate-200'} disabled:opacity-60`}
         >
           {d}
         </button>
@@ -126,7 +126,7 @@ function HolidaysTab() {
                         className="text-rose-600 hover:text-rose-800 p-1"
                         aria-label={`Remove ${h.name}`}
                         disabled={busy}
-                        onClick={async () => (await askFirst(`Remove ${h.name} (${h.date})? Staff will be expected at work that day.`, { yes: 'Remove' })) && act(() => api.delete(`/calendar/holidays/${h._id}`), 'Removed')}
+                        onClick={async () => (await askFirst(`Remove ${h.name} (${fmtDay(h.date)})? Staff will be expected at work that day.`, { yes: 'Remove' })) && act(() => api.delete(`/calendar/holidays/${h._id}`), 'Removed')}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -144,7 +144,15 @@ function HolidaysTab() {
 
 /** 22:00 to 06:00 is a night shift; for an office it is usually a typing mistake. */
 const endsNextDay = (start, end) => Boolean(start && end && end <= start);
-const NextDay = ({ start, end }) => (endsNextDay(start, end) ? <p role="status" className="text-sm text-amber-800">Ends the next day, at {end}. Right for a night shift only.</p> : null);
+const HoursHint = ({ start, end }) => {
+  const nextDay = endsNextDay(start, end);
+  if (!nextDay && !(end > '18:30')) return null;
+  return (
+    <p role="status" className="text-sm text-amber-900">
+      {nextDay && `Ends the next day, at ${end}. Right for a night shift only. `}The app still checks everyone out at 6:30 pm, so work after that is not counted yet, except as overtime.
+    </p>
+  );
+};
 
 function HoursTab() {
   const { data, error, loading, reload } = useLoad('/calendar/hours');
@@ -199,7 +207,7 @@ function HoursTab() {
             <input id="oh-grace" type="number" min={0} max={120} className="input" disabled={!canEdit} value={hours.lateGraceMinutes} onChange={(e) => setHours({ ...hours, lateGraceMinutes: e.target.value })} />
           </div>
         </div>
-        <NextDay start={hours.startTime} end={hours.endTime} />
+        <HoursHint start={hours.startTime} end={hours.endTime} />
         <div>
           <span className="label">Working days</span>
           <DayPicker value={hours.workingDays} disabled={!canEdit} onChange={(workingDays) => setHours({ ...hours, workingDays })} />
@@ -270,7 +278,7 @@ function HoursTab() {
                 <input id="sh-grace" type="number" min={0} max={120} className="input" value={shiftForm.lateGraceMinutes} onChange={(e) => setShiftForm({ ...shiftForm, lateGraceMinutes: e.target.value })} />
               </div>
             </div>
-            <NextDay start={shiftForm.startTime} end={shiftForm.endTime} />
+            <HoursHint start={shiftForm.startTime} end={shiftForm.endTime} />
             <DayPicker value={shiftForm.workingDays} onChange={(workingDays) => setShiftForm({ ...shiftForm, workingDays })} />
             <button type="submit" className="btn-primary" disabled={busy || shiftForm.workingDays.length === 0}><Plus size={16} /> Add shift</button>
           </form>
@@ -457,7 +465,7 @@ function LeaveRulesTab() {
             <ul className="text-sm divide-y divide-slate-100 border border-slate-200 rounded-2xl">
               {grants.data.grants.slice(0, 20).map((g) => (
                 <li key={g._id} className="px-4 py-2 flex justify-between gap-3">
-                  <span>{g.userId?.name} · worked {g.workedDate} · {g.days} day</span>
+                  <span>{g.userId?.name} · worked {fmtDay(g.workedDate)} · {g.days} day</span>
                   <span className="text-slate-400">{g.expired ? 'expired' : g.expiresOn ? `use by ${g.expiresOn}` : 'no expiry'}</span>
                 </li>
               ))}

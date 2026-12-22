@@ -747,7 +747,7 @@ export default function WifiSettingsPage() {
             </div>
 
             <div className="flex gap-3">
-              <select
+              <select aria-label="Office"
                 className="select flex-1 font-medium text-sm border-slate-200 bg-white text-slate-800 shadow-sm"
                 value={selectedOfficeId}
                 onChange={handleOfficeSelect}
@@ -850,7 +850,7 @@ export default function WifiSettingsPage() {
                             You
                           </span>
                         )}
-                        <button
+                        <button aria-label="Remove IP"
                           type="button"
                           onClick={() => handleRemoveIp(ip)}
                           className="text-slate-400 hover:text-rose-600 ml-1 transition-colors"
@@ -961,7 +961,7 @@ export default function WifiSettingsPage() {
                 <span className="text-xs font-bold text-primary-700">{form.radiusMeters} meters</span>
               </div>
 
-              <input
+              <input aria-label="Allowed distance in metres"
                 type="range"
                 min="20"
                 max="1000"

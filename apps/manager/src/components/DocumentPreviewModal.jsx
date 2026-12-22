@@ -230,7 +230,7 @@ export default function DocumentPreviewModal({
             </button>
 
             {/* Circular Close Button */}
-            <button
+            <button aria-label="Close Preview"
               onClick={onClose}
               className="w-9 h-9 rounded-full bg-slate-100/90 hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition-all cursor-pointer flex items-center justify-center border border-slate-200/60 shadow-2xs hover:scale-105 active:scale-95"
               title="Close Preview"

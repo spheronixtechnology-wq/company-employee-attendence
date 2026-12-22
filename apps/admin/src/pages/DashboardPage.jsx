@@ -239,7 +239,7 @@ export default function AdminDashboard() {
         onViewModeChange={setViewMode}
         badgeText={`Active Mode: ${data?.activeAttendanceMethod?.replace('_', ' ').toUpperCase() || 'QR CODE'}`}
         rightActions={
-          <button
+          <button aria-label="Refresh statistics"
             id="admin-refresh-btn"
             onClick={fetchDashboard}
             className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors shadow-sm"

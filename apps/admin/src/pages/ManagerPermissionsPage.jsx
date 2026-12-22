@@ -187,7 +187,7 @@ export default function ManagerPermissionsPage() {
         activeTab={statusFilter}
         onTabChange={setStatusFilter}
         rightActions={
-          <button
+          <button aria-label="Refresh list"
             type="button"
             onClick={() => fetchManagers(false)}
             disabled={refreshing}
@@ -216,7 +216,7 @@ export default function ManagerPermissionsPage() {
             )}
             <span>{notification.text}</span>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={() => setNotification(null)}
             className="text-slate-400 hover:text-slate-700 p-1"
           >
@@ -289,7 +289,7 @@ export default function ManagerPermissionsPage() {
                 className="bg-white border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:border-sky-500 shadow-sm w-48 sm:w-64"
               />
               {search && (
-                <button
+                <button aria-label="Close"
                   onClick={() => setSearch('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 >

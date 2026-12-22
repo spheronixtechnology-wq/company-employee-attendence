@@ -2029,7 +2029,7 @@ export default function EmployeeDashboard() {
         onViewModeChange={setViewMode}
         badgeText={`Active Mode: ${activeMethod?.replace('_', ' ').toUpperCase() || 'QR CODE'}`}
         rightActions={
-          <button
+          <button aria-label="Refresh statistics"
             onClick={handleRefreshAll}
             className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50 shadow-sm transition-colors"
             title="Refresh statistics"
@@ -2159,7 +2159,7 @@ export default function EmployeeDashboard() {
               {isSuccess ? <CheckCircle size={16} /> : isInfo ? <Info size={16} /> : <AlertTriangle size={16} />}
             </div>
             <span className="flex-1 font-medium mt-0.5 leading-relaxed">{message.text}</span>
-            <button
+            <button aria-label="Close"
               onClick={() => setMessage(null)}
               className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
             >
@@ -2814,7 +2814,7 @@ export default function EmployeeDashboard() {
                             You can also tap any method tab above to switch manually.
                           </p>
                         </div>
-                        <button
+                        <button aria-label="Close"
                           type="button"
                           onClick={() => setFallbackBanner(null)}
                           className="text-amber-500 hover:text-amber-800 p-0.5"
@@ -3230,7 +3230,7 @@ export default function EmployeeDashboard() {
                         return (
                           <tr key={rec._id || rec.date} className="hover:bg-violet-50/40 transition-colors">
                             <td className="py-3.5 pl-2 font-medium text-slate-800 font-mono align-middle">
-                              {rec.date}
+                              {fmtDay(rec.date)}
                             </td>
                             <td className="py-3.5 align-middle">
                               <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${st.color}`}>
@@ -3313,7 +3313,7 @@ export default function EmployeeDashboard() {
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-2 border-t border-violet-100/70 text-xs text-slate-500">
                   <div className="flex items-center gap-2">
                     <span>Show</span>
-                    <select
+                    <select aria-label="Rows per page"
                       value={historyPageSize}
                       onChange={(e) => {
                         setHistoryPageSize(Number(e.target.value));
@@ -3333,7 +3333,7 @@ export default function EmployeeDashboard() {
                       Page {historyPage} of {totalHistoryPages}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <button
+                      <button aria-label="Previous page"
                         onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
                         disabled={historyPage === 1}
                         className="p-1.5 rounded-full bg-white border border-violet-100 text-slate-500 hover:text-violet-600 hover:border-violet-200 hover:shadow-[0_4px_12px_-4px_rgba(139,92,246,0.4)] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
@@ -3341,7 +3341,7 @@ export default function EmployeeDashboard() {
                       >
                         <ChevronLeft size={14} />
                       </button>
-                      <button
+                      <button aria-label="Next page"
                         onClick={() => setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))}
                         disabled={historyPage === totalHistoryPages}
                         className="p-1.5 rounded-full bg-white border border-violet-100 text-slate-500 hover:text-violet-600 hover:border-violet-200 hover:shadow-[0_4px_12px_-4px_rgba(139,92,246,0.4)] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
@@ -3372,7 +3372,7 @@ export default function EmployeeDashboard() {
                   <p className="text-[11px] text-slate-400">Point at the QR code at your office entrance</p>
                 </div>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={() => setShowScanner(false)}
                 className="w-8 h-8 rounded-full bg-slate-100/80 text-slate-400 hover:text-violet-600 hover:bg-violet-50 flex items-center justify-center transition-colors"
               >

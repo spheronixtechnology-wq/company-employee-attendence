@@ -160,7 +160,7 @@ export default function MonthCalendar({
           >
             Today
           </button>
-          <button
+          <button aria-label="Previous month"
             type="button"
             onClick={handlePrevMonth}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 border border-transparent hover:border-slate-200 cursor-pointer"
@@ -168,7 +168,7 @@ export default function MonthCalendar({
           >
             <ChevronLeft size={16} />
           </button>
-          <button
+          <button aria-label="Next month"
             type="button"
             onClick={handleNextMonth}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 border border-transparent hover:border-slate-200 cursor-pointer"
@@ -214,7 +214,7 @@ export default function MonthCalendar({
               ' text-slate-700 hover:bg-slate-100/80 hover:text-slate-900 hover:scale-105';
           } else {
             cellClass +=
-              ' text-slate-300 hover:bg-slate-50 hover:text-slate-400';
+              ' text-slate-400 hover:bg-slate-50';
           }
 
           return (

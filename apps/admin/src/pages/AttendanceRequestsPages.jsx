@@ -155,7 +155,7 @@ export const DeviceRequestsPage = () => {
               onClick={() => setStatusFilter(tab.key)}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all whitespace-nowrap ${
                 statusFilter === tab.key
-                  ? 'bg-primary-600 text-white shadow-sm'
+                  ? 'bg-primary-700 text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
               }`}
             >

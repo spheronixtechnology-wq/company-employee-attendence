@@ -32,7 +32,7 @@ export default function Panel({
           )}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="text-[15px] font-bold text-slate-800 tracking-tight truncate">{title}</h2>
+              <h2 className="text-[15px] font-bold text-slate-800 tracking-tight">{title}</h2>
               {badge && (
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-100/80 text-violet-600 shadow-[inset_0_1px_2px_rgba(139,92,246,0.15)] whitespace-nowrap">
                   {badge}
@@ -43,9 +43,9 @@ export default function Panel({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           {action}
-          {showMenu && (
+          {showMenu && onMenuClick && (
             <button
               type="button"
               onClick={onMenuClick}

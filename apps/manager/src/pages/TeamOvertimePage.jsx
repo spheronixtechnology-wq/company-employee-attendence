@@ -155,7 +155,7 @@ export default function TeamOvertimePage() {
         subtitle="Two-Stage Review: Stage 1 Permission Approval (Before OT) · Stage 2 Work Deliverables Verification (After OT)"
         badgeText={`${stats.pendingPermissionsCount || 0} Stage 1 · ${stats.pendingWorkVerificationsCount || 0} Stage 2`}
         rightActions={
-          <button
+          <button aria-label="Refresh"
             type="button"
             onClick={() => fetchTeamOvertime()}
             disabled={refreshing}
@@ -326,7 +326,7 @@ export default function TeamOvertimePage() {
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 font-medium">Date:</span>
-                      <span className="font-bold text-slate-900">{r.date}</span>
+                      <span className="font-bold text-slate-900">{fmtDay(r.date)}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 font-medium">Requested Window:</span>
@@ -423,7 +423,7 @@ export default function TeamOvertimePage() {
                           Stage 2: Work Review
                         </span>
                         <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-200">
-                          Date: {r.date}
+                          Date: {fmtDay(r.date)}
                         </span>
                       </div>
                     </div>
@@ -612,7 +612,7 @@ export default function TeamOvertimePage() {
                   {historyQueue.map((r) => (
                     <tr key={r._id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                        {r.date}
+                        {fmtDay(r.date)}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-800 whitespace-nowrap">
                         {r.userId?.name || 'Unknown'}

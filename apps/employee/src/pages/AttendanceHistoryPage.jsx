@@ -103,7 +103,7 @@ export default function AttendanceHistoryPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/dashboard')} className="btn-ghost p-2.5">
+          <button aria-label="Back" onClick={() => navigate('/dashboard')} className="btn-ghost p-2.5">
             <ArrowLeft size={18} />
           </button>
           <div>
@@ -111,7 +111,7 @@ export default function AttendanceHistoryPage() {
             <p className="text-slate-400 text-sm mt-0.5">Track your past shifts, work hours, and breaks</p>
           </div>
         </div>
-        <button
+        <button aria-label="Refresh attendance"
           onClick={fetchAttendance}
           disabled={loading}
           className="p-2.5 rounded-2xl bg-white/80 border border-white/90 text-slate-500 hover:text-violet-600 hover:shadow-[0_6px_16px_-8px_rgba(139,92,246,0.5)] shadow-[0_4px_14px_-8px_rgba(148,163,184,0.5)] transition-all"

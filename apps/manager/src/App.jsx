@@ -221,7 +221,7 @@ const TeamMembersPage = () => {
           onClick={() => setShowCreationModal(true)}
           className="px-4 py-2 bg-violet-600 text-white rounded-xl font-bold text-sm hover:bg-violet-700 transition-colors"
         >
-          + Add Member
+          Add Member
         </button>
       </div>
 
@@ -282,7 +282,7 @@ const TeamMembersPage = () => {
                                member.currentStatus === 'on_break' ? '☕ On Break' :
                                member.currentStatus === 'checked_out' ? '✓ Checked Out' : 'Offline'}
                             </span>
-                            <button
+                            <button aria-label="Archive Member"
                               onClick={(e) => openDelete(member, e)}
                               className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                               title="Archive Member"
@@ -519,7 +519,7 @@ const TeamAttendancePage = () => {
         {/* Date Navigator & Steppers */}
         <div className="flex items-center gap-2 self-start md:self-auto">
           <div className="flex items-center bg-white border border-slate-200/90 rounded-2xl p-1 shadow-xs hover:border-slate-300 transition-all">
-            <button
+            <button aria-label="Previous Day"
               type="button"
               onClick={() => handleDateShift(-1)}
               className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -531,7 +531,7 @@ const TeamAttendancePage = () => {
             <div className="relative flex items-center gap-1.5 px-3 py-1 text-xs font-bold text-slate-800 cursor-pointer group hover:bg-slate-50 rounded-xl transition-colors">
               <CalendarIcon size={14} className="text-violet-600 shrink-0 group-hover:scale-110 transition-transform" />
               <span className="tracking-tight">{formattedDate}</span>
-              <input
+              <input aria-label="Date"
                 type="date"
                 value={date}
                 onChange={e => setDate(e.target.value)}
@@ -540,7 +540,7 @@ const TeamAttendancePage = () => {
               />
             </div>
 
-            <button
+            <button aria-label="Next Day"
               type="button"
               onClick={() => handleDateShift(1)}
               className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -562,7 +562,7 @@ const TeamAttendancePage = () => {
             </button>
           </div>
 
-          <button
+          <button aria-label="Refresh records"
             type="button"
             onClick={fetchAttendance}
             className="p-2 rounded-2xl bg-white border border-slate-200/90 text-slate-600 hover:text-slate-900 hover:bg-slate-50 shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -680,7 +680,7 @@ const TeamAttendancePage = () => {
             className="w-full text-xs font-medium pl-10 pr-8 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-violet-400 focus:ring-2 focus:ring-violet-100 focus:shadow-[0_0_0_3px_rgba(124,58,237,0.08)] transition-all outline-none text-slate-800 placeholder-slate-400"
           />
           {search && (
-            <button
+            <button aria-label="Close"
               onClick={() => setSearch('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 flex items-center justify-center text-slate-500 hover:text-slate-700 transition-all cursor-pointer"
             >
@@ -1252,7 +1252,7 @@ const TeamLeaveRequestsPage = () => {
                 onClick={() => setFilter(tab.key)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all flex-shrink-0 ${
                   active
-                    ? 'bg-primary-600 text-white shadow-sm'
+                    ? 'bg-primary-700 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white'
                 }`}
               >
@@ -1579,14 +1579,14 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
                 )}
                 {log.logDate && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200/60 text-emerald-700 font-bold text-[11px]">
-                    {log.logDate}
+                    {fmtDay(log.logDate)}
                   </span>
                 )}
               </div>
             </div>
           </div>
 
-          <button
+          <button aria-label="Close report"
             type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-full bg-slate-100/90 hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition-all cursor-pointer flex items-center justify-center border border-slate-200/60 shadow-2xs hover:scale-105 active:scale-95 shrink-0"
@@ -1874,7 +1874,7 @@ const EmployeeLogDetailModal = ({ log, onClose }) => {
             })()}
 
             <div className="pt-3.5 mt-2 text-[10px] uppercase tracking-wider text-slate-500 flex justify-between border-t border-slate-100">
-              <span className="font-bold">Log Date: <strong className="text-slate-800 ml-1">{log.logDate}</strong></span>
+              <span className="font-bold">Log Date: <strong className="text-slate-800 ml-1">{fmtDay(log.logDate)}</strong></span>
               <span className="font-bold">Submitted: <strong className="text-slate-800 ml-1">{log.submittedAt ? formatTime(log.submittedAt) : 'Today'}</strong></span>
             </div>
           </div>
@@ -2175,7 +2175,7 @@ const TeamDailyLogsPage = () => {
 
         {/* Date Stepper / Jump to Today */}
         <div className="flex items-center gap-2 bg-white/90 backdrop-blur-md border border-slate-200/80 p-1.5 rounded-2xl shadow-sm self-start md:self-auto hover:border-slate-300 transition-all">
-          <button
+          <button aria-label="Previous day"
             type="button"
             onClick={() => handleDateShift(-1)}
             className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 cursor-pointer"
@@ -2183,7 +2183,7 @@ const TeamDailyLogsPage = () => {
           >
             <ArrowLeft size={16} />
           </button>
-          <input
+          <input aria-label="Date"
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
@@ -2236,7 +2236,7 @@ const TeamDailyLogsPage = () => {
                 >
                   Today
                 </button>
-                <button
+                <button aria-label="Previous month"
                   type="button"
                   onClick={handlePrevMonth}
                   className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 border border-transparent hover:border-slate-200 cursor-pointer"
@@ -2244,7 +2244,7 @@ const TeamDailyLogsPage = () => {
                 >
                   <ChevronLeft size={16} />
                 </button>
-                <button
+                <button aria-label="Next month"
                   type="button"
                   onClick={handleNextMonth}
                   className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-all hover:scale-105 active:scale-95 border border-transparent hover:border-slate-200 cursor-pointer"
@@ -2304,7 +2304,7 @@ const TeamDailyLogsPage = () => {
                     ' text-slate-700 hover:bg-slate-100/80 hover:text-slate-900 hover:scale-105';
                 } else {
                   cellClass +=
-                    ' text-slate-300 hover:bg-slate-50 hover:text-slate-400';
+                    ' text-slate-400 hover:bg-slate-50';
                 }
 
                 return (
@@ -2509,7 +2509,7 @@ const TeamDailyLogsPage = () => {
                 className="input pl-10 pr-8 text-xs py-2 w-full border-slate-200 bg-white text-slate-900 shadow-2xs rounded-xl focus:border-primary-500 focus:ring-2 focus:ring-primary-100 transition-all"
               />
               {search && (
-                <button
+                <button aria-label="Clear search"
                   type="button"
                   onClick={() => setSearch('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
@@ -2630,7 +2630,7 @@ const TeamDailyLogsPage = () => {
                             <span>In: <strong className="text-slate-900 font-black">{checkIn}</strong></span>
                             {checkOut !== '—' && (
                               <>
-                                <span className="text-slate-300">·</span>
+                                <span aria-hidden="true">·</span>
                                 <span>Out: <strong className="text-slate-900 font-black">{checkOut}</strong></span>
                               </>
                             )}
@@ -2724,7 +2724,7 @@ const TeamDailyLogsPage = () => {
                         className="px-3.5 py-1.5 text-xs font-black rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white transition-all hover:scale-105 active:scale-95 shadow-sm shadow-rose-600/25 cursor-pointer flex items-center gap-1"
                       >
                         <Plus size={14} />
-                        + Add Log
+                        Add Log
                       </button>
                     </div>
                   </div>

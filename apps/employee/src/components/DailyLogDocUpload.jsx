@@ -157,7 +157,7 @@ export default function DailyLogDocUpload({
               </div>
             </div>
 
-            <button
+            <button aria-label="Remove document"
               type="button"
               id="clear-selected-doc-btn"
               onClick={handleRemove}

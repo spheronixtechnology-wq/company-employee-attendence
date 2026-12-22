@@ -14,7 +14,7 @@ export default function DonutChart({
     <div className="flex flex-col sm:flex-row items-center justify-between gap-6 w-full h-full min-h-[190px]">
       <div className="relative w-44 h-44 flex-shrink-0 flex items-center justify-center">
         <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
+          <PieChart accessibilityLayer={false} aria-hidden="true">{/* the list beside it says the same in words */}
             <Tooltip
               content={({ active, payload }) => {
                 if (active && payload && payload.length) {
@@ -33,6 +33,7 @@ export default function DonutChart({
               }}
             />
             <Pie
+              rootTabIndex={-1}
               data={displayData}
               cx="50%"
               cy="50%"

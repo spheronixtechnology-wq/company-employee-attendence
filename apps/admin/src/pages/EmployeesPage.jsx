@@ -381,7 +381,7 @@ export default function EmployeesPage() {
           message.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
         }`}>
           <span>{message.text}</span>
-          <button onClick={() => setMessage(null)} className="text-slate-400 hover:text-slate-600 p-0.5"><X size={14} /></button>
+          <button aria-label="Close" onClick={() => setMessage(null)} className="text-slate-400 hover:text-slate-600 p-0.5"><X size={14} /></button>
         </div>
       )}
 
@@ -398,15 +398,15 @@ export default function EmployeesPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
           {search && (
-            <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <button aria-label="Clear the search" onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
               <X size={14} />
             </button>
           )}
         </div>
 
         {/* Team Filter */}
-        <div className="flex items-center gap-2">
-          <select
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Team"
             value={teamFilter}
             onChange={(e) => setTeamFilter(e.target.value)}
             className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-violet-400 cursor-pointer"
@@ -418,7 +418,7 @@ export default function EmployeesPage() {
           </select>
 
           {/* Role Filter */}
-          <select
+          <select aria-label="Role"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-violet-400 cursor-pointer"
@@ -429,7 +429,7 @@ export default function EmployeesPage() {
           </select>
 
           {/* Status Filter */}
-          <select
+          <select aria-label="Status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-violet-400 cursor-pointer"
@@ -601,7 +601,7 @@ export default function EmployeesPage() {
                   </span>
 
                   <div className="flex items-center gap-1">
-                    <button
+                    <button aria-label="Edit User"
                       onClick={(e) => openEdit(emp, e)}
                       className="p-2.5 text-slate-500 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
                       title="Edit User"
@@ -619,7 +619,7 @@ export default function EmployeesPage() {
                     >
                       {emp.isActive ? <UserX size={15} /> : <UserCheck size={15} />}
                     </button>
-                    <button
+                    <button aria-label="Archive User"
                       onClick={(e) => openDelete(emp, e)}
                       className="p-2.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                       title="Archive User"
@@ -723,14 +723,14 @@ export default function EmployeesPage() {
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
-                          <button
+                          <button aria-label="View 360° Profile & Records"
                             onClick={() => setSelectedMemberId(emp._id)}
                             className="p-2.5 text-slate-500 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
                             title="View 360° Profile & Records"
                           >
                             <Eye size={15} />
                           </button>
-                          <button
+                          <button aria-label="Edit User"
                             onClick={(e) => openEdit(emp, e)}
                             className="p-2.5 text-slate-500 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
                             title="Edit User"
@@ -748,7 +748,7 @@ export default function EmployeesPage() {
                           >
                             {emp.isActive ? <UserX size={14} /> : <UserCheck size={14} />}
                           </button>
-                          <button
+                          <button aria-label="Archive User"
                             onClick={(e) => openDelete(emp, e)}
                             className="p-2.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                             title="Archive User"
@@ -772,7 +772,7 @@ export default function EmployeesPage() {
           <div className="bg-white border border-slate-200 rounded-3xl p-6 w-full max-w-md shadow-2xl animate-slide-up">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-black text-slate-900">Edit User Details</h2>
-              <button onClick={() => setShowEditForm(false)} className="text-slate-400 hover:text-slate-700 p-1"><X size={18} /></button>
+              <button aria-label="Close" onClick={() => setShowEditForm(false)} className="text-slate-400 hover:text-slate-700 p-1"><X size={18} /></button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>

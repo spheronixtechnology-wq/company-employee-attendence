@@ -354,7 +354,7 @@ export default function IntegrationsPage() {
               <p className="mt-1 font-semibold text-rose-700">Old Key ID: {compromiseAlert.keyId} (Revoked)</p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={() => setCompromiseAlert(null)}
             className="text-rose-500 hover:text-rose-700 p-1"
           >
@@ -408,7 +408,7 @@ export default function IntegrationsPage() {
               {keys.length} total
             </span>
           </div>
-          <button
+          <button aria-label="Refresh list and sync health"
             onClick={() => {
               fetchKeys();
               fetchSyncHealth();
@@ -504,7 +504,7 @@ export default function IntegrationsPage() {
                             ))}
                           </div>
                           {isActive && (
-                            <button
+                            <button aria-label="Edit permission scopes"
                               type="button"
                               onClick={() => setEditScopesKey(k)}
                               className="p-1 rounded-lg text-slate-400 hover:text-violet-600 hover:bg-violet-50 transition-colors shrink-0"
@@ -535,7 +535,7 @@ export default function IntegrationsPage() {
                             </span>
                           )}
                           {isActive && (
-                            <button
+                            <button aria-label="Edit employee audience"
                               type="button"
                               onClick={() => {
                                 setEditAudienceKey(k);
@@ -833,7 +833,7 @@ function StepUpModal({ onClose, onSuccess, operation, targetKeyId, mfaEnabled })
             <Lock size={18} className="text-violet-600" />
             <h3 className="font-bold text-slate-900 text-base">Confirm Administrator Password</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600">
             <X size={18} />
           </button>
         </div>
@@ -971,7 +971,7 @@ function CreateKeyModal({ onClose, onSubmit }) {
             <KeyRound size={18} className="text-violet-600" />
             <h3 className="font-bold text-slate-900 text-base">Generate New Integration Key</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>
@@ -1168,7 +1168,7 @@ function EditAudienceModal({ keyRecord, onClose, onSubmit }) {
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>
@@ -1252,7 +1252,7 @@ function EditScopesModal({ keyRecord, onClose, onSubmit }) {
               <p className="font-mono text-xs text-slate-400">Key: {keyRecord.name}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>
@@ -1342,7 +1342,7 @@ function ConfigurePollIntervalModal({ keyRecord, currentHealth, onClose, onSubmi
               <p className="font-mono text-xs text-slate-400">Key: {keyRecord.name}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>
@@ -1450,7 +1450,7 @@ function RotateKeyModal({ keyRecord, onClose, onSubmit }) {
             <RotateCw size={18} className="text-violet-600" />
             <h3 className="font-bold text-slate-900 text-base">Rotate Integration Key</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600">
             <X size={18} />
           </button>
         </div>
@@ -1486,7 +1486,7 @@ function RotateKeyModal({ keyRecord, onClose, onSubmit }) {
               <label className="text-xs font-semibold text-slate-700">Overlap Duration (0 to 24 Hours)</label>
               <span className="text-xs font-bold text-violet-700">{overlapHours} Hours</span>
             </div>
-            <input
+            <input aria-label="Allowed distance in metres"
               type="range"
               min={0}
               max={24}
@@ -1739,7 +1739,7 @@ function KeyActivityDrawer({ keyId, onClose }) {
             <h3 className="font-bold text-slate-900 text-base">Integration Key Activity</h3>
             <span className="font-mono text-xs text-slate-400">keyId: {keyId}</span>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={20} />
           </button>
         </div>
@@ -1807,7 +1807,7 @@ function ViewRosterModal({ keyRecord, onClose }) {
               <p className="text-xs text-slate-500 font-mono">Key: {keyRecord.name} ({keyRecord.keyPrefix}...)</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button aria-label="Close" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X size={18} />
           </button>
         </div>

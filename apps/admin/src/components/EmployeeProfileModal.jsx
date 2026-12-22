@@ -229,7 +229,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                     <span className="font-mono text-xs font-bold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-md border border-violet-200">
                       #{member?.employeeId || 'NO-ID'}
                     </span>
-                    <button
+                    <button aria-label="Edit Employee ID"
                       onClick={() => {
                         setNewEmployeeId(member?.employeeId || '');
                         setIdError(null);
@@ -304,7 +304,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                 </select>
               </div>
 
-              <button
+              <button aria-label="Close modal (Esc)"
                 onClick={onClose}
                 className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                 title="Close modal (Esc)"
@@ -656,7 +656,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                             return (
                               <tr key={rec._id} className="hover:bg-slate-50/60 transition-colors border-b border-slate-100 last:border-0">
                                 <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap align-middle">
-                                  {rec.date}
+                                  {fmtDay(rec.date)}
                                 </td>
                                 <td className="py-3.5 px-4 font-mono text-slate-700 whitespace-nowrap align-middle">
                                   <div>{checkInStr}</div>
@@ -867,7 +867,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-black text-slate-900 text-sm">{log.logDate}</span>
+                                <span className="font-mono font-black text-slate-900 text-sm">{fmtDay(log.logDate)}</span>
                                 {log.projectName && (
                                   <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
                                     {log.projectName}
@@ -1041,7 +1041,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                           <div key={ot._id} className="card p-4 border border-slate-200 bg-white rounded-2xl shadow-xs space-y-3">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-black text-slate-900 text-sm">{ot.date}</span>
+                                <span className="font-mono font-black text-slate-900 text-sm">{fmtDay(ot.date)}</span>
                                 <span className="text-xs text-slate-500">
                                   ({new Date(ot.requestedStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} – {new Date(ot.requestedEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })})
                                 </span>
@@ -1253,7 +1253,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                               return (
                                 <tr key={punch._id} className="hover:bg-slate-50/60">
                                   <td className="py-2.5 px-3 whitespace-nowrap">
-                                    <span className="font-mono font-bold text-slate-900">{punch.date}</span>
+                                    <span className="font-mono font-bold text-slate-900">{fmtDay(punch.date)}</span>
                                     <span className="text-slate-500 text-[11px] ml-1.5 font-mono">{punchTime}</span>
                                   </td>
                                   <td className="py-2.5 px-3 whitespace-nowrap">
@@ -1357,7 +1357,7 @@ export default function EmployeeProfileModal({ isOpen = true, memberId, onClose,
                 </div>
                 Edit Employee ID
               </h3>
-              <button 
+              <button aria-label="Close" 
                 type="button" 
                 onClick={() => setIsEditingId(false)} 
                 className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"

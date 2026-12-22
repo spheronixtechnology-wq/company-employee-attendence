@@ -194,7 +194,7 @@ const AttendanceMethodPage = () => {
                 <div className="flex items-center gap-3">
                   <div
                     className={`p-3 rounded-xl ${
-                      isActive ? 'bg-sky-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600'
+                      isActive ? 'bg-sky-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
                     <Icon size={24} />
@@ -228,7 +228,7 @@ const AttendanceMethodPage = () => {
                     id={`switch-to-${m.key}`}
                     disabled={switching}
                     onClick={() => handleSwitchMethod(m.key)}
-                    className="btn bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-700 text-xs w-full py-2.5 transition-colors font-semibold border border-slate-200"
+                    className="btn bg-slate-100 hover:bg-sky-700 hover:text-white text-slate-700 text-xs w-full py-2.5 transition-colors font-semibold border border-slate-200"
                   >
                     {switching ? 'Updating...' : `Switch to ${m.label}`}
                   </button>

@@ -128,7 +128,7 @@ export default function DeviceStatusPage() {
       </div>
 
       <div className="flex items-center gap-3 mb-2">
-        <button onClick={() => navigate('/dashboard')} className="btn-ghost p-2.5">
+        <button aria-label="Back" onClick={() => navigate('/dashboard')} className="btn-ghost p-2.5">
           <ArrowLeft size={18} />
         </button>
         <div>

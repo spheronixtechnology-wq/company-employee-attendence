@@ -12,6 +12,7 @@ import sharedLogo from './images/company logo.png';
 import { Loader2, ClipboardList, CheckCircle, XCircle, Clock, Send } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from './lib/api';
+import { fmtDay } from './ops/opsUi';
 import Notifications from './shared/notify';
 import { Pages, lazyPage } from './shared/lazyPage';
 
@@ -233,7 +234,7 @@ const ManualAttendancePage = () => {
                   <div key={req._id} className="p-3 rounded-2xl border border-violet-50 bg-white/70 hover:bg-white hover:shadow-[0_6px_18px_-8px_rgba(139,92,246,0.35)] transition-all">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1 text-xs min-w-0">
-                        <p className="text-slate-800 font-bold font-mono">{req.requestDate}</p>
+                        <p className="text-slate-800 font-bold font-mono">{fmtDay(req.requestDate)}</p>
                         <p className="text-slate-500">{req.reason}</p>
                         {req.decisionNote && (
                           <p className="text-slate-400 text-[11px] italic">Note: {req.decisionNote}</p>

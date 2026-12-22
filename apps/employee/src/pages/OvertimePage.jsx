@@ -5,6 +5,7 @@ import {
   ChevronRight, RefreshCw, Info, Check, ShieldAlert, ArrowRight
 } from 'lucide-react';
 import api from '../lib/api';
+import { fmtDay } from '../ops/opsUi';
 import { useSocket } from '../contexts/SocketContext';
 import PageHeader from '../components/timechamp/PageHeader';
 import KpiTile from '../components/timechamp/KpiTile';
@@ -268,7 +269,7 @@ export default function OvertimePage() {
         badgeText={activeSession ? '🔴 OT Session In Progress' : permittedSession ? '🟢 OT Permitted Today' : 'Standard Shift'}
         rightActions={
           <div className="flex items-center gap-2">
-            <button
+            <button aria-label="Refresh"
               type="button"
               onClick={() => fetchOvertime()}
               disabled={refreshing}
@@ -394,7 +395,7 @@ export default function OvertimePage() {
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 text-emerald-600 text-xs font-bold mb-1 shadow-[0_4px_12px_-6px_rgba(16,185,129,0.5)]">
                     Stage 1 Permission Approved
                   </div>
-                  <h3 className="text-base font-bold text-slate-800">Overtime Permitted for {permittedSession.date}</h3>
+                  <h3 className="text-base font-bold text-slate-800">Overtime Permitted for {fmtDay(permittedSession.date)}</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Reason: <span className="font-semibold text-slate-700">{permittedSession.reason}</span> · Expected window: {new Date(permittedSession.requestedStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} – {new Date(permittedSession.requestedEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} ({permittedSession.expectedDurationMinutes}m)
                   </p>
@@ -504,7 +505,7 @@ export default function OvertimePage() {
                   return (
                     <tr key={r._id} className="hover:bg-violet-50/40 transition-colors">
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">
-                        {r.date}
+                        {fmtDay(r.date)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
                         {new Date(r.requestedStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} – {new Date(r.requestedEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
@@ -793,7 +794,7 @@ export default function OvertimePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-sm animate-fade-in">
           <div className="bg-white/95 backdrop-blur-xl rounded-3xl border border-violet-100 max-w-md w-full p-6 shadow-[0_30px_80px_-20px_rgba(139,92,246,0.5)] space-y-4 text-xs">
             <div className="flex items-center justify-between pb-3 border-b border-violet-50">
-              <h3 className="text-sm font-bold text-slate-800">Overtime Details ({viewRecord.date})</h3>
+              <h3 className="text-sm font-bold text-slate-800">Overtime Details ({fmtDay(viewRecord.date)})</h3>
               <button
                 type="button"
                 onClick={() => setViewRecord(null)}

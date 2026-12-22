@@ -219,7 +219,7 @@ export default function DocumentPreviewModal({
             </button>
 
             {/* Close Button */}
-            <button
+            <button aria-label="Close Preview"
               onClick={onClose}
               className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
               title="Close Preview"

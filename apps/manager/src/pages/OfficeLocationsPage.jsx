@@ -471,14 +471,14 @@ export default function OfficeLocationsPage() {
                 </a>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <button aria-label="Edit Location"
                     onClick={() => handleStartEdit(loc)}
                     className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors border border-slate-200"
                     title="Edit Location"
                   >
                     <Edit2 size={14} />
                   </button>
-                  <button
+                  <button aria-label="Delete Location"
                     onClick={() => handleDelete(loc._id)}
                     className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors border border-rose-200"
                     title="Delete Location"

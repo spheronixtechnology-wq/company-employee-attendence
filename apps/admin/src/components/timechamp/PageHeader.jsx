@@ -74,7 +74,7 @@ export default function PageHeader({
           {/* Date Navigator */}
           <div className="flex items-center bg-white border border-slate-200 rounded-xl overflow-hidden p-0.5 shadow-sm">
             {onPrevDate && (
-              <button
+              <button aria-label="Previous Day"
                 type="button"
                 onClick={onPrevDate}
                 className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
@@ -88,7 +88,7 @@ export default function PageHeader({
               <span>{formattedDate}</span>
             </div>
             {onNextDate && (
-              <button
+              <button aria-label="Next Day"
                 type="button"
                 onClick={onNextDate}
                 className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"

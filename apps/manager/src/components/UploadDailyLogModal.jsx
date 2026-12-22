@@ -204,7 +204,7 @@ const UploadDailyLogModal = ({ onClose, onSuccess, initialDate, targetUser, isEd
           </div>
 
           {/* Premium Circular Glass Close Button */}
-          <button
+          <button aria-label="Close dialog"
             type="button"
             onClick={onClose}
             className="w-9 h-9 rounded-full bg-slate-100/90 hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition-all cursor-pointer flex items-center justify-center border border-slate-200/60 shadow-2xs hover:scale-105 active:scale-95 shrink-0"
@@ -422,7 +422,7 @@ const UploadDailyLogModal = ({ onClose, onSuccess, initialDate, targetUser, isEd
                       <p className="text-[10px] text-slate-500 font-medium">{formatFileSize(document.size)}</p>
                     </div>
                   </div>
-                  <button
+                  <button aria-label="Remove file"
                     type="button"
                     onClick={removeFile}
                     className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-100/80 transition-colors"

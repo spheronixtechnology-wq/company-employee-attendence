@@ -69,7 +69,7 @@ export default function AttendanceReportModal({ isOpen, onClose, reportData, onR
               <p className="text-xs text-slate-400">Shift completed and logged successfully</p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >

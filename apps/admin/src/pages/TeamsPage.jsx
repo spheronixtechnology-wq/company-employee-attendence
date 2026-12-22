@@ -214,7 +214,7 @@ export default function TeamsPage() {
                 >
                   <Edit2 size={13} /> Edit Team
                 </button>
-                <button
+                <button aria-label="Delete"
                   onClick={() => openDeleteModal(team)}
                   className="btn bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 text-xs flex items-center gap-1.5 px-3 py-1.5 font-semibold border border-slate-200 hover:border-rose-200 shadow-sm transition-colors"
                 >
@@ -230,7 +230,7 @@ export default function TeamsPage() {
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
           <div className="card w-full max-w-md p-6 bg-white border-slate-200 shadow-2xl relative space-y-5">
-            <button
+            <button aria-label="Close"
               onClick={() => setShowModal(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1"
             >
@@ -311,7 +311,7 @@ export default function TeamsPage() {
       {showDeleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
           <div className="bg-white border border-slate-200 rounded-3xl p-6 w-full max-w-sm shadow-2xl animate-slide-up text-center relative">
-            <button
+            <button aria-label="Close"
               onClick={() => setShowDeleteModal(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1"
             >

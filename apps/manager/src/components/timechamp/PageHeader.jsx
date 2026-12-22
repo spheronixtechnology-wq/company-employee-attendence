@@ -96,7 +96,7 @@ export default function PageHeader({
           {/* Date Navigator with interactive Picker & Steppers */}
           <div className="flex items-center bg-white border border-slate-200/90 rounded-xl overflow-hidden p-0.5 shadow-sm hover:border-slate-300 transition-all">
             {onPrevDate && (
-              <button
+              <button aria-label="Previous Day"
                 type="button"
                 onClick={onPrevDate}
                 className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
@@ -110,7 +110,7 @@ export default function PageHeader({
             <div className="relative flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold text-slate-700 cursor-pointer group hover:bg-slate-50 rounded-lg transition-colors">
               <Calendar size={13} className="text-violet-600 shrink-0 group-hover:scale-110 transition-transform" />
               <span className="select-none tracking-tight">{formattedDate}</span>
-              <input
+              <input aria-label="Date"
                 type="date"
                 value={isoDateVal}
                 onChange={handleDateInputChange}
@@ -120,7 +120,7 @@ export default function PageHeader({
             </div>
 
             {onNextDate && (
-              <button
+              <button aria-label="Next Day"
                 type="button"
                 onClick={onNextDate}
                 className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"

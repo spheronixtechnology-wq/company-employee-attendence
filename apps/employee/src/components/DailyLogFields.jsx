@@ -239,7 +239,7 @@ export default function DailyLogFields({ form = {}, onChange, errors = {} }) {
                     )}
                   </div>
                   {rawResearchLinks.length > 1 && (
-                    <button
+                    <button aria-label="Remove link"
                       type="button"
                       id={`remove-research-link-btn-${idx}`}
                       onClick={() => handleRemoveResearchLink(idx)}

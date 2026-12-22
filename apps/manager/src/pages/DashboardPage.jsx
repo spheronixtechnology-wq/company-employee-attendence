@@ -208,7 +208,7 @@ export default function DashboardPage() {
         onViewModeChange={setViewMode}
         badgeText={`Active Mode: ${data?.activeAttendanceMethod?.replace('_', ' ').toUpperCase() || 'QR CODE'}`}
         rightActions={
-          <button
+          <button aria-label="Refresh statistics"
             onClick={() => {
               fetchDashboard();
               fetchMembers();
@@ -440,7 +440,7 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-2 border-t border-slate-200 text-xs text-slate-600">
               <div className="flex items-center gap-2">
                 <span>Show</span>
-                <select
+                <select aria-label="Rows per page"
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value));
