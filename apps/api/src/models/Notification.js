@@ -14,6 +14,7 @@ const notificationSchema = new mongoose.Schema(
         'leave_applied',
         'leave_approved',
         'leave_rejected',
+        'leave_cancelled',
         'leave_overridden',
         'attendance_override',
         'daily_log_reminder',

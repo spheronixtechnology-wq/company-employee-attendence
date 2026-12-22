@@ -15,13 +15,18 @@ const MIN_LENGTH = 8;
 const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 
 /** The website a person uses: admins -> admin site, managers -> manager site, others -> employee site. */
+const PORTALS = {
+  admin: { url: 'FRONTEND_ADMIN_URL', local: 'FRONTEND_ADMIN_LOCAL_URL', port: 'http://localhost:3000', live: 'https://admin.spheronixtechnology.in' },
+  manager: { url: 'FRONTEND_MANAGER_URL', local: 'FRONTEND_MANAGER_LOCAL_URL', port: 'http://localhost:3001', live: 'https://manager.spheronixtechnology.in' },
+  employee: { url: 'FRONTEND_EMPLOYEE_URL', local: 'FRONTEND_EMPLOYEE_LOCAL_URL', port: 'https://localhost:3002', live: 'https://employee.spheronixtechnology.in' },
+};
 const portalUrlFor = (role) => {
-  const map = {
-    admin: process.env.FRONTEND_ADMIN_URL || 'https://admin.spheronixtechnology.in',
-    manager: process.env.FRONTEND_MANAGER_URL || 'https://manager.spheronixtechnology.in',
-    employee: process.env.FRONTEND_EMPLOYEE_URL || 'https://employee.spheronixtechnology.in',
-  };
-  return (map[role] || map.employee).replace(/\/+$/, '');
+  const p = PORTALS[role] || PORTALS.employee;
+  // On a developer's computer a link must not open the live website. Staging does not start without
+  // its own addresses (config/staging.js).
+  const isServer = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+  const url = process.env[p.url] || (isServer ? p.live : process.env[p.local] || p.port);
+  return url.replace(/\/+$/, '');
 };
 
 /** Returns a reason the password is too weak, or null when it's fine. */

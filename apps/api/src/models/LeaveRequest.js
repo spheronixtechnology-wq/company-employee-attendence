@@ -38,7 +38,7 @@ const leaveRequestSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'approved', 'rejected'],
+      enum: ['pending', 'approved', 'rejected', 'cancelled'], // cancelled: taken back by the person before a decision
       default: 'pending',
     },
     // Who made the first decision (manager or admin)

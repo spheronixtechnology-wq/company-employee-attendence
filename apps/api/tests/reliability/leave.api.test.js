@@ -48,12 +48,13 @@ describe('Leave that falls in the next year', () => {
   });
 
   test('it is checked against next year\'s days, not what is left of this year', async () => {
-    const used = await apply('2026-12-01', '2026-12-09');
+    at('2026-12-01T10:00:00+05:30');
+    const used = await apply('2026-12-01', '2026-12-11'); // 9 working days
     await approve(used.body.data.request._id); // 1 day left in 2026
     const january = await apply('2027-01-04', '2027-01-06'); // 3 of the 10 days of 2027
     expect(january.status).toBe(200);
     await approve(january.body.data.request._id);
-    const tooLong = await apply('2027-02-01', '2027-02-08'); // 8 more would be 11
+    const tooLong = await apply('2027-02-01', '2027-02-10'); // 8 more working days would be 11
     expect(tooLong.status).toBe(400);
     expect(tooLong.body.message).toMatch(/2027/);
   });

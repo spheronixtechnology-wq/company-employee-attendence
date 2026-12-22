@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: [100, 'Name cannot exceed 100 characters'],
     },
+    firstName: { type: String, trim: true, default: null }, // name holds the full name; see utils/personName.js
     middleName: { type: String, trim: true, default: null },
     lastName: { type: String, trim: true, default: null },
     dob: { type: Date, default: null },

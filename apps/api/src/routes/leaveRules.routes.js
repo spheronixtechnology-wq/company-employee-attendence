@@ -5,6 +5,7 @@ const authenticate = require('../middleware/authenticate');
 const authorize = require('../middleware/authorize');
 
 router.get('/types', authenticate, authorize('admin', 'manager'), c.listTypes);
+router.put('/rules', authenticate, authorize('admin'), c.updateRules);
 router.post('/types', authenticate, authorize('admin'), c.createType);
 router.patch('/types/:id', authenticate, authorize('admin'), c.updateType);
 router.get('/comp-off', authenticate, c.listCompOffs);

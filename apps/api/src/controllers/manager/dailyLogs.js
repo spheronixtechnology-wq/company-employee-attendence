@@ -125,7 +125,7 @@ const getTeamDailyLogs = async (req, res) => {
     });
 
     const teamMembers = await User.find({ _id: { $in: memberIds } })
-      .select('name email designation avatarUrl joinedDate teamId')
+      .select('name email designation avatarUrl joinedDate createdAt teamId')
       .populate('teamId', 'name')
       .lean();
 
@@ -138,7 +138,7 @@ const getTeamDailyLogs = async (req, res) => {
         const submittedIds = new Set(logs.map(l => l.userId._id.toString()));
         for (const member of teamMembers) {
           // If date is before joinedDate, skip
-          if (member.joinedDate && new Date(member.joinedDate) > d) continue;
+          if (new Date(member.joinedDate || member.createdAt || 0) > d) continue;
           if (!submittedIds.has(member._id.toString())) {
             missingMembers.push(member);
           }

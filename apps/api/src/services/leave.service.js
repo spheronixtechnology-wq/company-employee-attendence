@@ -6,8 +6,9 @@ const User = require('../models/User');
 const { writeAuditLog } = require('./audit.service');
 const { createNotification } = require('./notification.service');
 const { leaveFractionFor } = require('./attendanceAbsence.service');
-const { countDaysBetween, getCurrentYear, getTodayDateString } = require('../utils/dateUtils');
+const { getCurrentYear, getTodayDateString } = require('../utils/dateUtils');
 const { AppError } = require('../utils/appError');
+const settings = require('./opsSettings.service');
 
 const { emitToUser } = require('../socket');
 const { tellManagersOf, notifyManagersOf } = require('./liveNotices.service');
@@ -83,6 +84,20 @@ const balanceForYear = async ({ user, type, year, startDate }) => {
   return { allocated: earnedSoFar(type, quota, { year, today: startDate }), used: await approvedDaysIn(userId, type._id, year) };
 };
 
+const addDays = (date, n) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** The days this leave takes. A leave on days off only is refused: nothing needs to be asked for. */
+const leaveDaysFor = async (user, startDate, endDate) => {
+  const { leaveDays } = require('./leaveRules.service');
+  const counted = await leaveDays(user, startDate, endDate);
+  if (!counted.days) throw new AppError(400, startDate === endDate ? 'This day is already a day off, so no leave is needed.' : 'These days are already days off, so no leave is needed.');
+  return counted;
+};
+
 /**
  * Employee applies for leave.
  */
@@ -101,8 +116,12 @@ const applyLeave = async (paramsOrUserId, maybeLeaveData) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(startDate)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(endDate)) || endDate < startDate) {
     throw new AppError(400, 'The leave needs a start and end date, and cannot end before it starts.');
   }
-  const totalDays = countDaysBetween(startDate, endDate);
   const user = await User.findById(userId).populate('teamId');
+  const maxPast = await settings.get('attendance.leaveMaxPastDays');
+  if (startDate < addDays(getTodayDateString('Asia/Kolkata'), -maxPast)) {
+    throw new AppError(400, `Leave can be asked for up to ${maxPast} day(s) back. For older days, please ask HR.`);
+  }
+  const { days: totalDays } = await leaveDaysFor(user, startDate, endDate);
 
   // Check the balance of the year the leave starts in
   const year = Number(startDate.slice(0, 4));
@@ -153,6 +172,24 @@ const applyLeave = async (paramsOrUserId, maybeLeaveData) => {
   await tellManagersOf(user, 'leave:request_created', { leaveId: request._id, userId, userName: user.name, startDate, endDate });
 
   return request;
+};
+
+/** The person takes back a request that nobody has decided yet. No days were taken, so none go back. */
+const cancelLeave = async ({ leaveId, user }) => {
+  const leave = await LeaveRequest.findOneAndUpdate({ _id: leaveId, userId: user._id, status: 'pending' }, { $set: { status: 'cancelled', decidedAt: new Date() } }, { new: true });
+  if (!leave) {
+    if (!(await LeaveRequest.exists({ _id: leaveId, userId: user._id }))) throw new AppError(404, 'Leave request not found.');
+    throw new AppError(409, 'This request was already decided. Ask your manager or HR to change it.');
+  }
+  await writeAuditLog({ action: 'LEAVE_CANCELLED', performedBy: user, targetCollection: 'leave_requests', targetId: leave._id, targetUserId: user._id, metadata: { startDate: leave.startDate, endDate: leave.endDate, totalDays: leave.totalDays } });
+  await notifyManagersOf(user, {
+    type: 'leave_cancelled',
+    title: 'Leave Request Cancelled',
+    message: `${user.name} took back the leave request for ${leave.startDate === leave.endDate ? leave.startDate : `${leave.startDate} to ${leave.endDate}`}.`,
+    relatedId: leave._id,
+  }, { adminsToo: false });
+  await tellManagersOf(user, 'leave:request_cancelled', { leaveId: leave._id, userId: user._id });
+  return leave;
 };
 
 /**
@@ -215,6 +252,7 @@ const overrideLeaveDecision = async ({ leaveId, adminUser, newDecision, override
   const found = await LeaveRequest.findById(leaveId);
   if (!found) throw new AppError(404, 'Leave request not found.');
   const previousStatus = found.status;
+  if (previousStatus === 'cancelled') throw new AppError(400, 'The person took this request back, so there is nothing to decide.');
   if (previousStatus === newDecision) throw new AppError(400, `Leave request is already ${newDecision}.`);
 
   // Changed in one step that only works while the status is still the one read above, so two
@@ -288,4 +326,4 @@ const initializeLeaveBalances = async (userId, currentYear = getCurrentYear()) =
   }
 };
 
-module.exports = { applyLeave, makeLeaveDecision, overrideLeaveDecision, initializeLeaveBalances, syncAttendanceForLeave };
+module.exports = { applyLeave, cancelLeave, makeLeaveDecision, overrideLeaveDecision, initializeLeaveBalances, syncAttendanceForLeave };

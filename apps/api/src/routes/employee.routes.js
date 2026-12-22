@@ -49,6 +49,8 @@ router.post('/daily-log/me', isEmployee, uploadDailyLogDoc, employeeController.s
 router.get('/leave/types', isEmployee, employeeController.getLeaveTypes);
 router.get('/leave/balance', isEmployee, employeeController.getLeaveBalance);
 router.get('/leave/requests/me', isEmployee, employeeController.getMyLeaveRequests);
+router.get('/leave/days', isEmployee, employeeController.getLeaveDays);
+router.post('/leave/:id/cancel', isEmployee, employeeController.cancelMyLeave);
 router.post('/leave/apply', isEmployee, validateBody(body.leave), employeeController.applyForLeave);
 
 // QR Code

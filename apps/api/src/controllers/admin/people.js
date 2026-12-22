@@ -12,6 +12,8 @@ const { getTodayDateString } = require('../../utils/dateUtils');
 const authService = require('../../services/auth.service');
 const { passwordProblem, cancelOpenLinks } = require('../../services/password.service');
 const { escapeRegex } = require('../../utils/text');
+const { nameFields, renameFields } = require('../../utils/personName');
+const { personalHours } = require('../../services/workCalendar.service');
 
 const getEmployees = async (req, res) => {
   try {
@@ -122,7 +124,7 @@ const createUser = async (req, res, next) => {
       email, companyEmail, mobileNumber, phone, currentAddress, 
       emergencyContactName, emergencyContactNumber, emergencyContactRelation,
       department, designation, jobType, dateOfJoining, workLocation, 
-      country, officeBranch, teamShift, teamId, role,
+      country, officeBranch, teamShift, shiftId, teamId, role,
       employeeId, sendInvite
     } = req.body;
     let { password } = req.body;
@@ -168,12 +170,14 @@ const createUser = async (req, res, next) => {
       if (primaryTeamId) assignedTeamIds = [primaryTeamId];
     }
 
+    const hours = await personalHours({ shiftId, teamShift, by: req.user });
+
     const user = new User({
-      name, middleName, lastName, dob, gender,
+      ...nameFields({ name, middleName, lastName }), dob, gender,
       email, companyEmail, phone: finalPhone, currentAddress,
       emergencyContactName, emergencyContactNumber, emergencyContactRelation,
       department, designation, jobType, joinedDate: dateOfJoining,
-      workLocation, country, officeBranch, teamShift,
+      workLocation, country, officeBranch, ...hours,
       passwordHash: password,
       role: role || 'employee',
       teamId: primaryTeamId,
@@ -213,7 +217,7 @@ const updateUser = async (req, res, next) => {
     const user = await User.findById(id).select('+passwordHash');
     if (!user) return badRequest(res, 'User not found.');
 
-    if (name !== undefined) user.name = name;
+    if (name !== undefined && name !== user.name) user.set(renameFields(user, name));
     if (email !== undefined) user.email = email;
     if (role !== undefined) user.role = role;
     

@@ -7,6 +7,7 @@ const OfficeLocation = require('../../models/OfficeLocation');
 const { success, badRequest, forbidden } = require('../../utils/response');
 const { getTodayDateString, finalizeAttendanceCheckout, autoCloseTimeFor } = require('../../utils/dateUtils');
 const { isWithinGeofence } = require('../../utils/haversine');
+const { distanceText } = require('../../utils/text');
 const { enrichAttendanceRecord } = require('../../services/employeeProfile.service');
 const { getClientIp, isIpInAllowedList, maskIp } = require('../../utils/ipUtils');
 const { buildDeviceLabel } = require('../../utils/deviceUtils');
@@ -109,7 +110,7 @@ const checkIn = async (req, res) => {
       }
       
       if (!passedGeofence) {
-        return badRequest(res, `Outside Office Location — nearest office is ${minDistance}m away.`);
+        return badRequest(res, `Outside Office Location — nearest office is ${distanceText(minDistance)} away.`);
       }
     } else {
       // Fallback to legacy GeofenceSetting
@@ -249,7 +250,7 @@ const checkIn = async (req, res) => {
         if (!pairedGeofencePassed) {
           return badRequest(
             res,
-            `Outside Office Location — You are connected to ${targetOfficeName}'s network, but you are outside its physical perimeter (${nearestDistance}m away).`
+            `Outside Office Location — You are connected to ${targetOfficeName}'s network, but you are outside its physical perimeter (${distanceText(nearestDistance)} away).`
           );
         }
         break;
@@ -452,7 +453,7 @@ const checkOut = async (req, res) => {
       if (!geoCheck.inside) {
         return badRequest(
           res,
-          `Outside Office Location — You are connected to ${matchingOffice.officeName}'s network, but you are outside its physical perimeter (${geoCheck.distanceMeters}m away).`
+          `Outside Office Location — You are connected to ${matchingOffice.officeName}'s network, but you are outside its physical perimeter (${distanceText(geoCheck.distanceMeters)} away).`
         );
       }
     } else {
@@ -478,7 +479,7 @@ const checkOut = async (req, res) => {
         }
 
         if (!passedGeofence) {
-          return badRequest(res, `Outside Office Location — nearest office is ${minDistance}m away.`);
+          return badRequest(res, `Outside Office Location — nearest office is ${distanceText(minDistance)} away.`);
         }
       } else {
         // Fallback to legacy GeofenceSetting
@@ -680,7 +681,7 @@ const getMyAttendanceHistory = async (req, res) => {
 
     const normalized = records.map(rec => enrichAttendanceRecord(rec));
 
-    const totalDays = normalized.length;
+    const totalDays = normalized.filter(r => r.checkInTime).length; // days worked, not absences, leave or open requests
     const presentCount = normalized.filter(r => r.status === 'present').length;
     const halfDayCount = normalized.filter(r => r.status === 'half_day').length;
     const totalMinutes = normalized.reduce((acc, r) => acc + (r.actualWorkMinutes || 0), 0);

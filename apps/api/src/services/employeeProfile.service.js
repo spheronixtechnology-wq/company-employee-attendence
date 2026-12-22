@@ -123,7 +123,7 @@ function enrichAttendanceRecord(att) {
 const getEmployeeProfile = async (employeeId, queryParams = {}) => {
   const query = typeof queryParams === 'string' ? { preset: queryParams } : (queryParams || {});
   const member = await User.findById(employeeId)
-    .select('name middleName lastName dob gender email companyEmail phone currentAddress emergencyContactName emergencyContactNumber emergencyContactRelation designation department jobType joinedDate workLocation country officeBranch teamShift avatarUrl teamId role isActive employeeId createdAt registeredDevice')
+    .select('name firstName middleName lastName dob gender email companyEmail phone currentAddress emergencyContactName emergencyContactNumber emergencyContactRelation designation department jobType joinedDate workLocation country officeBranch teamShift avatarUrl teamId role isActive employeeId createdAt registeredDevice')
     .populate('teamId', 'name description')
     .lean();
 
@@ -416,7 +416,8 @@ const getEmployeeProfile = async (employeeId, queryParams = {}) => {
     member: {
       _id: member._id,
       employeeId: member.employeeId || null,
-      name: member.name,
+      name: member.firstName || member.name, // older phone apps join the three parts
+      fullName: member.name,
       middleName: member.middleName,
       lastName: member.lastName,
       email: member.email,

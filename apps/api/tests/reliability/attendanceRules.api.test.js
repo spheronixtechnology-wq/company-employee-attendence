@@ -142,6 +142,7 @@ describe('Requests and the records they leave', () => {
   });
 
   test('starting approved overtime twice at the same moment starts one session', async () => {
+    at(ist(DAY, '19:00'));
     const make = () => Overtime.create({ userId: c.employeeA._id, date: DAY, requestedStartTime: ist(DAY, '19:00'), requestedEndTime: ist(DAY, '21:00'), expectedDurationMinutes: 120, reason: 'Release', status: 'permission_approved', permissionStatus: 'approved' });
     const [a, b] = [await make(), await make()];
     const results = await Promise.all([me().post(`/api/employee/overtime/${a._id}/start`), me().post(`/api/employee/overtime/${b._id}/start`)]);

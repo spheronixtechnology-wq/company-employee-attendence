@@ -3,16 +3,37 @@ const { managesEmployee } = require('../services/teamAccess.service');
 const CompOffGrant = require('../models/CompOffGrant');
 const User = require('../models/User');
 const rules = require('../services/leaveRules.service');
+const settings = require('../services/opsSettings.service');
 const { isPaidType } = require('../services/payroll.service');
 const { writeAuditLog } = require('../services/audit.service');
 const { getClientIp } = require('../utils/ipUtils');
 const { success, badRequest, notFound, forbidden, error } = require('../utils/response');
 
+const RULES = { countsDaysOff: 'attendance.leaveCountsDaysOff', maxPastDays: 'attendance.leaveMaxPastDays' };
+const leaveRuleSettings = async () => {
+  const all = await settings.getAll();
+  return Object.fromEntries(Object.entries(RULES).map(([k, key]) => [k, all[key]]));
+};
+
+/** PUT /api/leave-rules/rules  { countsDaysOff?, maxPastDays? }. For new requests; decided ones keep their days. */
+const updateRules = async (req, res, next) => {
+  try {
+    const changes = {};
+    if (req.body?.countsDaysOff !== undefined) changes[RULES.countsDaysOff] = req.body.countsDaysOff === true;
+    if (req.body?.maxPastDays !== undefined) changes[RULES.maxPastDays] = Number(req.body.maxPastDays);
+    const result = await settings.setMany(changes, { user: req.user, reason: 'Changed on the Leave rules screen', ipAddress: getClientIp(req) });
+    return success(res, result.changed.length ? 'Leave rules saved' : 'Nothing changed', { rules: await leaveRuleSettings() });
+  } catch (err) {
+    if (err.name === 'SettingsError') return error(res, err.message, err.status || 400);
+    return next(err);
+  }
+};
+
 /** GET /api/leave-rules/types — every leave type with its rules. */
 const listTypes = async (req, res, next) => {
   try {
     const types = await LeaveType.find().sort({ code: 1 }).lean();
-    return success(res, 'Leave types', { types: types.map((t) => ({ ...t, paid: isPaidType(t) })), canEdit: req.user.role === 'admin' });
+    return success(res, 'Leave types', { types: types.map((t) => ({ ...t, paid: isPaidType(t) })), rules: await leaveRuleSettings(), canEdit: req.user.role === 'admin' });
   } catch (err) {
     next(err);
   }
@@ -137,4 +158,4 @@ const listCompOffs = async (req, res, next) => {
   }
 };
 
-module.exports = { listTypes, updateType, createType, grantCompOff, listCompOffs };
+module.exports = { updateRules, listTypes, updateType, createType, grantCompOff, listCompOffs };

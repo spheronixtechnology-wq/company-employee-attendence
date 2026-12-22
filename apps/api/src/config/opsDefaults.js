@@ -204,6 +204,10 @@ const DEFINITIONS = [
   def('attendance.officeEnd', 'attendance', 'Office end time (used for overtime and early-leaving). Empty means not set.', null, v.timeOrNull),
   def('attendance.workingDays', 'attendance', 'Days people are expected at work (0 = Sunday ... 6 = Saturday). Absences are only marked on these days. A shift can override this per team.', [1, 2, 3, 4, 5], v.workingDays),
 
+  def('attendance.leaveCountsDaysOff', 'attendance', 'Count weekends and holidays inside a leave as leave days. Off: only working days are taken from the balance, the same way payroll counts them.', false, v.bool),
+  def('attendance.leaveMaxPastDays', 'attendance', 'How many days back someone may apply for leave.', 7, v.int(0, 365)),
+  def('attendance.overtimeEarlyMinutes', 'attendance', 'How many minutes before the approved time overtime may be started.', 15, v.int(0, 240)),
+
   // ── Plan rules ──────────────────────────────────────────────────────────────
   def('plan.minTasks', 'plan', 'Fewest tasks allowed in a daily plan.', 3, v.int(1, 20)),
   def('plan.maxTasks', 'plan', 'Most tasks allowed in a daily plan.', 6, v.int(1, 20)),

@@ -37,11 +37,11 @@ const load = {
     })),
   overtime: async (scope) =>
     (await Overtime.find({ ...scope, status: 'permission_pending' }).sort({ createdAt: 1 }).limit(PER_KIND).lean()).map((r) => ({
-      ...r, title: 'Permission for overtime', from: r.date, to: r.date, minutes: r.expectedDurationMinutes, askedAt: r.createdAt,
+      ...r, title: 'Permission for overtime', from: r.date, to: r.date, minutes: r.expectedDurationMinutes, startAt: r.requestedStartTime, endAt: r.requestedEndTime, askedAt: r.createdAt,
     })),
   overtime_work: async (scope) =>
     (await Overtime.find({ ...scope, status: 'work_verification_pending' }).sort({ workSubmittedAt: 1 }).limit(PER_KIND).lean()).map((r) => ({
-      ...r, title: 'Overtime worked', from: r.date, to: r.date, minutes: r.recordedMinutes, reason: r.workDetails, askedAt: r.workSubmittedAt || r.updatedAt,
+      ...r, title: 'Overtime worked', from: r.date, to: r.date, minutes: r.recordedMinutes, startAt: r.actualStartTime, endAt: r.actualEndTime, reason: r.workDetails, askedAt: r.workSubmittedAt || r.updatedAt,
     })),
   // A closed day can only be reopened on the day itself, before 6:30 PM.
   reactivation: async (scope) =>
@@ -111,6 +111,8 @@ const waitingFor = async (user) => {
         to: i.to,
         days: i.days ?? null,
         minutes: i.minutes ?? null,
+        startAt: i.startAt || null, // overtime: the time asked for, or really worked
+        endAt: i.endAt || null,
         askedAt: i.askedAt || null,
         alsoAway: i.alsoAway || [],
         // Overtime is decided by the team's manager; admins can see that it waits.

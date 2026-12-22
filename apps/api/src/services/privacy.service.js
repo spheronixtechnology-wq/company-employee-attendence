@@ -50,7 +50,7 @@ const exportFor = async (userId) => {
   const clean = '-_id -__v -userId';
   const [profile, attendance, leave, balances, overtime, logs, manual, devices, deviceRequests, alerts, requests, notices, plans, scores, onboarding] = await Promise.all([
     User.findById(userId)
-      .select('name middleName lastName dob gender email companyEmail phone currentAddress emergencyContactName emergencyContactNumber emergencyContactRelation employeeId role designation department jobType workLocation country officeBranch joinedDate isActive createdAt teamId reportingManager -_id')
+      .select('name firstName middleName lastName dob gender email companyEmail phone currentAddress emergencyContactName emergencyContactNumber emergencyContactRelation employeeId role designation department jobType workLocation country officeBranch joinedDate isActive createdAt teamId reportingManager -_id')
       .populate('teamId', 'name -_id')
       .populate('reportingManager', 'name -_id')
       .lean(),

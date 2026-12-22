@@ -4,6 +4,7 @@ const LeaveType = require('../../models/LeaveType');
 const { success, badRequest } = require('../../utils/response');
 const { getCurrentYear } = require('../../utils/dateUtils');
 const leaveService = require('../../services/leave.service');
+const { leaveDays } = require('../../services/leaveRules.service');
 const oneAtATime = require('../../middleware/oneAtATime');
 
 const getLeaveTypes = async (req, res) => {
@@ -55,7 +56,29 @@ const applyForLeave = async (req, res, next) => {
   }
 };
 
+/** GET /employee/leave/days?startDate=&endDate=  How many days this leave would take, before asking. */
+const getLeaveDays = async (req, res, next) => {
+  try {
+    const { startDate, endDate } = req.query;
+    if (![startDate, endDate].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && !Number.isNaN(Date.parse(d))) || endDate < startDate) return badRequest(res, 'Give a start and an end date.');
+    return success(res, 'Leave days', await leaveDays(req.user, startDate, endDate));
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const cancelMyLeave = async (req, res, next) => {
+  try {
+    const request = await leaveService.cancelLeave({ leaveId: req.params.id, user: req.user });
+    return success(res, 'Leave request cancelled', { request });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
+  getLeaveDays,
+  cancelMyLeave,
   getLeaveTypes,
   getLeaveBalance,
   getMyLeaveRequests,

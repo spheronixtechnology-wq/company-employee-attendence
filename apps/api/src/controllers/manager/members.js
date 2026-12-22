@@ -9,6 +9,8 @@ const { getClientIp } = require('../../utils/ipUtils');
 const { success, badRequest, forbidden, notFound } = require('../../utils/response');
 const { getTodayDateString } = require('../../utils/dateUtils');
 const { verifyManagerMemberAuthority } = require('./shared');
+const { nameFields } = require('../../utils/personName');
+const { personalHours } = require('../../services/workCalendar.service');
 
 /**
  * GET /manager/team/members
@@ -82,13 +84,13 @@ const createTeamMember = async (req, res) => {
       email, companyEmail, mobileNumber, currentAddress, 
       emergencyContactName, emergencyContactNumber, emergencyContactRelation,
       department, designation, jobType, dateOfJoining, workLocation, 
-      country, officeBranch, teamShift, teamId, password
+      country, officeBranch, teamShift, shiftId, teamId, password
     } = req.body;
 
     if (!name || !lastName || !email || !mobileNumber || !currentAddress || 
         !emergencyContactName || !emergencyContactNumber || !emergencyContactRelation ||
         !department || !designation || !jobType || !dateOfJoining || 
-        !workLocation || !country || !officeBranch || !teamShift || !password) {
+        !workLocation || !country || !officeBranch || !password) {
       return badRequest(res, 'Missing required fields.');
     }
 
@@ -117,12 +119,14 @@ const createTeamMember = async (req, res) => {
       }
     }
 
+    const hours = await personalHours({ shiftId, teamShift, by: req.user });
+
     const user = new User({
-      name, middleName, lastName, dob, gender,
+      ...nameFields({ name, middleName, lastName }), dob, gender,
       email, companyEmail, phone: mobileNumber, currentAddress,
       emergencyContactName, emergencyContactNumber, emergencyContactRelation,
       department, designation, jobType, joinedDate: dateOfJoining,
-      workLocation, country, officeBranch, teamShift,
+      workLocation, country, officeBranch, ...hours,
       passwordHash: password,
       role: 'employee',
       teamId: assignedTeamId,
@@ -133,6 +137,7 @@ const createTeamMember = async (req, res) => {
     await user.save();
     return success(res, 'Team member created successfully', { user: user.toSafeObject() });
   } catch (error) {
+    if (error.statusCode && error.statusCode < 500) return res.status(error.statusCode).json({ success: false, message: error.message });
     console.error('createTeamMember error:', error);
     return badRequest(res, 'Failed to create team member');
   }

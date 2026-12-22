@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Overtime = require('../models/Overtime');
 const { success, created, badRequest, notFound, forbidden, error } = require('../utils/response');
 const { emitToUser } = require('../socket');
+const settings = require('../services/opsSettings.service');
 const { createNotification } = require('../services/notification.service');
 const { tellManagersOf, notifyManagersOf } = require('../services/liveNotices.service');
 const { getManagedMemberIds, managesEmployee } = require('../services/teamAccess.service');
@@ -13,6 +14,13 @@ const formatMinutesToHours = (mins) => {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return `${h}h ${m.toString().padStart(2, '0')}m`;
+};
+
+const IST = { timeZone: 'Asia/Kolkata' };
+/** '22 Dec, 18:30 to 20:30' */
+const slotText = ({ requestedStartTime, requestedEndTime }) => {
+  const time = (d) => new Date(d).toLocaleTimeString('en-GB', { ...IST, hour: '2-digit', minute: '2-digit' });
+  return `${new Date(requestedStartTime).toLocaleDateString('en-GB', { ...IST, day: 'numeric', month: 'short' })}, ${time(requestedStartTime)} to ${time(requestedEndTime)}`;
 };
 
 // ── Employee Controllers ──────────────────────────────────────────────────────
@@ -182,6 +190,16 @@ const startOvertimeSession = async (req, res) => {
         res,
         `Cannot start overtime. Current status is '${session.status.replace('_', ' ')}'. Overtime permission must be approved by your manager first.`
       );
+    }
+
+    // The permission is for one time slot, so time outside it is never counted by accident.
+    const early = await settings.get('attendance.overtimeEarlyMinutes');
+    const now = Date.now();
+    if (now < new Date(session.requestedStartTime).getTime() - early * 60000) {
+      return badRequest(res, `Your overtime is approved for ${slotText(session)}. You can start it ${early ? `from ${early} minutes before` : 'at that time'}.`);
+    }
+    if (now > new Date(session.requestedEndTime).getTime()) {
+      return badRequest(res, `This permission was for ${slotText(session)} and that time is over. Please ask for a new one.`);
     }
 
     // Check if there is already another in-progress OT session
@@ -421,7 +439,7 @@ const handlePermissionDecision = async (req, res) => {
       return badRequest(res, "Action must be either 'approve' or 'reject'.");
     }
 
-    const session = await Overtime.findById(id).populate('userId', 'name email');
+    const session = await Overtime.findById(id).populate('userId', 'name email teamId');
     if (!session) {
       return notFound(res, 'Overtime request not found.');
     }
@@ -430,10 +448,7 @@ const handlePermissionDecision = async (req, res) => {
     }
 
     if (session.status !== 'permission_pending') {
-      return badRequest(
-        res,
-        `Cannot decide on this request. Current status is already '${session.status.replace('_', ' ')}'.`
-      );
+      return badRequest(res, 'Someone has already decided this request.');
     }
 
     session.permissionDecisionBy = req.user._id;
@@ -449,6 +464,7 @@ const handlePermissionDecision = async (req, res) => {
     }
 
     await session.save();
+    await tellManagersOf(session.userId, 'overtime:resolved', { overtimeId: session._id });
 
     // Notify employee
     try {
@@ -492,7 +508,7 @@ const handleWorkVerificationDecision = async (req, res) => {
       return badRequest(res, "Action must be either 'approve' or 'reject'.");
     }
 
-    const session = await Overtime.findById(id).populate('userId', 'name email');
+    const session = await Overtime.findById(id).populate('userId', 'name email teamId');
     if (!session) {
       return notFound(res, 'Overtime session not found.');
     }
@@ -501,10 +517,7 @@ const handleWorkVerificationDecision = async (req, res) => {
     }
 
     if (session.status !== 'work_verification_pending') {
-      return badRequest(
-        res,
-        `Cannot verify work. Current status is '${session.status.replace('_', ' ')}' (expected 'work verification pending').`
-      );
+      return badRequest(res, session.status.startsWith('completed_') ? 'Someone has already decided this request.' : 'The work of this overtime is not submitted yet.');
     }
 
     session.workVerifiedBy = req.user._id;
@@ -534,6 +547,7 @@ const handleWorkVerificationDecision = async (req, res) => {
     }
 
     await session.save();
+    await tellManagersOf(session.userId, 'overtime:resolved', { overtimeId: session._id });
 
     // Notify employee
     if (session.userId) {

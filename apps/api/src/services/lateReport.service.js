@@ -51,7 +51,9 @@ const buildLateReport = async ({ from, to, teamIds }) => {
       };
     })
     .sort((a, b) => b.lateDays - a.lateDays || b.totalMinutes - a.totalMinutes || a.name.localeCompare(b.name));
-  return { from, to, checked: users.length, people };
+  // Nobody can be late without a start time, so say who was not checked instead of "nobody was late".
+  const noStartTime = [...byPerson.values()].filter((p) => !p.rule.startTime).length;
+  return { from, to, checked: users.length, noStartTime, people };
 };
 
 /** A cell for a CSV file. Text that a spreadsheet would run as a formula is made plain text. */

@@ -166,7 +166,8 @@ const seedRealTeam = async ({ User, Team, Attendance, getTodayDateString }) => {
   await seed();
 
   require('../server');
-  console.log(`
+  // Written past console.log on purpose: the log filter would hide the sample addresses.
+  process.stdout.write(`
 Sample accounts (password for all: ${PASSWORD})
   admin@test.local       Admin portal     http://localhost:3000
   manager@test.local     Manager portal   http://localhost:3001   (asks to set up an authenticator app)

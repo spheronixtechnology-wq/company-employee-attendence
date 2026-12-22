@@ -7,7 +7,11 @@ const User = require('../models/User');
 const { writeAuditLog } = require('./audit.service');
 const { createNotification } = require('./notification.service');
 const { isNonWorkingDay } = require('../config/holidays');
-const { rulesForUser } = require('./workCalendar.service');
+const calendar = require('./workCalendar.service');
+const settings = require('./opsSettings.service');
+const { AppError } = require('../utils/appError');
+
+const { rulesForUser } = calendar;
 const { getBusinessDateString } = require('../utils/dateUtils');
 
 /**
@@ -48,6 +52,24 @@ const approvedDaysIn = async (userId, leaveTypeId, year) => {
     .select('totalDays')
     .lean();
   return leaves.reduce((sum, l) => sum + (l.totalDays || 0), 0);
+};
+
+const MAX_LEAVE_DAYS = 366;
+
+/**
+ * How many days a leave takes from the balance. Weekends of the person's own shift and holidays
+ * are free, unless the company counts them (setting attendance.leaveCountsDaysOff). Payroll skips
+ * the same days, so both always agree by default.
+ */
+const leaveDays = async (user, startDate, endDate) => {
+  const rules = (await calendar.rulesForUsers([user])).get(String(user._id));
+  const all = [];
+  for (let d = new Date(`${startDate}T00:00:00Z`); all.length <= MAX_LEAVE_DAYS && d.toISOString().slice(0, 10) <= endDate; d.setUTCDate(d.getUTCDate() + 1)) all.push(d.toISOString().slice(0, 10));
+  if (all.length > MAX_LEAVE_DAYS) throw new AppError(400, 'One request can be for one year at most.');
+  const daysOff = all.filter((d) => !calendar.isWorkingDayFor(d, rules));
+  const countsDaysOff = await settings.get('attendance.leaveCountsDaysOff');
+  const working = all.length - daysOff.length;
+  return { days: working && countsDaysOff ? all.length : working, daysOff, countsDaysOff };
 };
 
 /** Starting values for a brand-new balance row (used by initializeLeaveBalances). */
@@ -145,4 +167,4 @@ const expireCompOffs = async ({ today = getBusinessDateString() } = {}) => {
   return { grants: due.length, removed };
 };
 
-module.exports = { earnedSoFar, carryFrom, approvedDaysIn, openingBalance, recalcAccruals, grantCompOff, expireCompOffs, roundHalf };
+module.exports = { earnedSoFar, carryFrom, approvedDaysIn, openingBalance, leaveDays, recalcAccruals, grantCompOff, expireCompOffs, roundHalf };

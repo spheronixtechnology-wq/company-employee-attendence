@@ -1,8 +1,11 @@
+const mongoose = require('mongoose');
 const Holiday = require('../models/Holiday');
 const Shift = require('../models/Shift');
 const User = require('../models/User');
 const Team = require('../models/Team');
 const settings = require('./opsSettings.service');
+const { can } = require('./managerPermission.service');
+const { AppError } = require('../utils/appError');
 const { setCalendarData, isNonWorkingDay, registry } = require('../config/holidays');
 const catalog = require('../data/indiaHolidays');
 
@@ -97,6 +100,19 @@ const rulesForUser = async (userId) => {
   return (await rulesForUsers([u])).get(String(u._id));
 };
 
+/**
+ * The hours chosen for a new person. An existing shift becomes their own shift; without one they
+ * follow their team, then the company. Choosing one needs the same right as changing hours.
+ * `teamShift` is only a label, kept for the HR connector.
+ */
+const personalHours = async ({ shiftId, teamShift, by }) => {
+  if (!shiftId) return { shiftId: null, teamShift: String(teamShift || '').trim() || null };
+  if (!(await can(by, 'canManageCalendar'))) throw new AppError(403, 'You need the "Edit holidays and hours" permission to choose a shift. Leave it on "Same as the team".');
+  const shift = mongoose.isValidObjectId(shiftId) ? await Shift.findOne({ _id: shiftId, isActive: true }).lean() : null;
+  if (!shift) throw new AppError(400, 'This shift does not exist any more. Choose another one.');
+  return { shiftId: shift._id, teamShift: `${shift.name} (${shift.startTime} - ${shift.endTime})` };
+};
+
 /** Is this date a working day for this set of rules? */
 const isWorkingDayFor = (date, rules) => !isNonWorkingDay(date, { workingDays: rules?.workingDays || registry.workingDays }).isNonWorkingDay;
 
@@ -113,4 +129,4 @@ const minutesLate = (checkInHHMM, rules) => {
   return late > 0 ? late : 0;
 };
 
-module.exports = { start, refresh, seedCatalogIfEmpty, companyHours, rulesForUsers, rulesForUser, isWorkingDayFor, minutesLate, toMinutes, catalog };
+module.exports = { start, refresh, seedCatalogIfEmpty, companyHours, rulesForUsers, rulesForUser, personalHours, isWorkingDayFor, minutesLate, toMinutes, catalog };
