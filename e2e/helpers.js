@@ -1,3 +1,6 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { expect } = require('@playwright/test');
 const { generateTOTP } = require('../apps/api/src/utils/mfaUtils');
 
@@ -19,14 +22,19 @@ const submitLogin = async (page, app, email, password = PASSWORD) => {
 
 // A code signs a person in only once, so each login here needs a code nobody used yet. The server accepts
 // the previous, current and next one; when all three are used, wait for the next half minute.
-const usedCodes = new Set();
+// Used codes are kept in a file, because Playwright starts a new process after a failed test.
+const USED_CODES = path.join(os.tmpdir(), 'attendance-e2e-used-codes');
+const HALF_MINUTE = 30000;
 const freshCode = async (email, secret = MFA_SECRET) => {
   for (;;) {
     const now = Date.now();
-    for (const at of [now - 30000, now, now + 30000]) {
-      const key = `${email}:${Math.floor(at / 30000)}`;
-      if (!usedCodes.has(key)) {
-        usedCodes.add(key);
+    const used = fs.existsSync(USED_CODES) ? fs.readFileSync(USED_CODES, 'utf8').split('\n') : [];
+    // The previous code stops working at the next half minute, so leave it when that is close.
+    const previous = HALF_MINUTE - (now % HALF_MINUTE) > 5000 ? [now - HALF_MINUTE] : [];
+    for (const at of [...previous, now, now + HALF_MINUTE]) {
+      const key = `${email}:${Math.floor(at / HALF_MINUTE)}`;
+      if (!used.includes(key)) {
+        fs.appendFileSync(USED_CODES, `${key}\n`);
         return generateTOTP(secret, 30, at);
       }
     }

@@ -162,7 +162,7 @@ export default function AnalyticsPage() {
             <Figure label="Worked elsewhere" value={`${now.remote} days`} now={now.remote} before={old?.remote} unit=" days" />
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Card title="Attendance and late arrivals" note="Share of working days, month by month">
               <ul className="mb-2 flex gap-5 text-sm text-slate-700">
                 <li className="flex items-center gap-2"><span className="h-0.5 w-5" style={{ background: BLUE }} aria-hidden="true" /> Present</li>
@@ -204,7 +204,7 @@ export default function AnalyticsPage() {
             </div>
           </details>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Card title="When people come late" note={`Number of late arrivals in ${monthName(month, 'long')}, by day and hour of check-in`}><LateTimes cells={data.lateTimes} /></Card>
             <Card title="Teams" note={monthName(month, 'long')}>
               <div className="overflow-x-auto">

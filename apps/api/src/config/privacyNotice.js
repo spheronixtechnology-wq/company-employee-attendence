@@ -19,6 +19,7 @@ const buildNotice = ({ company, contact, locationRetentionDays }) => ({
         'When you check in or out, your position is compared with the office and saved with that day.',
         'While you are checked in, the phone app follows your position to notice when you leave the office, and sends it to the server about once a minute. These positions are not saved. If you leave, you are checked out automatically and only your distance from the office is saved.',
         'The phone app stops using your location when you check out.',
+        'On days when you are approved to work from home or on duty, the website checks you in without asking for or saving your position.',
       ],
     },
     {
@@ -32,7 +33,8 @@ const buildNotice = ({ company, contact, locationRetentionDays }) => ({
     {
       title: 'Work records',
       points: [
-        'Attendance, breaks, leave, overtime and daily logs are kept to run attendance and pay.',
+        'Attendance, breaks, leave, requests to work elsewhere, overtime and daily logs are kept to run attendance and pay.',
+        'It is saved when you open or confirm a company announcement.',
         'If your team uses the Ops Portal, your daily plan is compared with company tools such as Jira and GitHub, and a score is worked out from it.',
       ],
     },

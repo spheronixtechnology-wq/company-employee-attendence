@@ -52,9 +52,26 @@ node src/scripts/attendance_unique_index.js --apply --backup-done --confirm-db=<
   add `--keep=<id>,<id>`.
 - To undo it: `node src/scripts/attendance_unique_index.js --rollback --confirm-db=<database name>`.
 
+## 4b. Complete the names, and look at old leave
+
+People added before this version show without their last name. Look first, then apply:
+
+```bash
+node src/scripts/full_names.js
+node src/scripts/full_names.js --apply --backup-done --confirm-db=<database name>
+```
+
+Undo with `--rollback --confirm-db=<database name>`.
+
+Leave used to take weekends and holidays from the balance. This lists such leave and changes nothing. HR decides:
+
+```bash
+node src/scripts/leave_days_report.js --year=2026
+```
+
 ## 5. Check
 
-1. `/health` answers and shows the new version.
+1. `/health` answers and shows the new version. `/health/ready` answers "Ready", which means that the database works too.
 2. An admin signs in, sets up the authenticator and reaches the dashboard.
 3. A manager without the permission sees the check-in settings as read-only.
 4. An employee checks in and out.

@@ -32,10 +32,11 @@ test('an announcement reaches the employee, who confirms it, and the admin sees 
   });
 });
 
+// New Employee, because the check-in test has checked Second Employee in at the office already.
 test('work from home: ask, approve, check in without the office, daily log, check out', async ({ browser }) => {
   test.skip([0, 6].includes(new Date(Date.now() + 330 * 60000).getUTCDay()), 'On a weekend there is nothing to ask for');
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-  await as(browser, 'employee', 'employee2@test.local', async (page) => {
+  await as(browser, 'employee', 'new.employee@test.local', async (page) => {
     await page.goto(`${URLS.employee}/remote-work`);
     await page.getByLabel('First day').fill(today);
     await page.getByLabel('Reason').fill('Plumber at home');
@@ -49,7 +50,7 @@ test('work from home: ask, approve, check in without the office, daily log, chec
     await page.getByRole('listitem').filter({ hasText: 'Plumber at home' }).getByRole('button', { name: 'Approve' }).click();
     await expect(page.getByText('1 request approved.')).toBeVisible();
   });
-  await as(browser, 'employee', 'employee2@test.local', async (page) => {
+  await as(browser, 'employee', 'new.employee@test.local', async (page) => {
     const box = page.getByRole('region', { name: 'Working elsewhere today' });
     await box.getByRole('button', { name: 'Check in' }).click();
     await expect(box.getByText('You are checked in.')).toBeVisible();

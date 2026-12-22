@@ -52,11 +52,12 @@ export default function PrivacyAdminPage() {
   const [busy, setBusy] = useState(false);
   const saved = data?.settings;
 
-  useEffect(() => {
-    if (!saved) return;
-    setContact(saved.contact);
-    setDays(saved.locationRetentionDays ? String(saved.locationRetentionDays) : '');
-  }, [saved]);
+  // Only when the saved values change: answering a request loads the page data again, and that must not
+  // clear what someone is typing here.
+  const savedContact = saved?.contact;
+  const savedDays = saved?.locationRetentionDays;
+  useEffect(() => setContact(savedContact || ''), [savedContact]);
+  useEffect(() => setDays(savedDays ? String(savedDays) : ''), [savedDays]);
 
   const save = async (e) => {
     e.preventDefault();

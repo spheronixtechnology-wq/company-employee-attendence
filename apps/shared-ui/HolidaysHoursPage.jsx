@@ -161,9 +161,13 @@ function HoursTab() {
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Only when the saved hours change, so adding a shift does not clear hours that are not saved yet.
+  const savedHours = data?.hours && JSON.stringify(data.hours);
   useEffect(() => {
-    if (data?.hours) setHours({ ...data.hours, startTime: data.hours.startTime || '', endTime: data.hours.endTime || '' });
-  }, [data]);
+    if (!savedHours) return;
+    const saved = JSON.parse(savedHours);
+    setHours({ ...saved, startTime: saved.startTime || '', endTime: saved.endTime || '' });
+  }, [savedHours]);
 
   const act = async (fn) => {
     setBusy(true);

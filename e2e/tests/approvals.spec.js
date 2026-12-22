@@ -47,12 +47,14 @@ test('an employee reads the notice, asks HR something and gets an answer', async
   await as(browser, 'admin', 'admin@test.local', async (page) => {
     await page.goto(`${URLS.admin}/privacy`);
     await expect(page.getByText('My phone number is wrong')).toBeVisible();
+    await page.getByLabel(/Remove positions/).fill('90');
     await page.getByLabel('Your answer').fill('Corrected');
     await page.getByRole('button', { name: 'Mark as done' }).click();
     await expect(page.getByText('Answer sent.')).toBeVisible();
+    await expect(page.getByText('None right now.')).toBeVisible();
+    await expect(page.getByLabel(/Remove positions/)).toHaveValue('90'); // answering keeps what is not saved yet
 
     // Removing positions asks first, and nothing is saved when the answer is no.
-    await page.getByLabel(/Remove positions/).fill('90');
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await page.reload();

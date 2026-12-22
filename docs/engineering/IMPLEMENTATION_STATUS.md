@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 22 December 2026. Milestones 1, 2 and parts of 3, 4 and 5 are committed on the branch
+Updated 22 December 2026. The work on all six milestones so far is committed on the branch
 `engineering/spheronix-complete-improvement`. Nothing has been pushed or deployed.
 
 ## Milestones
@@ -11,8 +11,30 @@ Updated 22 December 2026. Milestones 1, 2 and parts of 3, 4 and 5 are committed 
 | 2 | Privacy and attendance reliability | PARTIALLY COMPLETED | Everything planned is built. A lawyer must still review it |
 | 3 | Architecture and major upgrades | PARTIALLY COMPLETED | Mongoose 9 is ready on its own branch and waits for a test with real MongoDB. `@simplewebauthn` 14, large screens in the websites and the phone app |
 | 4 | Core HR features | COMPLETED | Waiting for your review |
-| 5 | Product experience | PARTIALLY COMPLETED | One design for all portals, dark mode, Hindi and other languages, a full accessibility check |
-| 6 | Production validation | NOT STARTED | Needs a staging server and your approval |
+| 5 | Product experience | PARTIALLY COMPLETED | Dark mode, Hindi and Telugu. The phone app does not show announcements or work from home yet |
+| 6 | Production validation | PARTIALLY COMPLETED | The tools and the rollback test are done. Staging, a real phone, real MongoDB and a restore of a real backup are left. See `PRODUCTION_CHECKLIST.md` |
+
+## Manual test and phases 5 and 6 (22 December, afternoon)
+
+A manual test of phases 1 to 5 found 40 problems. All are fixed, and the failed steps were repeated in a browser.
+
+| Item | Milestone | Tested by |
+|---|---|---|
+| Leave takes working days only, like payroll. Weekends and holidays can be counted with a switch. Leave up to 7 days back, adjustable. Both on **Holidays & Hours → Leave rules** | 4 | 11 API tests, 1 browser test |
+| Cancel a waiting leave request, and read why one was rejected | 4 | API and browser tests |
+| The shift chosen for a new person is a real one. Full names everywhere. The HR connector still gets the first name in `name` | 4 | 10 API tests, 1 browser test |
+| Overtime starts from 15 minutes before the approved time (setting `attendance.overtimeEarlyMinutes`) | 4 | 5 API tests |
+| One menu for all three websites, which shows every page on a laptop. Logout is in the menu under the name | 5 | 1 browser test |
+| Text colours, field names and icon names. The axe tool found 274 places with too little contrast on 64 pages; now none are known | 5 | axe on every page |
+| Work from home and on duty: ask, approve, check in without the office on approved days. No location is asked for or saved | 5 | 15 API tests, 1 browser test |
+| Announcements for everyone or some teams, with read receipts and confirmations | 5 | 4 API tests, 1 browser test |
+| HR analytics: attendance, late arrivals, leave, overtime, late times, teams and people | 5 | 3 API tests, 1 browser test |
+| The employee website can be installed and has a page for no internet. Nothing personal is kept on the phone | 5 | Checked in Chrome |
+| `/health/ready`, `production_check.js`, `compare_databases.js`, `full_names.js`, `leave_days_report.js` | 6 | 9 tests |
+| Rollback: the version on `main` started on data written by this version and answered, then this version started again | 6 | A script, on the stand-in database |
+
+**Known limit:** the app checks everyone out at 6:30 pm, whatever their shift. For a shift that ends later, work after that
+counts only as overtime. The shift screen says so. Changing it affects pay, so it needs a decision.
 
 ## Built on 22 December
 
@@ -65,9 +87,10 @@ features. **Run `npm test` in `apps/api` and `npm test` in `e2e` on a computer w
 
 | Check | Result |
 |---|---|
-| API tests | 616 of 646 passed. The other 30 also failed before today's features. 28 need MongoDB features that the stand-in lacks, 1 is a double-click test it cannot pass, and 1 (absence engine) fails there on the original code too |
+| API tests | 681 of 701 passed (before the afternoon: 616 of 646). Of the other 20, 18 need MongoDB features that the stand-in lacks, 1 is a double-click test that passed when run again, and 1 (absence engine) fails there on the original code too |
 | Tests of two people acting at the same moment | Not proven: the stand-in does not guarantee it. Two of them pass in some runs and fail in others |
-| Browser tests | 17 of 19 passed, one of them only when run by itself. The release test and the recovery-code test need real MongoDB |
+| Browser tests | 23 of 24 passed. The release test needs real MongoDB |
+| Colours, field names and phone width | Every page of the three websites and the sign-in pages, with axe and at 390 px. No known faults |
 | Phone app | Test scripts passed and the Android code bundle builds. The app was not run on a phone |
 | Lint, shared screens in sync, three website builds | Passed |
 | Known faults in website packages | None (`npm audit`) |
@@ -80,11 +103,13 @@ Not tested: a real phone, real Nginx, Render or AWS, staging, and more than one 
 2. Should the office QR display get its own login (R-04)?
 3. Which hosting is live today, Render or AWS? The documents describe both.
 4. Approve the attendance step on the live database, after a backup.
-
-5. Ask a lawyer the questions in `PRIVACY_AND_DPDP_READINESS.md`, then set the period for positions.
+5. Shifts that end after 6:30 pm: should the day stay open until the shift ends?
+6. Leave taken before this version may have used weekends and holidays. Run `leave_days_report.js` and decide whether to give days back.
+7. Ask a lawyer the questions in `PRIVACY_AND_DPDP_READINESS.md`, then set the period for positions.
 
 ## Next
 
 1. Run all tests with real MongoDB, then review and merge this branch to staging.
 2. Then the branch `engineering/mongoose-9`. It is this branch plus one commit. The API tests give the same result with it.
-3. Milestone 5: one design for all portals, languages, accessibility.
+3. Follow `PRODUCTION_CHECKLIST.md`.
+4. Milestone 5: dark mode, Hindi and Telugu, and the new features in the phone app.
