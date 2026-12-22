@@ -676,10 +676,11 @@ const checkOut = async (req, res) => {
     // The code is finished with after any checkout, whether it was scanned or not
     await ephemeralStore.drop(checkoutKey(userId));
 
-    // Strict Device Verification if device fingerprint is supplied
+    // Strict Device Verification
     const currentFingerprint = deviceFingerprint || req.headers['x-device-fingerprint'] || null;
     const registeredDevice = await RegisteredDevice.findOne({ userId, isActive: true, status: 'ACTIVE' });
-    if (registeredDevice && registeredDevice.deviceFingerprint && currentFingerprint) {
+    // A request that does not say which phone it comes from is refused too, the same as at check-in.
+    if (registeredDevice && registeredDevice.deviceFingerprint) {
       if (registeredDevice.deviceFingerprint !== currentFingerprint && req.user.role !== 'manager') {
         return badRequest(res, 'Use Your Registered Mobile — this device is not authorized for attendance.');
       }

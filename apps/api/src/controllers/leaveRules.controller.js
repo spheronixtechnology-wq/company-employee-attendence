@@ -1,4 +1,5 @@
 const LeaveType = require('../models/LeaveType');
+const { managesEmployee } = require('../services/teamAccess.service');
 const CompOffGrant = require('../models/CompOffGrant');
 const User = require('../models/User');
 const rules = require('../services/leaveRules.service');
@@ -106,7 +107,8 @@ const grantCompOff = async (req, res, next) => {
   try {
     const { userId, workedDate, days = 1, note = null } = req.body || {};
     if (!userId) return badRequest(res, 'Pick the person.');
-    if (!(await mayManage(req.user, userId))) return forbidden(res, 'You can only give comp-offs to your own team.');
+    // Employees only: a manager can't give days off to themself or to a fellow manager. An admin does that.
+    if (!(await managesEmployee(req.user, userId))) return forbidden(res, 'You can only give comp-offs to employees in your own team.');
     const result = await rules.grantCompOff({ userId, workedDate, days, note, grantedBy: req.user, ip: getClientIp(req) });
     if (!result.ok) return error(res, result.message, result.status || 400);
     return success(res, result.message, { grant: result.grant }, 201);

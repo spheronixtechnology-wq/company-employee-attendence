@@ -20,7 +20,7 @@ const storageService = require('../services/storage/storageService');
 const { writeAuditLog } = require('../services/audit.service');
 const { createNotification } = require('../services/notification.service');
 const sessionReactivationService = require('../services/sessionReactivation.service');
-const { getManagedTeams, getTeamMemberIds } = require('../services/teamAccess.service');
+const { getManagedTeams, getTeamMemberIds, managesEmployee } = require('../services/teamAccess.service');
 const { can } = require('../services/managerPermission.service');
 const { passwordProblem } = require('../services/password.service');
 const { getClientIp } = require('../utils/ipUtils');
@@ -53,7 +53,9 @@ const istMoment = (date, time) => {
 const applyLogToAttendance = async ({ req, userId, date, checkInTime, checkOutTime, hoursSpent }) => {
   const filter = { userId, date };
   const wantsEdit = !!(checkInTime || checkOutTime || hoursSpent);
-  if (!wantsEdit || !(await can(req.user, 'canEditAttendance'))) {
+  // Employees only: nobody edits their own hours, or those of a fellow manager in the same team.
+  const mayEdit = wantsEdit && (await can(req.user, 'canEditAttendance')) && (await managesEmployee(req.user, userId));
+  if (!mayEdit) {
     await Attendance.updateOne(filter, { $set: { dailyLogSubmitted: true } });
     return !wantsEdit;
   }
@@ -84,7 +86,7 @@ const applyLogToAttendance = async ({ req, userId, date, checkInTime, checkOutTi
   return true;
 };
 
-const NO_ATTENDANCE_EDIT = ' Attendance times were not changed, because you do not have the "Edit attendance times" permission.';
+const NO_ATTENDANCE_EDIT = ' Attendance times were not changed. That needs the "Edit attendance times" permission, and only works for employees in your team.';
 
 // --- Endpoints ---
 

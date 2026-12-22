@@ -27,7 +27,7 @@ const { formatDeviceLabel } = require('../utils/deviceUtils');
 const { getTodayDateString } = require('../utils/dateUtils');
 const sessionReactivationService = require('../services/sessionReactivation.service');
 const authService = require('../services/auth.service');
-const { passwordProblem } = require('../services/password.service');
+const { passwordProblem, cancelOpenLinks } = require('../services/password.service');
 const { resolve: resolvePermissions } = require('../services/managerPermission.service');
 const { MANAGER_PERMISSIONS, PERMISSION_KEYS } = require('../config/managerPermissions');
 const { METHODS } = require('../services/checkInPolicy.service');
@@ -504,6 +504,8 @@ const updateUser = async (req, res, next) => {
 
     await user.save();
     if (endSessions) disconnectUser(user._id);
+    // Reset links already sent, perhaps to the old address, must not open the account any more.
+    if (endSessions || changes.includes('email')) await cancelOpenLinks(user._id);
     await writeAuditLog({
       action: 'USER_UPDATED',
       performedBy: req.user,
