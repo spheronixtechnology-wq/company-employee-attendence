@@ -5,6 +5,7 @@ const GeofenceAlertEvent = require('../models/GeofenceAlertEvent');
 const LeaveBalance = require('../models/LeaveBalance');
 const LeaveRequest = require('../models/LeaveRequest');
 const ManualAttendanceRequest = require('../models/ManualAttendanceRequest');
+const { Onboarding } = require('../models/Onboarding');
 const OpsDailyPlan = require('../models/OpsDailyPlan');
 const OpsScore = require('../models/OpsScore');
 const OpsTask = require('../models/OpsTask');
@@ -47,7 +48,7 @@ const acknowledge = async (userId) => {
 const exportFor = async (userId) => {
   const mine = { userId };
   const clean = '-_id -__v -userId';
-  const [profile, attendance, leave, balances, overtime, logs, manual, devices, deviceRequests, alerts, requests, notices, plans, scores] = await Promise.all([
+  const [profile, attendance, leave, balances, overtime, logs, manual, devices, deviceRequests, alerts, requests, notices, plans, scores, onboarding] = await Promise.all([
     User.findById(userId)
       .select('name middleName lastName dob gender email companyEmail phone currentAddress emergencyContactName emergencyContactNumber emergencyContactRelation employeeId role designation department jobType workLocation country officeBranch joinedDate isActive createdAt teamId reportingManager -_id')
       .populate('teamId', 'name -_id')
@@ -66,6 +67,7 @@ const exportFor = async (userId) => {
     PrivacyAcknowledgement.find(mine).select('version readAt -_id').lean(),
     OpsDailyPlan.find(mine).select('-__v -userId').sort({ day: 1 }).lean(),
     OpsScore.find(mine).select(clean).lean(),
+    Onboarding.findOne(mine).select('done finishedAt -_id').lean(),
   ]);
   const tasks = await OpsTask.find({ planId: { $in: plans.map((p) => p._id) } }).select('-_id -__v -userId').lean();
   return {
@@ -82,6 +84,7 @@ const exportFor = async (userId) => {
     awayFromOfficeAlerts: alerts,
     dailyPlans: plans.map(({ _id, ...plan }) => ({ ...plan, tasks: tasks.filter((t) => String(t.planId) === String(_id)).map(({ planId: _plan, ...task }) => task) })),
     scores,
+    onboarding: onboarding && { stepsDone: Object.values(onboarding.done || {}).map((d) => d.at), finishedAt: onboarding.finishedAt },
     privacyRequests: requests,
     privacyNoticesRead: notices,
   };

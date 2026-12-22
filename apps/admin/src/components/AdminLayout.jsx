@@ -11,7 +11,7 @@ import {
   TrendingUp, LogOut, Menu, X, ChevronRight, BarChart3,
   UserCog, GitBranch, Building2, Smartphone, Monitor, Clock, UserCircle2,
   ShieldAlert, KeyRound, ListChecks, Inbox, Trophy, SlidersHorizontal, PlugZap, Rocket, FlaskConical, PackageCheck,
-  CalendarDays, FileSpreadsheet, History, CheckCheck, ShieldCheck
+  CalendarDays, FileSpreadsheet, History, CheckCheck, ShieldCheck, UserPlus, CalendarRange, Timer
 } from 'lucide-react';
 
 const navSections = [
@@ -39,6 +39,7 @@ const navSections = [
     label: 'People',
     items: [
       { path: '/employees', label: 'Employees', icon: Users, id: 'nav-employees' },
+      { path: '/onboarding', label: 'New People', icon: UserPlus, id: 'nav-onboarding' },
       { path: '/teams', label: 'Teams', icon: GitBranch, id: 'nav-teams' },
       { path: '/manager-permissions', label: 'Manager Permissions', icon: Shield, id: 'nav-permissions' },
     ],
@@ -51,6 +52,8 @@ const navSections = [
       { path: '/overtime', label: 'Overtime Oversight', icon: Clock, id: 'nav-overtime' },
       { path: '/device-requests', label: 'Device Requests', icon: Smartphone, id: 'nav-device-requests' },
       { path: '/leave-requests', label: 'Leave Requests', icon: Calendar, id: 'nav-leaves' },
+      { path: '/team-calendar', label: 'Team Calendar', icon: CalendarRange, id: 'nav-team-calendar' },
+      { path: '/late-arrivals', label: 'Late Arrivals', icon: Timer, id: 'nav-late' },
       { path: '/payroll-export', label: 'Payroll Export', icon: FileSpreadsheet, id: 'nav-payroll' },
     ],
   },

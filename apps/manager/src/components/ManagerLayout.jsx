@@ -9,7 +9,7 @@ import {
   LayoutDashboard, ClipboardList, Calendar, FileText,
   LogOut, Menu, X, Smartphone, MapPin, Users,
   Settings, Wifi, Building2, Clock, UserCircle2, ShieldAlert,
-  ClipboardCheck, ListChecks, Inbox, Trophy, FlaskConical, CalendarDays, FileSpreadsheet, CheckCheck, ShieldCheck
+  ClipboardCheck, ListChecks, Inbox, Trophy, FlaskConical, CalendarDays, FileSpreadsheet, CheckCheck, ShieldCheck, CalendarRange, Timer
 } from 'lucide-react';
 
 const navItems = [
@@ -26,6 +26,8 @@ const navItems = [
   { path: '/team/overtime', label: 'Overtime', icon: Clock, id: 'nav-overtime' },
   { path: '/team/daily-logs', label: 'Daily Logs', icon: FileText, id: 'nav-logs' },
   { path: '/team/leave-requests', label: 'Leave Requests', icon: Calendar, id: 'nav-leaves' },
+  { path: '/team-calendar', label: 'Team Calendar', icon: CalendarRange, id: 'nav-team-calendar' },
+  { path: '/late-arrivals', label: 'Late Arrivals', icon: Timer, id: 'nav-late' },
   { path: '/team/payroll-export', label: 'Monthly Export', icon: FileSpreadsheet, id: 'nav-payroll' },
   { path: '/holidays', label: 'Holidays & Hours', icon: CalendarDays, id: 'nav-holidays' },
   { path: '/device-requests', label: 'Device Requests', icon: Smartphone, id: 'nav-device-requests' },

@@ -31,6 +31,8 @@ const FIXED_HOLIDAYS = [
   '12-25', // Christmas
 ];
 
+const FIXED_NAMES = { '01-26': 'Republic Day', '08-15': 'Independence Day', '10-02': "Mahatma Gandhi's Birthday", '12-25': 'Christmas Day' };
+
 const VARIABLE_HOLIDAYS = {
   2026: [],
   2027: [],
@@ -77,4 +79,4 @@ const holidayReminder = (now = new Date()) => {
   return filled ? null : `No festival holidays are set for ${year}, so staff will be marked absent on them. Add them on the "Holidays & hours" screen in the admin website.`;
 };
 
-module.exports = { holidayReminder, isNonWorkingDay, isHolidayDate, setCalendarData, registry, FIXED_HOLIDAYS, VARIABLE_HOLIDAYS, parseExtraHolidays };
+module.exports = { holidayReminder, isNonWorkingDay, isHolidayDate, setCalendarData, registry, FIXED_HOLIDAYS, FIXED_NAMES, VARIABLE_HOLIDAYS, parseExtraHolidays };

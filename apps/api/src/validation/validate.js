@@ -23,6 +23,7 @@ const says = (missing, wrong = missing) => ({ error: (issue) => (issue.input ===
 
 /** True for a calendar day that exists, written as YYYY-MM-DD. */
 const isRealDay = (s) => {
+  if (typeof s !== 'string') return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };

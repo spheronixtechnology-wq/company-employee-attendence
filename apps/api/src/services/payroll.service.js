@@ -248,4 +248,4 @@ const toWorkbook = async (report, { company = process.env.COMPANY_NAME || 'Spher
   return wb.xlsx.writeBuffer();
 };
 
-module.exports = { buildMonth, toWorkbook, daysOfMonth, isPaidType };
+module.exports = { buildMonth, toWorkbook, daysOfMonth, hhmmIst, isPaidType };

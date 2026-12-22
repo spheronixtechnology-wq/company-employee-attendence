@@ -17,6 +17,18 @@ const getManagedTeams = async (user) => {
   return Team.find({ $or: conditions, isActive: true }).lean();
 };
 
+/**
+ * Teams a report may cover: null (all teams) for an admin who asks for none, otherwise a list of ids.
+ * A manager who asks for a team of someone else gets an empty list.
+ */
+const teamsForReport = async (user, askedTeamId) => {
+  const asked = askedTeamId ? String(askedTeamId) : null;
+  if (asked && !/^[a-f\d]{24}$/i.test(asked)) return [];
+  if (user.role === 'admin') return asked ? [asked] : null;
+  const teams = (await getManagedTeams(user)).map((t) => String(t._id));
+  return asked ? teams.filter((t) => t === asked) : teams;
+};
+
 /** The other way round: ids of the managers who may act on this team. Same rule as getManagedTeams. */
 const getManagerIdsOfTeam = async (teamId) => {
   if (!teamId) return [];
@@ -48,4 +60,4 @@ const managesEmployee = async (user, employeeId) => {
   return (await getManagedMemberIds(user)).some((id) => String(id) === String(employeeId));
 };
 
-module.exports = { getManagedTeams, getManagerIdsOfTeam, getTeamMemberIds, getManagedMemberIds, managesEmployee };
+module.exports = { getManagedTeams, teamsForReport, getManagerIdsOfTeam, getTeamMemberIds, getManagedMemberIds, managesEmployee };

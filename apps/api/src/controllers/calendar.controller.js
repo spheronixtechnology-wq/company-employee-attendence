@@ -6,14 +6,15 @@ const { can } = require('../services/managerPermission.service');
 const settings = require('../services/opsSettings.service');
 const calendar = require('../services/workCalendar.service');
 const { writeAuditLog } = require('../services/audit.service');
-const { FIXED_HOLIDAYS } = require('../config/holidays');
+const { FIXED_HOLIDAYS, FIXED_NAMES } = require('../config/holidays');
+const { teamsForReport } = require('../services/teamAccess.service');
+const { buildCalendar } = require('../services/teamCalendar.service');
 const { getClientIp } = require('../utils/ipUtils');
 const { success, badRequest, forbidden, notFound, error } = require('../utils/response');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const KINDS = ['national', 'festival', 'company', 'regional'];
-const FIXED_NAMES = { '01-26': 'Republic Day', '08-15': 'Independence Day', '10-02': "Mahatma Gandhi's Birthday", '12-25': 'Christmas Day' };
 
 const isRealDate = (d) => DATE_RE.test(d) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 
@@ -299,7 +300,18 @@ const myCalendar = async (req, res, next) => {
   }
 };
 
+/** GET /api/calendar/team?month=YYYY-MM&teamId=  Who is away. Admins see every team, managers their own. */
+const teamCalendar = async (req, res, next) => {
+  try {
+    const teamIds = await teamsForReport(req.user, req.query.teamId);
+    return success(res, 'Team calendar', await buildCalendar({ month: req.query.month, teamIds }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
+  teamCalendar,
   listHolidays,
   addHoliday,
   updateHoliday,

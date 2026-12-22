@@ -37,6 +37,8 @@ const TestingPage = lazyPage(() => import('./ops/TestingPage'));
 const ManagerDeviceRequestsPage = lazyPage(() => import('./pages/ManagerRequestsPages'), 'ManagerDeviceRequestsPage');
 const ApprovalsPage = lazyPage(() => import('./shared/ApprovalsPage'));
 const PrivacyPage = lazyPage(() => import('./shared/PrivacyPage'));
+const TeamCalendarPage = lazyPage(() => import('./shared/TeamCalendarPage'));
+const LateReportPage = lazyPage(() => import('./shared/LateReportPage'));
 
 const LoginPage = () => {
   const { login, setUser } = useAuth();
@@ -3035,6 +3037,8 @@ function AppRoutes() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/approvals" element={<ApprovalsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/team-calendar" element={<TeamCalendarPage />} />
+              <Route path="/late-arrivals" element={<LateReportPage />} />
               <Route path="/my-day" element={<MyDayPage />} />
               <Route path="/ops/today" element={<TeamTodayPage />} />
               <Route path="/ops/inbox" element={<InboxPage leavePath="/team/leave-requests" />} />

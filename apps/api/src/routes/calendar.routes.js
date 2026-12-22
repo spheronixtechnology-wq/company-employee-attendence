@@ -11,6 +11,7 @@ const authorize = require('../middleware/authorize');
 const staff = [authenticate, authorize('admin', 'manager')];
 
 router.get('/me', authenticate, c.myCalendar);
+router.get('/team', staff, c.teamCalendar); // who is away
 router.get('/holidays', authenticate, c.listHolidays);
 router.post('/holidays', staff, c.addHoliday);
 router.post('/holidays/import', staff, c.importHolidays);

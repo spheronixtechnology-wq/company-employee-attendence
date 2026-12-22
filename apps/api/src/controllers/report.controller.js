@@ -2,18 +2,11 @@ const AuditLog = require('../models/AuditLog');
 const User = require('../models/User');
 const payroll = require('../services/payroll.service');
 const { writeAuditLog } = require('../services/audit.service');
+const { buildLateReport, toCsv } = require('../services/lateReport.service');
+const { teamsForReport } = require('../services/teamAccess.service');
+const { isRealDay } = require('../validation/validate');
 const { getClientIp } = require('../utils/ipUtils');
 const { success, badRequest } = require('../utils/response');
-
-/** Teams this person may report on: admins → all (or the one asked for), managers → their own teams. */
-const teamScope = async (req) => {
-  const asked = req.query.teamId || null;
-  if (req.user.role === 'admin') return asked ? [asked] : null;
-  const { getManagedTeams } = require('../services/teamAccess.service');
-  const teams = (await getManagedTeams(req.user)).map((t) => String(t._id));
-  if (asked) return teams.includes(String(asked)) ? [asked] : [];
-  return teams;
-};
 
 /**
  * GET /api/reports/payroll?month=2027-01&format=xlsx|json&teamId=
@@ -22,7 +15,7 @@ const teamScope = async (req) => {
 const payrollReport = async (req, res, next) => {
   try {
     const month = req.query.month;
-    const teamIds = await teamScope(req);
+    const teamIds = await teamsForReport(req.user, req.query.teamId);
     if (Array.isArray(teamIds) && teamIds.length === 0) return badRequest(res, 'You have no team to report on.');
     const report = await payroll.buildMonth({ month, teamIds });
 
@@ -43,6 +36,27 @@ const payrollReport = async (req, res, next) => {
   } catch (err) {
     if (err.status === 400) return badRequest(res, err.message);
     next(err);
+  }
+};
+
+/**
+ * GET /api/reports/late?from=YYYY-MM-DD&to=YYYY-MM-DD&teamId=&format=csv|json
+ * Who came late, how often and by how much.
+ */
+const lateReport = async (req, res, next) => {
+  try {
+    const { from, to, format } = req.query;
+    if (!isRealDay(from) || !isRealDay(to)) return badRequest(res, 'Choose the first and the last day.');
+    const teamIds = await teamsForReport(req.user, req.query.teamId);
+    if (teamIds && !teamIds.length) return badRequest(res, 'You have no team to report on.');
+    const report = await buildLateReport({ from, to, teamIds });
+    if (format !== 'csv') return success(res, 'Late arrivals', report);
+    await writeAuditLog({ action: 'LATE_REPORT_EXPORTED', performedBy: req.user, targetCollection: 'attendance', metadata: { from, to, teamIds, people: report.people.length }, ipAddress: getClientIp(req) });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="late-arrivals-${from}-to-${to}.csv"`);
+    return res.send(toCsv(report));
+  } catch (err) {
+    return next(err);
   }
 };
 
@@ -87,4 +101,4 @@ const auditLog = async (req, res, next) => {
   }
 };
 
-module.exports = { payrollReport, auditLog };
+module.exports = { payrollReport, lateReport, auditLog };

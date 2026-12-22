@@ -72,6 +72,7 @@ app.use('/api/calendar', require('./routes/calendar.routes')); // holidays, offi
 app.use('/api/reports', require('./routes/report.routes')); // payroll export, audit history
 app.use('/api/privacy', require('./routes/privacy.routes')); // privacy notice, own data, requests
 app.use('/api/approvals', require('./routes/approvals.routes')); // everything waiting for a decision
+app.use('/api/onboarding', require('./routes/onboarding.routes')); // the first weeks of a new person
 app.use('/api/leave-rules', require('./routes/leaveRules.routes')); // carry-forward, accrual, comp-off
 app.use('/api/admin', adminRoutes);
 app.use('/api/integrations/v1', integrationRoutes);
