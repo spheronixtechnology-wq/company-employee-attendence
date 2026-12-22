@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, ChevronRight, Check, ChevronDown, ChevronLeft, Calendar, Lock, KeyRound, AlertCircle } from 'lucide-react';
 import api from '../lib/api';
+import { passwordProblem } from '../shared/passwordRule';
 
 const CustomSelect = ({ value, onChange, options, placeholder, name }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -306,7 +307,7 @@ const EmployeeCreationModal = ({ onClose, onSuccess, teams = [] }) => {
     department: '', designation: '', jobType: 'Full-Time', dateOfJoining: '',
     workLocation: '', country: '', officeBranch: '', teamShift: '',
     employeeId: '',
-    teamId: teams && teams.length > 0 ? (teams[0]._id || teams[0].id) : '', password: '', role: 'employee'
+    teamId: teams && teams.length > 0 ? (teams[0]._id || teams[0].id) : '', password: '', sendInvite: true, role: 'employee'
   });
 
   const handleChange = (e) => {
@@ -349,8 +350,8 @@ const EmployeeCreationModal = ({ onClose, onSuccess, teams = [] }) => {
     if (!form.department || !form.designation || !form.jobType || !form.dateOfJoining || !form.workLocation || !form.country || !form.officeBranch || !form.teamShift) {
       return setError('Please fill all required job information fields.');
     }
-    if (!form.password || form.password.length < 6) {
-      return setError('A temporary password of at least 6 characters is required.');
+    if (!form.sendInvite && passwordProblem(form.password)) {
+      return setError('The temporary password needs at least 8 characters with a letter and a number (or tick "Email an invitation").');
     }
     if (teams.length > 1 && !form.teamId) {
       return setError('Please select a team.');
@@ -359,7 +360,11 @@ const EmployeeCreationModal = ({ onClose, onSuccess, teams = [] }) => {
     setLoading(true);
     setError(null);
     try {
-      await api.post('/admin/users', form);
+      const payload = form.sendInvite ? { ...form, password: undefined } : form;
+      const res = await api.post('/admin/users', payload);
+      if (form.sendInvite && res.data?.data?.invite && !res.data.data.invite.sent) {
+        window.alert(res.data.data.invite.error || 'The account was created, but email is not set up yet, so no invitation was sent. Set SMTP_* on the server, then use "Resend invite".');
+      }
       onSuccess();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create team member.');
@@ -630,6 +635,15 @@ const EmployeeCreationModal = ({ onClose, onSuccess, teams = [] }) => {
                     <div className="bg-white border border-rose-100 rounded-2xl p-6 relative overflow-hidden shadow-sm group">
                       <div className="absolute top-0 right-0 w-32 h-32 bg-rose-500/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
                       <div className="relative z-10">
+                        <label className="flex items-center gap-2 text-sm text-slate-700 mb-4 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={!!form.sendInvite}
+                            onChange={(e) => setForm((f) => ({ ...f, sendInvite: e.target.checked }))}
+                          />
+                          Email an invitation so they choose their own password (recommended)
+                        </label>
+                        {!form.sendInvite && (<>
                         <label className="flex items-center gap-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3">
                           <Lock size={14} className="text-rose-400" />
                           Temporary Password <span className="text-rose-500">*</span>
@@ -657,6 +671,7 @@ const EmployeeCreationModal = ({ onClose, onSuccess, teams = [] }) => {
                             For security purposes, the user will be <strong className="text-slate-800 font-bold">strictly forced</strong> to change this password immediately upon their first successful login.
                           </p>
                         </div>
+                        </>)}
                       </div>
                     </div>
                   </div>

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import EmailCheck from '../components/EmailCheck';
+import ChangePassword from '../shared/ChangePassword';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../lib/api';
 import {
@@ -228,7 +230,9 @@ export default function ProfilePage() {
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
+        <EmailCheck />
       </div>
+      <ChangePassword />
     </div>
   );
 }

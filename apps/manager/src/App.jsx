@@ -1,4 +1,10 @@
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
+import ForgotPasswordPage from './shared/ForgotPasswordPage';
+import ResetPasswordPage from './shared/ResetPasswordPage';
+import HolidaysHoursPage from './shared/HolidaysHoursPage';
+import PayrollExportPage from './shared/PayrollExportPage';
+import TwoStepLogin from './shared/TwoStepLogin';
+import ChangePassword, { RequireOwnPassword } from './shared/ChangePassword';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SocketProvider, useSocket } from './contexts/SocketContext';
 import ManagerLayout from './components/ManagerLayout';
@@ -22,55 +28,26 @@ import InboxPage from './ops/InboxPage';
 import ScorecardPage from './ops/ScorecardPage';
 import TestingPage from './ops/TestingPage';
 
-import { EyeOff, LogIn, ShieldCheck, Copy, Check, ArrowLeft, KeyRound, QrCode } from 'lucide-react';
+import { EyeOff, LogIn, Check, ArrowLeft } from 'lucide-react';
 import companyLogo from './images/company logo.png';
 
 const LoginPage = () => {
-  const { login, verifyMfaSetup, verifyMfa } = useAuth();
+  const { login, setUser } = useAuth();
   const navigate = useNavigate();
-
-  // Navigation steps: 'credentials' | 'mfa_setup' | 'mfa_verify'
-  const [step, setStep] = useState('credentials');
+  const [challenge, setChallenge] = useState(null); // set once the password is right and a code is needed
   const [form, setForm] = useState({ email: '', password: '' });
-  const [mfaData, setMfaData] = useState({ tempToken: '', qrCode: '', secret: '' });
-  const [otp, setOtp] = useState('');
-  const [copied, setCopied] = useState(false);
-
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Step 1: Submit Credentials
   const handleCredentialsSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
       const data = await login(form.email, form.password);
-      if (data?.mfaRequired) {
-        if (!data.mfaEnrolled) {
-          // First-time enrollment or after Admin reset: show QR code
-          setMfaData({
-            tempToken: data.tempToken,
-            qrCode: data.qrCode,
-            secret: data.secret,
-          });
-          setOtp('');
-          setStep('mfa_setup');
-        } else {
-          // Normal subsequent login: strictly prompt for OTP (NO QR code)
-          setMfaData({
-            tempToken: data.tempToken,
-            qrCode: '',
-            secret: '',
-          });
-          setOtp('');
-          setStep('mfa_verify');
-        }
-      } else {
-        // Direct session without MFA (non-manager or MFA disabled)
-        navigate('/dashboard');
-      }
+      if (data?.mfaRequired) setChallenge(data);
+      else navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password.');
     } finally {
@@ -78,56 +55,9 @@ const LoginPage = () => {
     }
   };
 
-  // Step 2: Verify Initial MFA Setup
-  const handleMfaSetupSubmit = async (e) => {
-    e.preventDefault();
-    if (otp.length !== 6) {
-      setError('Please enter the full 6-digit code from your authenticator app.');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      await verifyMfaSetup(mfaData.tempToken, otp);
-      navigate('/dashboard');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Invalid 6-digit code. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Step 3: Verify Subsequent MFA Login
-  const handleMfaVerifySubmit = async (e) => {
-    e.preventDefault();
-    if (otp.length !== 6) {
-      setError('Please enter the full 6-digit code from your authenticator app.');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      await verifyMfa(mfaData.tempToken, otp);
-      navigate('/dashboard');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Invalid 6-digit code. Please check your authenticator app.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const copySecret = () => {
-    if (!mfaData.secret) return;
-    navigator.clipboard.writeText(mfaData.secret);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
-
-  const handleBackToCredentials = () => {
-    setStep('credentials');
-    setOtp('');
-    setMfaData({ tempToken: '', qrCode: '', secret: '' });
-    setError('');
+  const handleSignedIn = (user) => {
+    setUser(user);
+    navigate('/dashboard');
   };
 
   return (
@@ -148,8 +78,7 @@ const LoginPage = () => {
             </div>
           )}
 
-          {/* ── STEP 1: EMAIL & PASSWORD ── */}
-          {step === 'credentials' && (
+          {!challenge && (
             <form onSubmit={handleCredentialsSubmit} className="space-y-4">
               <div>
                 <label className="label text-xs font-semibold text-slate-700">Work Email</label>
@@ -195,150 +124,13 @@ const LoginPage = () => {
                 {loading ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
                 {loading ? 'Verifying Credentials...' : 'Sign In'}
               </button>
-            </form>
-          )}
-
-          {/* ── STEP 2: MFA SETUP & ENROLLMENT (QR CODE SHOWN) ── */}
-          {step === 'mfa_setup' && (
-            <form onSubmit={handleMfaSetupSubmit} className="space-y-4 animate-fade-in">
-              <div className="text-center pb-1">
-                <span className="px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200 text-[10px] font-bold uppercase tracking-wider">
-                  Step 2: Authenticator Setup
-                </span>
-                <h2 className="text-base font-bold text-slate-900 mt-2">Scan QR with Authenticator</h2>
-                <p className="text-slate-600 text-xs mt-1">
-                  Use Google Authenticator, Microsoft Authenticator, or Authy on your mobile device.
-                </p>
-              </div>
-
-              {/* QR Code Card */}
-              {mfaData.qrCode && (
-                <div className="flex flex-col items-center justify-center p-3.5 bg-slate-50 rounded-2xl border border-slate-200 shadow-inner">
-                  <div className="p-2.5 bg-white rounded-xl shadow-md">
-                    <img
-                      src={mfaData.qrCode}
-                      alt="Authenticator QR Code"
-                      className="w-44 h-44 object-contain"
-                    />
-                  </div>
-                  <span className="text-[11px] text-slate-600 mt-2 font-medium">
-                    Point your camera at this code in your Authenticator app
-                  </span>
-                </div>
-              )}
-
-              {/* Manual Secret Key (if cannot scan) */}
-              {mfaData.secret && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs">
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
-                    <span className="flex items-center gap-1 font-medium">
-                      <KeyRound size={12} /> Can't scan? Enter key manually:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={copySecret}
-                      className="text-violet-600 hover:text-violet-700 font-semibold flex items-center gap-1 transition-colors"
-                    >
-                      {copied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-                      <span>{copied ? 'Copied!' : 'Copy'}</span>
-                    </button>
-                  </div>
-                  <p className="font-mono text-[11px] text-slate-800 tracking-wider break-all select-all bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-sm">
-                    {mfaData.secret.match(/.{1,4}/g)?.join(' ') || mfaData.secret}
-                  </p>
-                </div>
-              )}
-
-              {/* OTP Entry */}
-              <div>
-                <label className="label text-xs font-semibold text-slate-700 text-center block">
-                  Enter 6-Digit Code from App
-                </label>
-                <input
-                  id="mfa-setup-otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="000000"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="input text-center text-2xl font-mono tracking-widest font-black py-2.5 border-violet-300 focus:border-violet-500 bg-white text-slate-900"
-                  autoFocus
-                />
-              </div>
-
-              <button
-                type="submit"
-                id="mfa-setup-submit-btn"
-                disabled={loading || otp.length !== 6}
-                className="btn bg-violet-600 hover:bg-violet-500 text-white btn-lg w-full text-xs font-bold shadow-md shadow-violet-600/20 disabled:opacity-50"
-              >
-                {loading ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-                {loading ? 'Activating MFA...' : 'Verify & Complete Setup'}
-              </button>
-
-              <div className="pt-2 text-center">
-                <button
-                  type="button"
-                  onClick={handleBackToCredentials}
-                  className="text-slate-600 hover:text-slate-900 text-xs font-medium inline-flex items-center gap-1 transition-colors"
-                >
-                  <ArrowLeft size={13} /> Back to Sign In
-                </button>
+              <div className="text-center">
+                <Link to="/forgot-password" className="text-sm text-slate-500 hover:text-slate-800">Forgot password?</Link>
               </div>
             </form>
           )}
 
-          {/* ── STEP 3: MFA VERIFICATION (SUBSEQUENT LOGINS — NO QR SHOWN) ── */}
-          {step === 'mfa_verify' && (
-            <form onSubmit={handleMfaVerifySubmit} className="space-y-4 animate-fade-in">
-              <div className="text-center pb-2">
-                <div className="w-12 h-12 rounded-2xl bg-violet-50 border border-violet-200 text-violet-600 flex items-center justify-center mx-auto mb-3 shadow-sm">
-                  <ShieldCheck size={26} />
-                </div>
-                <h2 className="text-lg font-bold text-slate-900">Two-Factor Authentication</h2>
-                <p className="text-slate-600 text-xs mt-1">
-                  Open your Authenticator app and enter the 6-digit code for <strong>Spheronix</strong>.
-                </p>
-              </div>
-
-              <div>
-                <input
-                  id="mfa-verify-otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="000000"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="input text-center text-2xl font-mono tracking-widest font-black py-3 border-violet-300 focus:border-violet-500 bg-white text-slate-900"
-                  autoFocus
-                />
-              </div>
-
-              <button
-                type="submit"
-                id="mfa-verify-submit-btn"
-                disabled={loading || otp.length !== 6}
-                className="btn bg-violet-600 hover:bg-violet-500 text-white btn-lg w-full text-xs font-bold shadow-md shadow-violet-600/20 disabled:opacity-50"
-              >
-                {loading ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-                {loading ? 'Verifying Code...' : 'Verify & Continue'}
-              </button>
-
-              <div className="pt-2 text-center">
-                <button
-                  type="button"
-                  onClick={handleBackToCredentials}
-                  className="text-slate-600 hover:text-slate-900 text-xs font-medium inline-flex items-center gap-1 transition-colors"
-                >
-                  <ArrowLeft size={13} /> Back to Sign In
-                </button>
-              </div>
-            </form>
-          )}
+          {challenge && <TwoStepLogin challenge={challenge} onSignedIn={handleSignedIn} onBack={() => setChallenge(null)} />}
         </div>
       </div>
     </div>
@@ -3173,7 +2965,25 @@ const ManagerProfilePage = () => {
           </button>
         </div>
       </div>
+      <ChangePassword />
     </div>
+  );
+};
+
+// Settings here affect the whole company, so they are read-only without the permission.
+// The API refuses the change as well; this only explains why the buttons do nothing.
+const CompanySettings = ({ children }) => {
+  const { user } = useAuth();
+  if (user?.permissions?.canManageCompanySettings) return children;
+  return (
+    <>
+      <p role="note" className="mx-6 mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        You can view these settings, but not change them. They apply to everyone, so ask an admin for the &quot;Edit check-in settings&quot; permission.
+      </p>
+      <fieldset disabled className="contents">
+        {children}
+      </fieldset>
+    </>
   );
 };
 
@@ -3189,7 +2999,7 @@ const ProtectedRoute = ({ children }) => {
       </div>
     );
   }
-  return children;
+  return <RequireOwnPassword>{children}</RequireOwnPassword>;
 };
 
 function AppRoutes() {
@@ -3200,6 +3010,8 @@ function AppRoutes() {
   return (
     <Routes location={location}>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage portalName="Spheronix Technology — Manager Portal" logo={companyLogo} />} />
+      <Route path="/reset-password" element={<ResetPasswordPage portalName="Spheronix Technology — Manager Portal" logo={companyLogo} />} />
       <Route path="/*" element={
         <ProtectedRoute>
           <ManagerLayout>
@@ -3217,10 +3029,12 @@ function AppRoutes() {
               <Route path="/team/daily-logs" element={<TeamDailyLogsPage />} />
               <Route path="/team/leave-requests" element={<TeamLeaveRequestsPage />} />
               <Route path="/device-requests" element={<ManagerDeviceRequestsPage />} />
-              <Route path="/attendance-method" element={<AttendanceMethodPage />} />
-              <Route path="/wifi-settings" element={<WifiSettingsPage />} />
-              <Route path="/office-locations" element={<OfficeLocationsPage />} />
+              <Route path="/attendance-method" element={<CompanySettings><AttendanceMethodPage /></CompanySettings>} />
+              <Route path="/wifi-settings" element={<CompanySettings><WifiSettingsPage /></CompanySettings>} />
+              <Route path="/office-locations" element={<CompanySettings><OfficeLocationsPage /></CompanySettings>} />
               <Route path="/profile" element={<ManagerProfilePage />} />
+              <Route path="/holidays" element={<HolidaysHoursPage />} />
+              <Route path="/team/payroll-export" element={<PayrollExportPage />} />
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

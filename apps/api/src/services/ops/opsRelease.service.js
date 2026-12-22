@@ -13,15 +13,19 @@ const settingsService = require('../opsSettings.service');
 const { writeAuditLog } = require('../audit.service');
 const { OpsError } = require('./opsErrors');
 const notify = require('./opsNotify.service');
-const { PROJECTS } = require('./opsTesting.service');
+const { getProjects } = require('./opsTesting.service');
 
 const WORKFLOW = 'deploy-prod.yml';
 const OPEN = ['preparing', 'started'];
 
+const projectInfo = async (project) => {
+  const p = (await getProjects()).find((x) => x.name === project);
+  if (!p) throw new OpsError('Unknown project.');
+  return p;
+};
+
 const repoFor = async (project) => {
-  if (!PROJECTS.includes(project)) throw new OpsError('Unknown project.');
-  const s = await settingsService.getAll();
-  const repo = s[project === 'LMS' ? 'releases.lmsRepo' : 'releases.opsPortalRepo'];
+  const { repo } = await projectInfo(project);
   if (!repo) throw new OpsError(`Set the ${project} repo in Ops Settings first.`);
   return repo;
 };
@@ -121,7 +125,7 @@ const assertReady = async (id) => {
 
 const deploy = async (user, id) => {
   const r = await assertReady(id);
-  if (r.project === 'LMS') throw new OpsError('The LMS is released on its own server. Run the command, then press "Mark as released".');
+  if ((await projectInfo(r.project)).deploy === 'manual') throw new OpsError(`${r.project} is released on its own server. Run the command, then press "Mark as released".`);
   const run = await OpsTestRun.findOne({ releaseId: r._id, status: 'finished' }).sort({ finishedAt: -1 }).populate('finishedBy', 'name').lean();
   const started = await move(id, ['preparing'], { status: 'started', startedAt: new Date(), lastError: null });
   try {
@@ -139,7 +143,7 @@ const deploy = async (user, id) => {
 /** For the LMS, which is deployed by a script on its server. */
 const markReleased = async (user, id) => {
   const r = await assertReady(id);
-  if (r.project !== 'LMS') throw new OpsError('This project is released with the Deploy button.');
+  if ((await projectInfo(r.project)).deploy !== 'manual') throw new OpsError('This project is released with the Deploy button.');
   const doc = await move(id, ['preparing'], { status: 'released', releasedAt: new Date() });
   await audit(user, 'OPS_RELEASE_MARKED', doc);
   return doc;

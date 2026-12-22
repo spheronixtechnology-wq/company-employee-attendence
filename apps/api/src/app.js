@@ -3,11 +3,10 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
-const rateLimit = require('express-rate-limit');
-const path = require('path');
 
 const validateEnv = require('./config/env');
 const errorHandler = require('./middleware/errorHandler');
+const { rejectOperators } = require('./middleware/rejectOperators');
 
 // Routes
 const authRoutes = require('./routes/auth.routes');
@@ -23,7 +22,7 @@ const app = express();
 
 // ── Security Headers ────────────────────────────────────────────────────────────
 app.use(helmet({
-  crossOriginResourcePolicy: { policy: 'cross-origin' }, // Allow upload file serving
+  crossOriginResourcePolicy: { policy: 'cross-origin' }, // the portals run on other addresses than the API
 }));
 
 // ── CORS ────────────────────────────────────────────────────────────────────────
@@ -31,37 +30,25 @@ const { corsOptions } = require('./config/cors');
 app.use(cors(corsOptions));
 
 // ── Rate Limiting ───────────────────────────────────────────────────────────────
-const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: 'Too many requests. Please try again later.' },
-});
+// All limits live in middleware/authLimiters.js. The ones for login, MFA and password reset
+// are attached to those routes in routes/auth.routes.js (all environments).
+const { globalLimiter, pingLimiter } = require('./middleware/authLimiters');
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20, // Stricter for auth endpoints
-  message: { success: false, message: 'Too many login attempts. Please try again in 15 minutes.' },
-});
+// Trust exactly one proxy hop (Nginx on EC2, or Render's router on staging) so req.ip is the
+// address that proxy saw, not a value the phone made up. Must be set before the limiters run.
+app.set('trust proxy', 1);
 
-// Only apply rate limits in production to prevent lockouts during development
-if (process.env.NODE_ENV === 'production') {
-  app.use(globalLimiter);
-}
+app.use(cookieParser(process.env.COOKIE_SECRET)); // before the limiter, which counts per signed-in person
+app.use(globalLimiter, pingLimiter);
 
 // ── Body Parsing ────────────────────────────────────────────────────────────────
 app.use('/api/ops/webhooks', require('./routes/opsWebhooks.routes')); // raw body for signature checks; must come before express.json
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-app.use(cookieParser(process.env.COOKIE_SECRET));
+app.use(rejectOperators);
 
-// ── Trust proxy (for correct IP behind Nginx) ───────────────────────────────────
-app.set('trust proxy', 1);
-
-// ── Static File Serving — Uploaded Files ────────────────────────────────────────
-const uploadDir = process.env.UPLOAD_DIR || 'uploads';
-app.use('/uploads', express.static(path.join(__dirname, '..', uploadDir)));
+// Uploaded files are never served from a public folder. They are kept in Supabase and opened with
+// signed links that expire, after the API has checked who is asking.
 
 // ── Health Check ─────────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
@@ -75,14 +62,14 @@ app.get('/health', (req, res) => {
 });
 
 // ── API Routes ───────────────────────────────────────────────────────────────────
-if (process.env.NODE_ENV === 'production') {
-  app.use('/api/auth/login', authLimiter);
-}
 app.use('/api/auth', authRoutes);
 app.use('/api/employee', employeeRoutes);
 app.use('/api/manager', managerRoutes);
 app.use('/api/admin/ops', require('./routes/opsAdmin.routes')); // Ops Portal (mounted before /api/admin)
 app.use('/api/ops', require('./routes/ops.routes')); // Ops Portal: plans, EOD, team views
+app.use('/api/calendar', require('./routes/calendar.routes')); // holidays, office hours, shifts
+app.use('/api/reports', require('./routes/report.routes')); // payroll export, audit history
+app.use('/api/leave-rules', require('./routes/leaveRules.routes')); // carry-forward, accrual, comp-off
 app.use('/api/admin', adminRoutes);
 app.use('/api/integrations/v1', integrationRoutes);
 

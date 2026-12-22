@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, ChevronRight, Check, ChevronDown, ChevronLeft, Calendar, Lock, KeyRound, AlertCircle } from 'lucide-react';
 import api from '../lib/api';
+import { passwordProblem } from '../shared/passwordRule';
 
 const CustomSelect = ({ value, onChange, options, placeholder, name }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -348,8 +349,8 @@ const EmployeeCreationModal = ({ onClose, onSuccess, teams = [] }) => {
     if (!form.department || !form.designation || !form.jobType || !form.dateOfJoining || !form.workLocation || !form.country || !form.officeBranch || !form.teamShift) {
       return setError('Please fill all required job information fields.');
     }
-    if (!form.password || form.password.length < 6) {
-      return setError('A temporary password of at least 6 characters is required.');
+    if (passwordProblem(form.password)) {
+      return setError('The temporary password needs at least 8 characters with a letter and a number.');
     }
     if (teams.length > 1 && !form.teamId) {
       return setError('Please select a team.');

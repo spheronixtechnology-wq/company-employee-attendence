@@ -4,7 +4,6 @@ const LeaveRequest = require('../models/LeaveRequest');
 const Notification = require('../models/Notification');
 const LeaveBalance = require('../models/LeaveBalance');
 const LeaveType = require('../models/LeaveType');
-const AttendanceMethodSetting = require('../models/AttendanceMethodSetting');
 const RegisteredDevice = require('../models/RegisteredDevice');
 const GeofenceSetting = require('../models/GeofenceSetting');
 const DeviceRequest = require('../models/DeviceRequest');
@@ -13,50 +12,32 @@ const User = require('../models/User');
 const OfficeLocation = require('../models/OfficeLocation');
 
 const { success, badRequest, forbidden } = require('../utils/response');
-const { getTodayDateString, getCurrentYear, calcNetWorkMinutes, calcAttendanceStatus, calcAttendanceMetrics, finalizeAttendanceCheckout } = require('../utils/dateUtils');
+const { getTodayDateString, getCurrentYear, calcNetWorkMinutes, calcAttendanceStatus, calcAttendanceMetrics, finalizeAttendanceCheckout, autoCloseTimeFor } = require('../utils/dateUtils');
+const { AppError } = require('../utils/appError');
 const { isWithinGeofence } = require('../utils/haversine');
+const { officeOfAttendance } = require('../utils/officeDistance');
 const dailyLogService = require('../services/dailyLog.service');
 const leaveService = require('../services/leave.service');
 const authService = require('../services/auth.service');
 const storageService = require('../services/storage/storageService');
-const { createNotification } = require('../services/notification.service');
 const { enrichAttendanceRecord } = require('../services/employeeProfile.service');
-const { UAParser } = require('ua-parser-js');
 const path = require('path');
 const { getClientIp, isIpInAllowedList, maskIp } = require('../utils/ipUtils');
 const { buildDeviceLabel, formatDeviceLabel } = require('../utils/deviceUtils');
-const { emitToTeam, emitToManagers, emitToAdmins, emitToUser } = require('../socket');
+const { emitToUser } = require('../socket');
+const { tellManagersOf, tellAbout, notifyManagersOf } = require('../services/liveNotices.service');
 const crypto = require('crypto');
+const oneAtATime = require('../middleware/oneAtATime');
 const webauthnService = require('../services/webauthn.service');
+const ephemeralStore = require('../services/ephemeralStore');
+const checkInPolicy = require('../services/checkInPolicy.service');
+const { forBroadcast } = require('../utils/attendanceBroadcast');
 const { getActiveOfficeQr, verifyOfficeQrPayload } = require('../utils/qrUtils');
 const geofenceSessionService = require('../services/geofenceSession.service');
 
-// In-memory active checkout sessions: Map<userIdStr, { token: string, expiresAt: number }>
-const activeCheckoutSessions = new Map();
+const checkoutKey = (userId) => `checkout:${userId}`; // the code shown on the computer and scanned by the phone
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-/**
- * Notifies ALL active managers (plus admins as fallback if there are no
- * managers) that a request needs attention. Any manager can then act on it.
- * Silent on failure — approval flow must not break because of a notification.
- */
-const notifyRequestSubmitted = async ({ type, title, message, relatedId }) => {
-  try {
-    const recipients = await User.find(
-      { role: { $in: ['manager', 'admin'] }, isActive: true },
-      '_id role'
-    ).lean();
-
-    const recipientIds = recipients.map((r) => r._id);
-
-    for (const recipientId of recipientIds) {
-      await createNotification({ userId: recipientId, type, title, message, relatedId });
-    }
-  } catch (err) {
-    console.error('[notifyRequestSubmitted] Failed:', err.message);
-  }
-};
 
 /**
  * Throttles alert notifications to managers when an unapproved device attempt occurs.
@@ -72,12 +53,11 @@ const throttleUnregisteredDeviceAlert = async ({ employee, deviceLabel, ipAddres
     });
 
     if (recentAlert) {
-      console.log(`[Alert Throttled] Skipping unregistered device alert for ${employee.name} (already alerted within 60m)`);
       return;
     }
 
     const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-    await notifyRequestSubmitted({
+    await notifyManagersOf(employee, {
       type: 'device_unregistered_attempt',
       title: 'Unregistered Device Attempt',
       message: `${employee.name} tried to mark attendance from an unregistered device (${deviceLabel}, IP: ${ipAddress}, Time: ${timeStr}).`,
@@ -146,7 +126,7 @@ const getDashboard = async (req, res) => {
       }).format(new Date());
 
       if (currentIstTime >= '18:30') {
-        const shiftEndLimit = new Date(`${attendanceRecord.date}T18:30:00.000+05:30`);
+        const shiftEndLimit = autoCloseTimeFor(attendanceRecord);
         finalizeAttendanceCheckout(attendanceRecord, shiftEndLimit);
         attendanceRecord.status = 'present';
         attendanceRecord.autoCheckedOut = true;
@@ -206,16 +186,12 @@ const getDashboard = async (req, res) => {
       leaveBalances = await LeaveBalance.find({ userId, year: getCurrentYear() }).populate('leaveTypeId');
     }
 
-    const activeMethodSetting = await AttendanceMethodSetting.getActiveSetting();
-    const activeMethod = activeMethodSetting ? activeMethodSetting.activeMethod : 'qr_code';
-    const allowedMethods = (activeMethodSetting && activeMethodSetting.allowedMethods?.length > 0)
-      ? activeMethodSetting.allowedMethods
-      : ['biometric', 'wifi_ip', 'qr_code'];
-    const heartbeatMonitoringEnabled = activeMethodSetting?.heartbeatMonitoringEnabled === true;
+    const { main: activeMethod, allowed: allowedMethods, heartbeatMonitoringEnabled } = await checkInPolicy.getPolicy();
 
     const { deviceStatus, pendingRequest } = await computeDeviceStatus(userId);
 
-    const activeOffice = await OfficeLocation.findOne({ status: 'active' }).lean();
+    // The phone checks people out when they leave this office, so it must be the one they are working at
+    const activeOffice = officeOfAttendance(await OfficeLocation.find({ status: 'active' }).lean(), attendanceRecord);
     const officeRadius = activeOffice?.radiusMeters || 100;
 
     const userPayload = await authService.buildUserPayload(req.user);
@@ -256,10 +232,7 @@ const getDashboard = async (req, res) => {
 const checkIn = async (req, res) => {
   try {
     const { lat, lng, accuracy, qrCodeValue } = req.body;
-    
-    // Log incoming coordinates for debugging
-    console.log(`\n📍 CHECK-IN ATTEMPT - Lat: ${lat}, Lng: ${lng}, Accuracy: ${accuracy}m\n`);
-    
+
     const userId = req.user._id;
     const today = getTodayDateString();
 
@@ -274,17 +247,11 @@ const checkIn = async (req, res) => {
       return badRequest(res, 'Attendance already marked for today.');
     }
 
-    const activeMethodSetting = await AttendanceMethodSetting.getActiveSetting();
-    const managerDefaultMethod = activeMethodSetting ? activeMethodSetting.activeMethod : 'qr_code';
-    const allowedMethods = (activeMethodSetting && activeMethodSetting.allowedMethods?.length > 0)
-      ? activeMethodSetting.allowedMethods
-      : ['biometric', 'wifi_ip', 'qr_code', 'device_fingerprint'];
-
-    // Support employee manual switch & automatic fallback override from client request
-    const activeMethod = req.body.checkInMethod || req.body.method || managerDefaultMethod;
-
-    if (!allowedMethods.includes(activeMethod)) {
-      return forbidden(res, `METHOD_NOT_ENABLED: The requested attendance method '${activeMethod}' is not authorized.`);
+    // The phone may ask for a backup method, but only one that management has allowed.
+    const policy = await checkInPolicy.getPolicy();
+    const { method: activeMethod, allowed } = checkInPolicy.chooseMethod(policy, req.body.checkInMethod ?? req.body.method);
+    if (!allowed) {
+      return forbidden(res, 'METHOD_NOT_ENABLED: This way of checking in is not enabled. Please use the method shown on your screen.');
     }
 
     // Strict Geofencing Validation
@@ -347,7 +314,7 @@ const checkIn = async (req, res) => {
           userAgent: rawUA,
           lastSeenAt: new Date(),
         });
-        console.log(`[Device Enrollment] Auto-registered active device for manager ${req.user.name} (${currentDeviceLabel})`);
+        console.log(`[Device Enrollment] Auto-registered active device for manager ${userId}`);
       } else {
         return badRequest(res, 'Use Your Registered Mobile — this device is not authorized for attendance.');
       }
@@ -370,7 +337,7 @@ const checkIn = async (req, res) => {
         registeredDevice.lastSeenIp = clientIp;
         registeredDevice.lastSeenAt = new Date();
         await registeredDevice.save();
-        console.log(`[Device Enrollment] Silently enrolled device for ${req.user.name} (${currentDeviceLabel})`);
+        console.log(`[Device Enrollment] Enrolled the first device of ${userId}`);
       }
     } else {
       // Device has an enrolled fingerprint — enforce hard lock for employees
@@ -479,7 +446,7 @@ const checkIn = async (req, res) => {
         if (!biometricToken) {
           return badRequest(res, 'Biometric verification required — please authenticate with your fingerprint, Face ID, or PIN.');
         }
-        const decoded = webauthnService.verifyAndConsumeBiometricToken(biometricToken, userId);
+        const decoded = await webauthnService.verifyAndConsumeBiometricToken(biometricToken, userId);
         if (!decoded) {
           return badRequest(res, 'Invalid or expired biometric verification. Please authenticate again.');
         }
@@ -497,20 +464,7 @@ const checkIn = async (req, res) => {
 
     let attendance = existingAttendance;
 
-    // Helper to build attempts array
-    const attemptsToRecord = [];
-    if (Array.isArray(req.body.methodAttempts)) {
-      for (const att of req.body.methodAttempts) {
-        if (att && att.method && allowedMethods.includes(att.method)) {
-          attemptsToRecord.push({
-            method: att.method,
-            status: att.status || 'failed',
-            reason: att.reason || null,
-            timestamp: att.timestamp ? new Date(att.timestamp) : new Date(),
-          });
-        }
-      }
-    }
+    const attemptsToRecord = checkInPolicy.reportedAttempts(req.body.methodAttempts, policy);
     attemptsToRecord.push({
       method: activeMethod,
       status: 'success',
@@ -531,9 +485,7 @@ const checkIn = async (req, res) => {
           capturedAt: new Date(),
         };
       }
-      if (!Array.isArray(attendance.attendanceMethodAttempts)) {
-        attendance.attendanceMethodAttempts = [];
-      }
+      attendance.attendanceMethodAttempts.push(...attemptsToRecord);
       attendance.updatedAt = new Date();
       await attendance.save();
     } else {
@@ -562,25 +514,17 @@ const checkIn = async (req, res) => {
       .populate('userId', 'name designation email');
 
     const teamId = req.user.teamId?._id || req.user.teamId;
-    if (teamId) {
-      emitToTeam(teamId, 'attendance:update', {
-        type: 'check_in',
-        userId: req.user._id,
-        userName: req.user.name,
-        teamId,
-        attendance: populatedAttendance || attendance,
-      });
-    }
-    emitToManagers('attendance:update', {
+    await tellAbout(req.user, 'attendance:update', {
       type: 'check_in',
       userId: req.user._id,
       userName: req.user.name,
       teamId,
-      attendance: populatedAttendance || attendance,
+      attendance: forBroadcast(populatedAttendance || attendance),
     });
 
     return success(res, 'Checked in successfully');
   } catch (error) {
+    if (error.code === 11000) return badRequest(res, 'Attendance already marked for today.');
     console.error('Check-in error:', error);
     return badRequest(res, 'Check-in failed');
   }
@@ -589,7 +533,6 @@ const checkIn = async (req, res) => {
 const initiateCheckout = async (req, res) => {
   try {
     const userId = req.user._id;
-    const userIdStr = userId.toString();
     const today = getTodayDateString();
 
     const attendance = await Attendance.findOne({ userId, date: today });
@@ -611,7 +554,7 @@ const initiateCheckout = async (req, res) => {
     // Generate short-lived token (90 seconds)
     const token = crypto.randomBytes(16).toString('hex');
     const expiresAt = Date.now() + 90 * 1000;
-    activeCheckoutSessions.set(userIdStr, { token, expiresAt });
+    await ephemeralStore.put(checkoutKey(userId), { token }, 90 * 1000);
 
     // Emit to user's mobile room via socket
     emitToUser(userId, 'checkout:initiate_scan', {
@@ -632,7 +575,6 @@ const initiateCheckout = async (req, res) => {
 const checkOut = async (req, res) => {
   try {
     const userId = req.user._id;
-    const userIdStr = userId.toString();
     const today = getTodayDateString();
     const { lat, lng, accuracy, timestamp, token, deviceFingerprint } = req.body;
 
@@ -653,7 +595,7 @@ const checkOut = async (req, res) => {
     let dailyLog = null;
     if (req.user.role === 'employee') {
       dailyLog = await DailyLog.findOne({ userId, logDate: today });
-      if (!dailyLog && !req.body.autoCheckOut) {
+      if (!dailyLog) {
         return badRequest(res, 'Log sheet is mandatory before check-out. Please submit your daily log sheet first.');
       }
     } else {
@@ -663,63 +605,61 @@ const checkOut = async (req, res) => {
     const clientIp = getClientIp(req);
     attendance.checkOutIp = clientIp;
 
-    if (!req.body.autoCheckOut) {
-      // Strict paired Office Network & Geofence Verification if checked in via wifi_ip
-      if (attendance.checkInMethod === 'wifi_ip') {
-        const activeOffices = await OfficeLocation.find({ status: 'active' });
-        const matchingOffice = activeOffices.find((office) => isIpInAllowedList(clientIp, office.allowedIps));
+    // Strict paired Office Network & Geofence Verification if checked in via wifi_ip
+    if (attendance.checkInMethod === 'wifi_ip') {
+      const activeOffices = await OfficeLocation.find({ status: 'active' });
+      const matchingOffice = activeOffices.find((office) => isIpInAllowedList(clientIp, office.allowedIps));
 
-        if (!matchingOffice) {
-          return badRequest(
-            res,
-            'Unauthorized Network — You must be connected to the authorized office network to check out.'
-          );
+      if (!matchingOffice) {
+        return badRequest(
+          res,
+          'Unauthorized Network — You must be connected to the authorized office network to check out.'
+        );
+      }
+
+      if (lat === undefined || lat === null || lng === undefined || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
+        return badRequest(res, 'Location Access Required — please allow location access to verify your work location.');
+      }
+
+      const geoCheck = isWithinGeofence(lat, lng, matchingOffice.latitude, matchingOffice.longitude, matchingOffice.radiusMeters, accuracy);
+      if (!geoCheck.inside) {
+        return badRequest(
+          res,
+          `Outside Office Location — You are connected to ${matchingOffice.officeName}'s network, but you are outside its physical perimeter (${geoCheck.distanceMeters}m away).`
+        );
+      }
+    } else {
+      // Standard Geofencing Validation for other check-in methods (QR, biometric)
+      if (lat === undefined || lat === null || lng === undefined || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
+        return badRequest(res, 'Location Access Required — please allow location access to verify your work location.');
+      }
+
+      const activeOffices = await OfficeLocation.find({ status: 'active' });
+      let passedGeofence = false;
+      let minDistance = Infinity;
+
+      if (activeOffices.length > 0) {
+        for (const office of activeOffices) {
+          const geoCheck = isWithinGeofence(lat, lng, office.latitude, office.longitude, office.radiusMeters, accuracy);
+          if (geoCheck.inside) {
+            passedGeofence = true;
+            break;
+          }
+          if (geoCheck.distanceMeters < minDistance) {
+            minDistance = geoCheck.distanceMeters;
+          }
         }
 
-        if (lat === undefined || lat === null || lng === undefined || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
-          return badRequest(res, 'Location Access Required — please allow location access to verify your work location.');
-        }
-
-        const geoCheck = isWithinGeofence(lat, lng, matchingOffice.latitude, matchingOffice.longitude, matchingOffice.radiusMeters, accuracy);
-        if (!geoCheck.inside) {
-          return badRequest(
-            res,
-            `Outside Office Location — You are connected to ${matchingOffice.officeName}'s network, but you are outside its physical perimeter (${geoCheck.distanceMeters}m away).`
-          );
+        if (!passedGeofence) {
+          return badRequest(res, `Outside Office Location — nearest office is ${minDistance}m away.`);
         }
       } else {
-        // Standard Geofencing Validation for other check-in methods (QR, biometric)
-        if (lat === undefined || lat === null || lng === undefined || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
-          return badRequest(res, 'Location Access Required — please allow location access to verify your work location.');
-        }
-
-        const activeOffices = await OfficeLocation.find({ status: 'active' });
-        let passedGeofence = false;
-        let minDistance = Infinity;
-
-        if (activeOffices.length > 0) {
-          for (const office of activeOffices) {
-            const geoCheck = isWithinGeofence(lat, lng, office.latitude, office.longitude, office.radiusMeters, accuracy);
-            if (geoCheck.inside) {
-              passedGeofence = true;
-              break;
-            }
-            if (geoCheck.distanceMeters < minDistance) {
-              minDistance = geoCheck.distanceMeters;
-            }
-          }
-
-          if (!passedGeofence) {
-            return badRequest(res, `Outside Office Location — nearest office is ${minDistance}m away.`);
-          }
-        } else {
-          // Fallback to legacy GeofenceSetting
-          const geofence = await GeofenceSetting.findOne({ isActive: true });
-          if (geofence) {
-            const geoCheck = isWithinGeofence(lat, lng, geofence.latitude, geofence.longitude, geofence.radiusMeters, accuracy);
-            if (!geoCheck.inside) {
-              return badRequest(res, 'Outside Office Location — you must be within the authorized office to check out.');
-            }
+        // Fallback to legacy GeofenceSetting
+        const geofence = await GeofenceSetting.findOne({ isActive: true });
+        if (geofence) {
+          const geoCheck = isWithinGeofence(lat, lng, geofence.latitude, geofence.longitude, geofence.radiusMeters, accuracy);
+          if (!geoCheck.inside) {
+            return badRequest(res, 'Outside Office Location — you must be within the authorized office to check out.');
           }
         }
       }
@@ -727,14 +667,14 @@ const checkOut = async (req, res) => {
 
     // Token verification if provided (QR scan flow)
     if (token) {
-      const session = activeCheckoutSessions.get(userIdStr);
-      if (!session || session.token !== token || Date.now() > session.expiresAt) {
+      const session = await ephemeralStore.peek(checkoutKey(userId));
+      if (!session || session.token !== token) {
         return badRequest(res, 'Invalid or expired checkout session. Please scan the newly generated QR code.');
       }
     }
 
-    // Always invalidate any active checkout session token upon successful checkout (or PC location fallback)
-    activeCheckoutSessions.delete(userIdStr);
+    // The code is finished with after any checkout, whether it was scanned or not
+    await ephemeralStore.drop(checkoutKey(userId));
 
     // Strict Device Verification if device fingerprint is supplied
     const currentFingerprint = deviceFingerprint || req.headers['x-device-fingerprint'] || null;
@@ -750,13 +690,6 @@ const checkOut = async (req, res) => {
     attendance.status = 'present'; // User requested manual checkout always be present
     attendance.checkOutTime = checkOutTime;
 
-    if (req.body.autoCheckOut) {
-      attendance.autoCheckedOut = true;
-      attendance.autoCheckoutAt = checkOutTime;
-      attendance.autoCheckoutReason = req.body.autoCheckoutReason || 'PRESENCE_VALIDATION_FAILED';
-      attendance.status = 'present'; // User requested auto-checkout always be present
-    }
-    
     if (lat !== undefined && lng !== undefined) {
       attendance.checkOutLocation = {
         lat: Number(lat),
@@ -775,31 +708,23 @@ const checkOut = async (req, res) => {
       console.error('[checkOut] cancelSession failed (non-fatal):', err.message)
     );
 
-    // Synchronize daily log hours with finalized actual work duration
+    // Synchronize daily log hours with finalized actual work duration. A log holds at least half an hour,
+    // the same rule as when it is submitted. The day is closed by now, so a problem here is not a failed check-out.
     if (dailyLog && metrics.actualWorkMinutes > 0) {
-      dailyLog.hoursSpent = Math.round((metrics.actualWorkMinutes / 60) * 10) / 10;
-      await dailyLog.save();
+      dailyLog.hoursSpent = Math.max(0.5, Math.round((metrics.actualWorkMinutes / 60) * 10) / 10);
+      await dailyLog.save().catch((err) => console.error('[checkOut] Could not update the hours in the daily log:', err.message));
     }
 
     const populatedAttendance = await Attendance.findById(attendance._id)
       .populate('userId', 'name designation email');
 
     const teamId = req.user.teamId?._id || req.user.teamId;
-    if (teamId) {
-      emitToTeam(teamId, 'attendance:update', {
-        type: 'check_out',
-        userId: req.user._id,
-        userName: req.user.name,
-        teamId,
-        attendance: populatedAttendance || attendance,
-      });
-    }
-    emitToManagers('attendance:update', {
+    await tellAbout(req.user, 'attendance:update', {
       type: 'check_out',
       userId: req.user._id,
       userName: req.user.name,
       teamId,
-      attendance: populatedAttendance || attendance,
+      attendance: forBroadcast(populatedAttendance || attendance),
     });
 
     // Notify user's personal room (e.g. PC browser) that checkout succeeded
@@ -899,28 +824,8 @@ const requestDeviceApproval = async (req, res) => {
 
     await newRequest.save();
 
-    const populatedRequest = await DeviceRequest.findById(newRequest._id).populate('userId', 'name email');
-    const teamId = req.user.teamId?._id || req.user.teamId;
-    if (teamId) {
-      emitToTeam(teamId, 'device:request_created', {
-        request: populatedRequest || newRequest,
-        userName: req.user.name,
-        teamId,
-      });
-    }
-    emitToManagers('device:request_created', {
-      request: populatedRequest || newRequest,
-      userName: req.user.name,
-      teamId,
-    });
-    emitToAdmins('device:request_created', {
-      request: populatedRequest || newRequest,
-      userName: req.user.name,
-      teamId,
-    });
-
-    // Auto-reflect to all managers (or admins if none) so any manager can act
-    await notifyRequestSubmitted({
+    await tellManagersOf(req.user, 'device:request_created', { requestId: newRequest._id, userId, userName: req.user.name });
+    await notifyManagersOf(req.user, {
       type: 'device_request_submitted',
       title: 'New Device Request',
       message: `${req.user.name} submitted a ${newRequest.requestType} request for ${finalLabel}.${reason ? ' Reason: ' + reason : ''}`,
@@ -974,7 +879,7 @@ const startBreak = async (req, res) => {
     }
 
     attendance.breaks.push({
-      type: breakType || 'personal',
+      type: ['personal', 'meal', 'other'].includes(breakType) ? breakType : 'personal',
       startedAt: new Date()
     });
 
@@ -983,16 +888,7 @@ const startBreak = async (req, res) => {
 
     const teamId = req.user.teamId?._id || req.user.teamId;
     const activeBreak = attendance.breaks[attendance.breaks.length - 1];
-    if (teamId) {
-      emitToTeam(teamId, 'break:update', {
-        type: 'start',
-        userId: req.user._id,
-        userName: req.user.name,
-        teamId,
-        activeBreak,
-      });
-    }
-    emitToManagers('break:update', {
+    await tellAbout(req.user, 'break:update', {
       type: 'start',
       userId: req.user._id,
       userName: req.user.name,
@@ -1035,16 +931,7 @@ const endBreak = async (req, res) => {
     await attendance.save();
 
     const teamId = req.user.teamId?._id || req.user.teamId;
-    if (teamId) {
-      emitToTeam(teamId, 'break:update', {
-        type: 'end',
-        userId: req.user._id,
-        userName: req.user.name,
-        teamId,
-        activeBreak: null,
-      });
-    }
-    emitToManagers('break:update', {
+    await tellAbout(req.user, 'break:update', {
       type: 'end',
       userId: req.user._id,
       userName: req.user.name,
@@ -1091,7 +978,7 @@ const getDailyLog = async (req, res) => {
   }
 };
 
-const submitDailyLog = async (req, res) => {
+const submitDailyLog = async (req, res, next) => {
   try {
     const userId = req.user._id;
     const today = getTodayDateString();
@@ -1130,8 +1017,7 @@ const submitDailyLog = async (req, res) => {
 
     return success(res, 'Daily log submitted successfully', { log });
   } catch (error) {
-    console.error('Submit daily log error:', error);
-    return badRequest(res, error.message || 'Failed to submit daily log');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
@@ -1149,28 +1035,17 @@ const sendDailyReport = async (req, res) => {
       userName: req.user.name,
       teamId,
       date: today,
-      attendance,
+      attendance: forBroadcast(attendance),
       log,
     };
 
-    // Consolidated single socket event to managers and team
-    if (teamId) {
-      emitToTeam(teamId, 'daily_log:submitted', reportData);
-      emitToTeam(teamId, 'attendance:update', {
-        type: 'report_sent',
-        userId: req.user._id,
-        userName: req.user.name,
-        teamId,
-        attendance,
-      });
-    }
-    emitToManagers('daily_log:submitted', reportData);
-    emitToManagers('attendance:update', {
+    await tellManagersOf(req.user, 'daily_log:submitted', { userId, userName: req.user.name, date: today });
+    await tellAbout(req.user, 'attendance:update', {
       type: 'report_sent',
       userId: req.user._id,
       userName: req.user.name,
       teamId,
-      attendance,
+      attendance: reportData.attendance,
     });
 
     return success(res, 'Daily report sent to manager successfully', { report: reportData });
@@ -1220,17 +1095,12 @@ const getMyLeaveRequests = async (req, res) => {
   }
 };
 
-const applyForLeave = async (req, res) => {
+const applyForLeave = async (req, res, next) => {
   try {
-    const userId = req.user._id;
-    const leaveData = req.body;
-    
-    const request = await leaveService.applyLeave({ userId, ...leaveData });
-    
+    const request = await leaveService.applyLeave({ ...req.body, userId: req.user._id });
     return success(res, 'Leave request submitted successfully', { request });
   } catch (error) {
-    console.error('Apply leave error:', error);
-    return badRequest(res, error.message || 'Failed to submit leave request');
+    return next(error);
   }
 };
 
@@ -1252,7 +1122,7 @@ const getMyAttendanceHistory = async (req, res) => {
       const rec = records[i];
       if (rec.checkInTime && !rec.checkOutTime) {
         if (rec.date < today || (rec.date === today && currentIstTime >= '18:30')) {
-          const shiftEndLimit = new Date(`${rec.date}T18:30:00.000+05:30`);
+          const shiftEndLimit = autoCloseTimeFor(rec);
           const attDoc = await Attendance.findById(rec._id);
           if (attDoc && !attDoc.checkOutTime) {
             finalizeAttendanceCheckout(attDoc, shiftEndLimit);
@@ -1290,7 +1160,7 @@ const getMyAttendanceHistory = async (req, res) => {
   }
 };
 
-const updateProfile = async (req, res) => {
+const updateProfile = async (req, res, next) => {
   try {
     const userId = req.user._id;
     const { name, phone, designation, avatarUrl } = req.body;
@@ -1373,8 +1243,7 @@ const updateProfile = async (req, res) => {
 
     return success(res, 'Profile updated successfully', { user: userPayload });
   } catch (error) {
-    console.error('Update profile error:', error);
-    return badRequest(res, error.message || 'Failed to update profile');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
@@ -1401,7 +1270,7 @@ const getNetworkStatus = async (req, res) => {
   }
 };
 
-const requestManualAttendance = async (req, res) => {
+const requestManualAttendance = async (req, res, next) => {
   try {
     const userId = req.user._id;
     const { requestDate, reason } = req.body;
@@ -1417,6 +1286,9 @@ const requestManualAttendance = async (req, res) => {
 
     if (!reason || !reason.trim() || reason.trim().length < 3) {
       return badRequest(res, 'Reason is required and must be at least 3 characters');
+    }
+    if (requestDate > getTodayDateString()) {
+      throw new AppError(400, 'Manual attendance can be asked for today or a day that has passed, not a day to come.');
     }
 
     const existingPending = await ManualAttendanceRequest.findOne({
@@ -1444,48 +1316,29 @@ const requestManualAttendance = async (req, res) => {
       status: 'pending',
     });
 
-    await Attendance.findOneAndUpdate(
+    // A day with no record, or marked absent with no check-in, waits for the decision. A day
+    // already on leave, half a day or with a check-in keeps what it has until the manager decides.
+    await Attendance.updateOne(
       { userId, date: requestDate },
-      {
-        $setOnInsert: { userId, date: requestDate },
-        $set: { status: 'manual_pending', checkInMethod: 'manual' },
-      },
-      { upsert: true, new: true }
+      { $setOnInsert: { userId, date: requestDate, status: 'manual_pending', checkInMethod: 'manual' } },
+      { upsert: true }
+    );
+    await Attendance.updateOne(
+      { userId, date: requestDate, status: 'absent', checkInTime: null },
+      { $set: { status: 'manual_pending', checkInMethod: 'manual' } }
     );
 
-    if (teamId) {
-      const managers = await User.find({ teamId, role: 'manager', isActive: true });
-      for (const m of managers) {
-        await createNotification({
-          userId: m._id,
-          type: 'manual_attendance_submitted',
-          title: 'Manual Attendance Request',
-          message: `${user.name} submitted a manual attendance request for ${requestDate}.`,
-        });
-      }
-      emitToTeam(teamId, 'attendance:manual_request_created', {
-        requestId: request._id,
-        userId,
-        userName: user.name,
-        requestDate,
-        reason: reason.trim(),
-      });
-    }
-
-    const admins = await User.find({ role: 'admin', isActive: true });
-    for (const a of admins) {
-      await createNotification({
-        userId: a._id,
-        type: 'manual_attendance_submitted',
-        title: 'Manual Attendance Request',
-        message: `${user.name} submitted a manual attendance request for ${requestDate}.`,
-      });
-    }
+    await notifyManagersOf(user, {
+      type: 'manual_attendance_submitted',
+      title: 'Manual Attendance Request',
+      message: `${user.name} submitted a manual attendance request for ${requestDate}.`,
+      relatedId: request._id,
+    });
+    await tellManagersOf(user, 'attendance:manual_request_created', { requestId: request._id, userId, userName: user.name, requestDate });
 
     return success(res, 'Manual attendance request submitted successfully', { request });
   } catch (error) {
-    console.error('requestManualAttendance error:', error);
-    return badRequest(res, error.message || 'Failed to submit manual attendance request');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
@@ -1632,22 +1485,12 @@ const geofenceAutoCheckout = async (req, res) => {
       );
     }
 
-    // Notify managers
-    const teamId = req.user.teamId?._id || req.user.teamId;
-    emitToManagers('attendance:auto_checkout', {
+    await tellAbout(req.user, 'attendance:update', {
+      type: 'auto_checkout',
       userId,
       userName: req.user.name,
-      teamId,
       reason: 'STRICT_GEOFENCE_EXIT',
     });
-    if (teamId) {
-      emitToTeam(teamId, 'attendance:update', {
-        type: 'auto_checkout',
-        userId,
-        userName: req.user.name,
-        reason: 'STRICT_GEOFENCE_EXIT',
-      });
-    }
 
     return success(res, 'Strict auto-checkout completed', {
       autoCheckedOut: true,
@@ -1693,27 +1536,7 @@ const submitOutOfBoundsReason = async (req, res) => {
     attendance.reactivationRequestedAt = requestedAt;
     await attendance.save();
 
-    // Emit event to managers and admins
-    const teamId = req.user.teamId?._id || req.user.teamId;
-    if (teamId) {
-      emitToTeam(teamId, 'reactivation:requested', {
-        attendanceId: attendance._id,
-        userId: req.user._id,
-        userName: req.user.name,
-        userEmail: req.user.email,
-        reason: attendance.outOfBoundsReason,
-        requestedAt,
-      });
-    }
-    emitToManagers('reactivation:requested', {
-      attendanceId: attendance._id,
-      userId: req.user._id,
-      userName: req.user.name,
-      userEmail: req.user.email,
-      teamId,
-      reason: attendance.outOfBoundsReason,
-      requestedAt,
-    });
+    await tellManagersOf(req.user, 'reactivation:requested', { attendanceId: attendance._id, userId, userName: req.user.name, requestedAt });
 
     return success(res, 'Reason submitted successfully. Your reactivation request is pending manager review.', {
       reactivationStatus: 'pending',
@@ -1744,31 +1567,31 @@ const getMyNotifications = async (req, res) => {
 module.exports = {
   getStatus,
   getDashboard,
-  checkIn,
+  checkIn: oneAtATime(checkIn),
   initiateCheckout,
-  checkOut,
+  checkOut: oneAtATime(checkOut),
   sendDailyReport,
   getCurrentQrCode,
   requestDeviceApproval,
   getDeviceStatus,
   getMyDeviceRequests,
-  startBreak,
-  endBreak,
+  startBreak: oneAtATime(startBreak),
+  endBreak: oneAtATime(endBreak),
   getDailyLog,
   submitDailyLog,
   getLeaveTypes,
   getLeaveBalance,
   getMyLeaveRequests,
-  applyForLeave,
+  applyForLeave: oneAtATime(applyForLeave, 'leave'), // two at once could both pass the overlap check
   getMyAttendanceHistory,
   updateProfile,
   getNetworkStatus,
-  requestManualAttendance,
+  requestManualAttendance: oneAtATime(requestManualAttendance),
   getMyManualAttendanceRequests,
   recordPresencePing,
   submitOutOfBoundsReason,
   // Geofence session
   getGeofenceSession,
-  geofenceAutoCheckout,
+  geofenceAutoCheckout: oneAtATime(geofenceAutoCheckout),
   getMyNotifications,
 };

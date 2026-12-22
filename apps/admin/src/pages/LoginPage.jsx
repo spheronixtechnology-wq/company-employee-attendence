@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Eye, EyeOff, LogIn, Loader2 } from 'lucide-react';
 import companyLogo from '../images/company logo.png';
+import TwoStepLogin from '../shared/TwoStepLogin';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, setUser } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
+  const [challenge, setChallenge] = useState(null); // set once the password is right and a code is needed
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -17,16 +19,19 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const user = await login(form.email, form.password);
-      // Redirect based on role
-      if (user.role === 'admin') navigate('/dashboard');
-      else if (user.role === 'manager') navigate('/dashboard');
+      const data = await login(form.email, form.password);
+      if (data.mfaRequired) setChallenge(data);
       else navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed. Please try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSignedIn = (user) => {
+    setUser(user);
+    navigate('/dashboard');
   };
 
   return (
@@ -45,6 +50,9 @@ export default function LoginPage() {
 
         {/* Login Card */}
         <div className="card bg-white border border-slate-200 shadow-xl p-8">
+          {challenge ? (
+            <TwoStepLogin challenge={challenge} onSignedIn={handleSignedIn} onBack={() => setChallenge(null)} />
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Error Alert */}
             {error && (
@@ -113,7 +121,11 @@ export default function LoginPage() {
                 </>
               )}
             </button>
+            <div className="text-center">
+              <Link to="/forgot-password" className="text-sm text-slate-500 hover:text-slate-800">Forgot password?</Link>
+            </div>
           </form>
+          )}
         </div>
 
         <p className="text-center text-slate-500 text-xs mt-6">

@@ -9,7 +9,8 @@ import {
   QrCode, Wifi, MapPin, Fingerprint, Settings, ScrollText,
   TrendingUp, LogOut, Menu, X, ChevronRight, BarChart3,
   UserCog, GitBranch, Building2, Smartphone, Monitor, Clock, UserCircle2,
-  ShieldAlert, KeyRound, ListChecks, Inbox, Trophy, SlidersHorizontal, PlugZap, Rocket, FlaskConical, PackageCheck
+  ShieldAlert, KeyRound, ListChecks, Inbox, Trophy, SlidersHorizontal, PlugZap, Rocket, FlaskConical, PackageCheck,
+  CalendarDays, FileSpreadsheet, History
 } from 'lucide-react';
 
 const navSections = [
@@ -48,15 +49,18 @@ const navSections = [
       { path: '/overtime', label: 'Overtime Oversight', icon: Clock, id: 'nav-overtime' },
       { path: '/device-requests', label: 'Device Requests', icon: Smartphone, id: 'nav-device-requests' },
       { path: '/leave-requests', label: 'Leave Requests', icon: Calendar, id: 'nav-leaves' },
+      { path: '/payroll-export', label: 'Payroll Export', icon: FileSpreadsheet, id: 'nav-payroll' },
     ],
   },
   {
     label: 'System',
     items: [
+      { path: '/holidays', label: 'Holidays & Hours', icon: CalendarDays, id: 'nav-holidays' },
       { path: '/attendance-method', label: 'Attendance Method', icon: Settings, id: 'nav-method' },
       { path: '/wifi-settings', label: 'WiFi / IP Settings', icon: Wifi, id: 'nav-wifi' },
       { path: '/office-locations', label: 'Office Locations', icon: Building2, id: 'nav-locations' },
       { path: '/integrations', label: 'Integrations', icon: KeyRound, id: 'nav-integrations' },
+      { path: '/audit-log', label: 'Audit History', icon: History, id: 'nav-audit' },
       { path: '/profile', label: 'My Profile', icon: UserCircle2, id: 'nav-profile' },
     ],
   },

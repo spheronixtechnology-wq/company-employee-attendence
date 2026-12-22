@@ -2,7 +2,6 @@ const DailyLog = require('../models/DailyLog');
 const Attendance = require('../models/Attendance');
 const { writeAuditLog } = require('./audit.service');
 const { getTodayDateString } = require('../utils/dateUtils');
-const { getFileUrl } = require('./upload.service');
 const storageService = require('./storage/storageService');
 
 /**

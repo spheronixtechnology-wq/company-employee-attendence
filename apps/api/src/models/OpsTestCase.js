@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const schema = new mongoose.Schema(
   {
     code: { type: String, required: true, unique: true, uppercase: true, trim: true, maxlength: 20 },
-    project: { type: String, enum: ['Ops Portal', 'LMS'], required: true },
+    project: { type: String, required: true, trim: true, maxlength: 40 }, // names come from the releases.projects setting
     module: { type: String, required: true, trim: true, maxlength: 60 },
     title: { type: String, required: true, trim: true, maxlength: 200 },
     preconditions: { type: String, trim: true, default: '', maxlength: 500 },

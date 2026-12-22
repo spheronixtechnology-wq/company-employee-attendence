@@ -6,6 +6,8 @@ const authenticate = require('../middleware/authenticate');
 const authorize = require('../middleware/authorize');
 
 const { uploadDailyLogDoc, uploadAvatarImage } = require('../middleware/upload.middleware');
+const { validateBody } = require('../validation/validate');
+const body = require('../validation/attendance.schemas');
 
 const isEmployee = [authenticate, authorize('employee')];
 const isPunchUser = [authenticate, authorize('employee', 'manager')];
@@ -19,12 +21,12 @@ router.get('/dashboard', isEmployee, employeeController.getDashboard);
 
 // Attendance
 router.get('/attendance/me', isPunchUser, employeeController.getMyAttendanceHistory);
-router.post('/attendance/check-in', isPunchUser, employeeController.checkIn);
+router.post('/attendance/check-in', isPunchUser, validateBody(body.checkIn), employeeController.checkIn);
 router.post('/attendance/initiate-checkout', isPunchUser, employeeController.initiateCheckout);
-router.post('/attendance/check-out', isPunchUser, employeeController.checkOut);
+router.post('/attendance/check-out', isPunchUser, validateBody(body.checkOut), employeeController.checkOut);
 router.post('/attendance/send-report', isEmployee, employeeController.sendDailyReport);
 router.get('/network-status', isEmployee, employeeController.getNetworkStatus);
-router.post('/presence/ping', isEmployee, employeeController.recordPresencePing);
+router.post('/presence/ping', isEmployee, validateBody(body.ping), employeeController.recordPresencePing);
 router.post('/presence/reason', isEmployee, employeeController.submitOutOfBoundsReason);
 
 // Geofence session
@@ -47,13 +49,13 @@ router.post('/daily-log/me', isEmployee, uploadDailyLogDoc, employeeController.s
 router.get('/leave/types', isEmployee, employeeController.getLeaveTypes);
 router.get('/leave/balance', isEmployee, employeeController.getLeaveBalance);
 router.get('/leave/requests/me', isEmployee, employeeController.getMyLeaveRequests);
-router.post('/leave/apply', isEmployee, employeeController.applyForLeave);
+router.post('/leave/apply', isEmployee, validateBody(body.leave), employeeController.applyForLeave);
 
 // QR Code
 router.get('/qr/current', isEmployee, employeeController.getCurrentQrCode);
 
 // Manual Attendance
-router.post('/manual-attendance/request', isEmployee, employeeController.requestManualAttendance);
+router.post('/manual-attendance/request', isEmployee, validateBody(body.manualAttendance), employeeController.requestManualAttendance);
 router.get('/manual-attendance/requests', isEmployee, employeeController.getMyManualAttendanceRequests);
 
 // Device
@@ -63,7 +65,7 @@ router.get('/device-requests', isEmployee, employeeController.getMyDeviceRequest
 router.post('/device-requests', isEmployee, employeeController.requestDeviceApproval); // DeviceStatusPage uses this URL
 
 // Overtime (Two-Stage Approval Workflow)
-router.post('/overtime/request', isEmployee, overtimeController.requestOvertime);
+router.post('/overtime/request', isEmployee, validateBody(body.overtimeRequest), overtimeController.requestOvertime);
 router.get('/overtime/me', isEmployee, overtimeController.getMyOvertime);
 router.post('/overtime/:id/start', isEmployee, overtimeController.startOvertimeSession);
 router.post('/overtime/:id/end', isEmployee, overtimeController.endOvertimeSession);

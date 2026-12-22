@@ -29,22 +29,6 @@ export const AuthProvider = ({ children }) => {
     return res.data?.data;
   };
 
-  const verifyMfaSetup = async (tempToken, otp) => {
-    const res = await api.post('/auth/mfa/setup-verify', { tempToken, otp });
-    if (res.data?.data?.user) {
-      setUser(res.data.data.user);
-    }
-    return res.data?.data?.user;
-  };
-
-  const verifyMfa = async (tempToken, otp) => {
-    const res = await api.post('/auth/mfa/verify', { tempToken, otp });
-    if (res.data?.data?.user) {
-      setUser(res.data.data.user);
-    }
-    return res.data?.data?.user;
-  };
-
   const logout = async () => {
     await api.post('/auth/logout');
     setUser(null);
@@ -56,8 +40,6 @@ export const AuthProvider = ({ children }) => {
         user,
         loading,
         login,
-        verifyMfaSetup,
-        verifyMfa,
         logout,
         setUser,
       }}

@@ -188,8 +188,8 @@ export default function TeamMembersScreen({ navigation }) {
     if (!createForm.department || !createForm.designation || !createForm.jobType || !createForm.dateOfJoining || !createForm.workLocation || !createForm.country || !createForm.officeBranch || !createForm.teamShift) {
       return Alert.alert('Validation Error', 'Please fill all required job information fields.');
     }
-    if (!createForm.password || createForm.password.length < 6) {
-      return Alert.alert('Validation Error', 'A temporary password of at least 6 characters is required.');
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(createForm.password || '')) {
+      return Alert.alert('Validation Error', 'The temporary password needs at least 8 characters with a letter and a number.');
     }
     if (data.teams && data.teams.length > 1 && !createForm.teamId) {
       return Alert.alert('Validation Error', 'Please select a team.');

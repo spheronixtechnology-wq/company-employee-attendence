@@ -17,10 +17,27 @@ const submitLogin = async (page, app, email, password = PASSWORD) => {
   await page.locator('button[type="submit"]').click();
 };
 
+// A code signs a person in only once, so each login here needs a code nobody used yet. The server accepts
+// the previous, current and next one; when all three are used, wait for the next half minute.
+const usedCodes = new Set();
+const freshCode = async (email, secret = MFA_SECRET) => {
+  for (;;) {
+    const now = Date.now();
+    for (const at of [now - 30000, now, now + 30000]) {
+      const key = `${email}:${Math.floor(at / 30000)}`;
+      if (!usedCodes.has(key)) {
+        usedCodes.add(key);
+        return generateTOTP(secret, 30, at);
+      }
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+};
+
 const login = async (page, app, email) => {
   await submitLogin(page, app, email);
-  if (app === 'manager') {
-    await page.getByPlaceholder('000000').fill(generateTOTP(MFA_SECRET));
+  if (app !== 'employee') {
+    await page.getByPlaceholder('000000').fill(await freshCode(email));
     await page.locator('button[type="submit"]').click();
   }
   await expect(page).toHaveURL(/\/dashboard/);
@@ -35,4 +52,4 @@ const as = async (browser, app, email, fn) => {
   await context.close();
 };
 
-module.exports = { PORTS, URLS, MFA_SECRET, submitLogin, login, as };
+module.exports = { PORTS, URLS, PASSWORD, MFA_SECRET, submitLogin, freshCode, login, as };

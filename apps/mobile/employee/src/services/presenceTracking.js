@@ -5,12 +5,16 @@ import * as Location from 'expo-location';
 import api from '../lib/api';
 import { isLocationValid } from '../location/LocationValidator';
 import { geofenceEngine } from '../geofence/GeofenceEngine';
+import { createPingSchedule } from './pingSchedule';
+
 export const PRESENCE_TASK_NAME = 'SPHERONIX_PRESENCE_PING_TASK';
 
 const isExpoGo =
   Constants.appOwnership === 'expo' ||
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const isAndroidExpoGo = Platform.OS === 'android' && isExpoGo;
+
+const pingSchedule = createPingSchedule();
 
 // In-memory subscribers for location ping updates
 const listeners = new Set();
@@ -31,9 +35,11 @@ function notifySubscribers(result) {
 }
 
 /**
- * Execute single presence ping to authoritative backend
+ * Tells the server the phone is still at the office. Call it as often as you like:
+ * it sends about once a minute (see pingSchedule.js).
  */
 export async function sendPresencePing(coords) {
+  if (!pingSchedule.takeTurn()) return null;
   try {
     const payload = {
       lat: coords.latitude,
@@ -44,6 +50,7 @@ export async function sendPresencePing(coords) {
     const res = await api.post('/employee/presence/ping', payload);
     if (res.data?.success) {
       const result = res.data.data;
+      pingSchedule.answered(result);
       notifySubscribers(result);
       return result;
     }
@@ -71,7 +78,7 @@ TaskManager.defineTask(PRESENCE_TASK_NAME, async ({ data, error }) => {
       // 1. Process Strict Local Geofence
       await geofenceEngine.processValidLocation(latest.coords.latitude, latest.coords.longitude);
       
-      // 2. Send generic presence ping to backend (for path logging)
+      // 2. Tell the server the phone is still here
       await sendPresencePing(latest.coords);
     }
   }
@@ -128,11 +135,10 @@ export async function startPresenceTracking() {
           {
             accuracy: Location.Accuracy.Highest,
             timeInterval: 3000, // Target 3 seconds
-            distanceInterval: 0, // Removed distance interval so it emits every 15s even when stationary
+            distanceInterval: 0, // also reports while the person sits still
           },
           async (loc) => {
             if (isLocationValid(loc)) {
-              console.log('[watchPositionAsync] Got fresh coords:', loc.coords.latitude, loc.coords.longitude);
               await geofenceEngine.processValidLocation(loc.coords.latitude, loc.coords.longitude);
               await sendPresencePing(loc.coords);
             }

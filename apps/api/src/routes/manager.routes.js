@@ -8,7 +8,11 @@ const authenticate = require('../middleware/authenticate');
 const authorize = require('../middleware/authorize');
 const { uploadDailyLogDoc } = require('../middleware/upload.middleware');
 
+const requirePermission = require('../middleware/requirePermission');
+
 const isManager = [authenticate, authorize('manager')];
+// A manager with one specific permission. Every permission is described in config/managerPermissions.js.
+const allowed = (key) => [...isManager, requirePermission(key)];
 
 router.get('/status', managerController.getStatus);
 
@@ -28,45 +32,46 @@ router.patch('/team/daily-log/:logId', isManager, uploadDailyLogDoc, managerCont
 router.get('/team/daily-log/:logId/document', isManager, managerController.getDailyLogDocument);
 
 // Team Members
-router.post('/team/members', isManager, managerController.createTeamMember);
-router.delete('/team/members/:id', isManager, managerController.deleteTeamMember);
+router.post('/team/members', allowed('canManageTeamMembers'), managerController.createTeamMember);
+router.delete('/team/members/:id', allowed('canManageTeamMembers'), managerController.deleteTeamMember);
 router.get('/team/leave-requests', isManager, managerController.getTeamLeaveRequests);
-router.post('/team/leave/:id/decision', isManager, managerController.handleLeaveDecision);
+router.post('/team/leave/:id/decision', allowed('canApproveLeaves'), managerController.handleLeaveDecision);
 
 // Team Leave Quotas & Balances
 router.get('/team/:teamId/leave-quotas', isManager, managerController.getTeamLeaveQuotas);
-router.put('/team/:teamId/leave-quotas', isManager, managerController.updateTeamLeaveQuotas);
+router.put('/team/:teamId/leave-quotas', allowed('canManageLeaveQuotas'), managerController.updateTeamLeaveQuotas);
 router.get('/team/members/:id/leave-balances', isManager, managerController.getMemberLeaveBalances);
 
 // Overtime (Two-Stage Approvals: Stage 1 Permission & Stage 2 Work Verification)
 router.get('/team/overtime', isManager, overtimeController.getTeamOvertime);
-router.post('/team/overtime/:id/permission-decision', isManager, overtimeController.handlePermissionDecision);
-router.post('/team/overtime/:id/work-decision', isManager, overtimeController.handleWorkVerificationDecision);
+router.post('/team/overtime/:id/permission-decision', allowed('canApproveOvertime'), overtimeController.handlePermissionDecision);
+router.post('/team/overtime/:id/work-decision', allowed('canApproveOvertime'), overtimeController.handleWorkVerificationDecision);
 
-router.get('/device-requests', isManager, managerController.getDeviceRequests);
-router.patch('/device-requests/:id/decision', isManager, managerController.handleDeviceRequestDecision);
+router.get('/device-requests', allowed('canManageDeviceRequests'), managerController.getDeviceRequests);
+router.patch('/device-requests/:id/decision', allowed('canManageDeviceRequests'), managerController.handleDeviceRequestDecision);
 
-router.get('/location-requests', isManager, managerController.getLocationRequests);
-router.patch('/location-requests/:id/decision', isManager, managerController.handleLocationRequestDecision);
+router.get('/location-requests', allowed('canManageLocationRequests'), managerController.getLocationRequests);
+router.patch('/location-requests/:id/decision', allowed('canManageLocationRequests'), managerController.handleLocationRequestDecision);
 
 // Manual Attendance Decisions
-router.post('/team/manual-attendance/:id/decision', isManager, managerController.handleManualAttendanceDecision);
+router.post('/team/manual-attendance/:id/decision', allowed('canApproveManualAttendance'), managerController.handleManualAttendanceDecision);
 
 // Session Reactivations (Auto-checkout reviews for manager's teams)
 router.get('/session-reactivations', isManager, managerController.getSessionReactivations);
-router.post('/session-reactivations/:id/decision', isManager, managerController.handleSessionReactivationDecision);
-router.post('/session-reactivations/:id/approve', isManager, managerController.handleSessionReactivationDecision);
-router.post('/session-reactivations/:id/reject', isManager, managerController.handleSessionReactivationDecision);
+router.post('/session-reactivations/:id/decision', allowed('canReviewReactivations'), managerController.handleSessionReactivationDecision);
+router.post('/session-reactivations/:id/approve', allowed('canReviewReactivations'), managerController.handleSessionReactivationDecision);
+router.post('/session-reactivations/:id/reject', allowed('canReviewReactivations'), managerController.handleSessionReactivationDecision);
 
-// System Settings & Configuration (Attendance Method, WiFi/IP, Office Locations)
+// Company-wide check-in settings: every manager can see them, but changing them affects everyone,
+// so that needs an admin or the "Edit check-in settings" permission (off by default).
 router.get('/attendance-method/active', isManager, adminController.getActiveAttendanceMethod);
-router.patch('/attendance-method/switch', isManager, adminController.switchAttendanceMethod);
-router.patch('/attendance-method/heartbeat', isManager, adminController.toggleHeartbeatMonitoring);
+router.patch('/attendance-method/switch', allowed('canManageCompanySettings'), adminController.switchAttendanceMethod);
+router.patch('/attendance-method/heartbeat', allowed('canManageCompanySettings'), adminController.toggleHeartbeatMonitoring);
 
 router.get('/office-locations', isManager, adminController.getOfficeLocations);
-router.post('/office-locations', isManager, adminController.createOfficeLocation);
-router.patch('/office-locations/:id', isManager, adminController.updateOfficeLocation);
-router.delete('/office-locations/:id', isManager, adminController.deleteOfficeLocation);
+router.post('/office-locations', allowed('canManageCompanySettings'), adminController.createOfficeLocation);
+router.patch('/office-locations/:id', allowed('canManageCompanySettings'), adminController.updateOfficeLocation);
+router.delete('/office-locations/:id', allowed('canManageCompanySettings'), adminController.deleteOfficeLocation);
 router.get('/current-ip', isManager, adminController.getCurrentIp);
 
 // Notifications badge

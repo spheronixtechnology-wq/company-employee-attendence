@@ -4,7 +4,7 @@
  * Date and time helpers for the Ops Portal. Days are 'YYYY-MM-DD' strings in the ops timezone,
  * times are 'HH:MM' (24-hour). Weeks are ISO weeks ('2026-W52', Monday to Sunday).
  */
-const { FIXED_HOLIDAYS, VARIABLE_HOLIDAYS, parseExtraHolidays } = require('../../config/holidays');
+const { isHolidayDate } = require('../../config/holidays');
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -48,10 +48,7 @@ const daysBetween = (from, to) => {
   return out;
 };
 
-const isHoliday = (day) =>
-  FIXED_HOLIDAYS.includes(day.slice(5)) ||
-  (VARIABLE_HOLIDAYS[Number(day.slice(0, 4))] || []).includes(day) ||
-  parseExtraHolidays().includes(day);
+const isHoliday = (day) => isHolidayDate(day);
 
 const isWorkingDay = (day, workingDays) => workingDays.includes(weekdayOf(day)) && !isHoliday(day);
 

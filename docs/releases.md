@@ -42,5 +42,5 @@ On a quiet evening: release a tiny change, roll it back, then restore a backup i
 ## Rules
 
 - Database changes must also work with the previous version: add in one release, remove in a later one.
-- `deploy.sh`, `nginx.conf` and `ecosystem.config.json` in this repo describe an old EC2 setup that is not in use.
+- `deploy.sh`, `nginx.conf` and `ecosystem.config.json` are for the AWS launch in `docs/aws-launch.md`, not for Render.
 - The LMS has its own steps in `templates/ec2-deploy/README.md`.

@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 
 const deviceRequestSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  // 'expired': a temporary request whose time passed before anyone decided (services/cleanup.service.js)
+  status: { type: String, enum: ['pending', 'approved', 'rejected', 'expired'], default: 'pending' },
   requestType: { type: String, enum: ['register', 'temporary', 'replacement', 'lost'], default: 'register' },
   reason: { type: String, default: '' },
   requestedDeviceLabel: { type: String, default: null },

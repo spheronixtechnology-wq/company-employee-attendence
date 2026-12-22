@@ -52,6 +52,10 @@ const userSchema = new mongoose.Schema(
     officeBranch: { type: String, trim: true, default: null },
     reportingManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     teamShift: { type: String, trim: true, default: null },
+    // Personal shift that overrides the team's shift (e.g. one night-shift person in a day team).
+    shiftId: { type: mongoose.Schema.Types.ObjectId, ref: 'Shift', default: null },
+    // Expo push token of the person's phone, for notifications while the app is closed.
+    expoPushTokens: { type: [String], default: [], select: false },
     joinedDate: {
       type: Date,
       default: Date.now,
@@ -112,6 +116,12 @@ const userSchema = new mongoose.Schema(
       select: false,
       default: null,
     },
+    // SHA-256 of each unused recovery code (for a lost phone). The codes themselves are shown once.
+    mfaRecoveryCodes: {
+      type: [String],
+      select: false,
+      default: [],
+    },
     employeeId: {
       type: String,
       unique: true,
@@ -152,6 +162,8 @@ userSchema.methods.toSafeObject = function () {
   delete obj.passwordHash;
   delete obj.mfaSecret;
   delete obj.mfaPendingSecret;
+  delete obj.mfaRecoveryCodes;
+  delete obj.expoPushTokens;
   return obj;
 };
 

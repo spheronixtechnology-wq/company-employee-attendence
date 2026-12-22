@@ -1,117 +1,127 @@
 #!/bin/bash
 # ──────────────────────────────────────────────────────────────────────────────
-# Spheronix Attendance System — EC2 Deployment Script
-# Run this on a fresh Ubuntu 22.04 LTS EC2 instance (t3.medium or above)
+# Spheronix Attendance System — one-time server setup on AWS EC2
+#
+# Server: t4g.medium (ARM, 2 CPU, 4 GB), Ubuntu 24.04 LTS, region ap-south-1 (Mumbai).
+# Database: MongoDB Atlas Flex (Mumbai) — NOT on this server. Put its address in apps/api/.env.
+# Websites: built by GitHub Actions (.github/workflows/deploy-ec2.yml) and copied here,
+#           so this small server never runs the 4 GB website build.
+#
+# Run as the ubuntu user:  bash deploy.sh
+# Safe to run again: every step checks what is already done.
+# Full walkthrough: docs/aws-launch.md
 # ──────────────────────────────────────────────────────────────────────────────
-set -e
-
-echo "════════════════════════════════════════════════════════════"
-echo " Spheronix Attendance System — Production Deployment"
-echo "════════════════════════════════════════════════════════════"
+set -Eeuo pipefail
 
 PROJECT_DIR="/home/ubuntu/attendance-system"
+REPO_URL="${REPO_URL:-https://github.com/spheronixtechnology-wq/company-employee-attendence.git}"
+DOMAINS=(admin.spheronixtechnology.in manager.spheronixtechnology.in employee.spheronixtechnology.in api.spheronixtechnology.in)
+CERT_EMAIL="${CERT_EMAIL:-admin@spheronixtechnology.in}"
+WEB_ROOT="/var/www/attendance"
 
-# ── 1. System Updates ─────────────────────────────────────────────────────────
-echo "📦 [1/10] Updating system..."
-sudo apt-get update -y && sudo apt-get upgrade -y
+step() { echo -e "\n📦 $*"; }
 
-# ── 2. Install Node.js 20 LTS ─────────────────────────────────────────────────
-echo "📦 [2/10] Installing Node.js 20..."
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
-node --version
-npm --version
+step "[1/10] System updates and basic tools"
+sudo apt-get update -y
+sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
+sudo apt-get install -y curl git rsync unzip ufw
 
-# ── 3. Install PM2 globally ───────────────────────────────────────────────────
-echo "📦 [3/10] Installing PM2..."
-sudo npm install -g pm2
-pm2 --version
-
-# ── 4. Install Nginx ──────────────────────────────────────────────────────────
-echo "📦 [4/10] Installing Nginx..."
-sudo apt-get install -y nginx
-sudo systemctl enable nginx
-sudo systemctl start nginx
-
-# ── 5. Install Certbot ────────────────────────────────────────────────────────
-echo "📦 [5/10] Installing Certbot..."
-sudo apt-get install -y certbot python3-certbot-nginx
-
-# ── 6. Clone/Copy Project ─────────────────────────────────────────────────────
-echo "📦 [6/10] Setting up project..."
-if [ -d "$PROJECT_DIR" ]; then
-    echo "Project directory exists, pulling latest..."
-    cd $PROJECT_DIR && git pull
-else
-    echo "Cloning repository..."
-    git clone https://github.com/spheronixtechnology/attendance-system.git $PROJECT_DIR
+step "[2/10] 2 GB swap (keeps the API alive if memory runs short)"
+if ! swapon --show | grep -q /swapfile; then
+  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+  sudo mkswap /swapfile && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 fi
 
-# ── 7. Install API Dependencies ───────────────────────────────────────────────
-echo "📦 [7/10] Installing API dependencies..."
-cd $PROJECT_DIR/apps/api
-npm install --production
+step "[3/10] Node.js 22 LTS and PM2"
+if ! node -v 2>/dev/null | grep -q '^v22'; then
+  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+  sudo apt-get install -y nodejs
+fi
+sudo npm install -g pm2@latest
+node --version && pm2 --version
 
-# ── 8. Build Frontend Apps ────────────────────────────────────────────────────
-echo "📦 [8/10] Building frontend apps..."
+step "[4/10] Nginx, Certbot and firewall"
+sudo apt-get install -y nginx certbot python3-certbot-nginx
+sudo systemctl enable --now nginx
+sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw --force enable
+
+step "[5/10] Code"
+if [ -d "$PROJECT_DIR/.git" ]; then
+  git -C "$PROJECT_DIR" pull --ff-only
+else
+  git clone "$REPO_URL" "$PROJECT_DIR"
+fi
+
+step "[6/10] API dependencies (production only)"
+cd "$PROJECT_DIR/apps/api"
+npm ci --omit=dev
+
+step "[7/10] API settings file"
+if [ ! -f "$PROJECT_DIR/apps/api/.env" ]; then
+  cp "$PROJECT_DIR/apps/api/.env.example" "$PROJECT_DIR/apps/api/.env"
+  chmod 600 "$PROJECT_DIR/apps/api/.env"
+  echo "⚠️  Created apps/api/.env from the template. Fill it in now (Atlas address, secrets, SMTP):"
+  echo "    nano $PROJECT_DIR/apps/api/.env"
+  echo "    Then run this script again."
+  exit 0
+fi
+grep -q '^NODE_ENV=production' "$PROJECT_DIR/apps/api/.env" || echo "⚠️  Set NODE_ENV=production in apps/api/.env"
+
+step "[8/10] Website folders (filled by the GitHub deploy workflow)"
+sudo mkdir -p "$WEB_ROOT"/{admin,manager,employee}
+sudo chown -R ubuntu:ubuntu "$WEB_ROOT"
 for app in admin manager employee; do
-    echo "  Building $app..."
-    cd $PROJECT_DIR/apps/$app
-    npm install
-    npm run build
-    echo "  ✅ $app built successfully"
+  [ -f "$WEB_ROOT/$app/index.html" ] || echo "<p>Deploying…</p>" > "$WEB_ROOT/$app/index.html"
 done
 
-# ── 9. Configure Nginx ────────────────────────────────────────────────────────
-echo "📦 [9/10] Configuring Nginx..."
-sudo cp $PROJECT_DIR/nginx.conf /etc/nginx/sites-available/attendance-system
+step "[9/10] Free SSL certificates (Let's Encrypt) and the Nginx site"
+# nginx.conf expects one certificate per name, so get any that are missing first.
+missing=()
+for d in "${DOMAINS[@]}"; do
+  sudo test -f "/etc/letsencrypt/live/$d/fullchain.pem" || missing+=("$d")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "Getting certificates for: ${missing[*]} (the DNS names must already point at this server)"
+  sudo systemctl stop nginx
+  for d in "${missing[@]}"; do
+    sudo certbot certonly --standalone -d "$d" --non-interactive --agree-tos --email "$CERT_EMAIL" || \
+      { sudo systemctl start nginx; echo "❌ No certificate for $d. Check its DNS A record, then run this script again."; exit 1; }
+  done
+  sudo systemctl start nginx
+fi
+sudo test -f /etc/letsencrypt/options-ssl-nginx.conf || sudo tee /etc/letsencrypt/options-ssl-nginx.conf >/dev/null <<'SSL'
+ssl_session_cache shared:le_nginx_SSL:10m;
+ssl_session_timeout 1440m;
+ssl_session_tickets off;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers off;
+SSL
+sudo test -f /etc/letsencrypt/ssl-dhparams.pem || sudo openssl dhparam -out /etc/letsencrypt/ssl-dhparams.pem 2048
+sudo cp "$PROJECT_DIR/nginx.conf" /etc/nginx/sites-available/attendance-system
 sudo ln -sf /etc/nginx/sites-available/attendance-system /etc/nginx/sites-enabled/
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
+# Renewal: certbot's systemd timer renews; this hook reloads Nginx afterwards.
+echo -e '#!/bin/sh\nsystemctl reload nginx' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh >/dev/null
+sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 
-# ── 10. Setup SSL with Certbot ────────────────────────────────────────────────
-echo "📦 [10/10] Setting up SSL..."
-sudo certbot --nginx \
-    -d admin.spheronixtechnology.in \
-    -d manager.spheronixtechnology.in \
-    -d employee.spheronixtechnology.in \
-    -d api.spheronixtechnology.in \
-    --non-interactive \
-    --agree-tos \
-    --email admin@spheronixtechnology.in
-
-# ── 11. Create .env file if not exists ───────────────────────────────────────
-if [ ! -f "$PROJECT_DIR/apps/api/.env" ]; then
-    echo "⚠️  Creating .env from template — EDIT THIS IMMEDIATELY!"
-    cp $PROJECT_DIR/apps/api/.env.example $PROJECT_DIR/apps/api/.env
-    echo "   → Edit: nano $PROJECT_DIR/apps/api/.env"
-fi
-
-# ── 12. Start API with PM2 ────────────────────────────────────────────────────
-echo "🚀 Starting API with PM2..."
-mkdir -p /var/log/pm2
-cd $PROJECT_DIR
-pm2 start ecosystem.config.json
+step "[10/10] Start the API with PM2 (restarts on crash and on reboot)"
+sudo mkdir -p /var/log/pm2 && sudo chown ubuntu:ubuntu /var/log/pm2
+cd "$PROJECT_DIR"
+pm2 startOrReload ecosystem.config.json --only attendance-api
 pm2 save
-sudo pm2 startup systemd -u ubuntu --hp /home/ubuntu
-
-# ── 13. Setup Certbot auto-renewal ───────────────────────────────────────────
-echo "🔒 Setting up SSL auto-renewal..."
-echo "0 12 * * * /usr/bin/certbot renew --quiet --post-hook 'systemctl reload nginx'" | sudo crontab -
+sudo env PATH="$PATH" pm2 startup systemd -u ubuntu --hp /home/ubuntu >/dev/null
+pm2 install pm2-logrotate >/dev/null 2>&1 || true
+pm2 set pm2-logrotate:max_size 20M >/dev/null 2>&1 || true
+pm2 set pm2-logrotate:retain 14 >/dev/null 2>&1 || true
 
 echo ""
 echo "════════════════════════════════════════════════════════════"
-echo "✅ Deployment Complete!"
-echo ""
-echo "🔗 Endpoints:"
-echo "   Admin:    https://admin.spheronixtechnology.in"
-echo "   Manager:  https://manager.spheronixtechnology.in"
-echo "   Employee: https://employee.spheronixtechnology.in"
-echo "   API:      https://api.spheronixtechnology.in"
-echo ""
-echo "📋 Next Steps:"
-echo "   1. Edit .env: nano $PROJECT_DIR/apps/api/.env"
-echo "   2. Run seed:  cd $PROJECT_DIR && node apps/api/src/scripts/seed.js"
-echo "   3. Check PM2: pm2 status"
-echo "   4. Check logs: pm2 logs attendance-api"
+echo "✅ Server ready."
+echo "   Health check:  curl -s https://api.spheronixtechnology.in/health"
+echo "   Logs:          pm2 logs attendance-api"
+echo "   First admin:   see docs/engineering/DEPLOYMENT_GUIDE.md (you choose the password; it is never printed)"
+echo "   Websites:      run the 'Deploy to EC2' workflow in GitHub Actions"
+echo "   Next:          docs/aws-launch.md — uptime alerts, backups, staging"
 echo "════════════════════════════════════════════════════════════"

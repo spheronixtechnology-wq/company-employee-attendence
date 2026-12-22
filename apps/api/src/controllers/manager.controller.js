@@ -1,6 +1,5 @@
 const Team = require('../models/Team');
 const User = require('../models/User');
-const ManagerPermission = require('../models/ManagerPermission');
 const Attendance = require('../models/Attendance');
 const DailyLog = require('../models/DailyLog');
 const LeaveRequest = require('../models/LeaveRequest');
@@ -21,66 +20,71 @@ const storageService = require('../services/storage/storageService');
 const { writeAuditLog } = require('../services/audit.service');
 const { createNotification } = require('../services/notification.service');
 const sessionReactivationService = require('../services/sessionReactivation.service');
+const { getManagedTeams, getTeamMemberIds } = require('../services/teamAccess.service');
+const { can } = require('../services/managerPermission.service');
+const { passwordProblem } = require('../services/password.service');
+const { getClientIp } = require('../utils/ipUtils');
 
-const { emitToUser, emitToTeam, emitToManagers, emitToAdmins, emitToDeviceRequest, emitToAll } = require('../socket');
+const { emitToUser, emitToDeviceRequest } = require('../socket');
+const { tellManagersOf, tellAbout } = require('../services/liveNotices.service');
 
 const { success, badRequest, forbidden, notFound, serverError } = require('../utils/response');
-const { getTodayDateString } = require('../utils/dateUtils');
+const { getTodayDateString, getCurrentYear } = require('../utils/dateUtils');
 const { formatDeviceLabel } = require('../utils/deviceUtils');
 
 // --- Helpers ---
 
-/**
- * Resolves all teams managed by or associated with a manager.
- * Matches teams where leadUserId === userId OR _id === user.teamId.
- */
-const getManagedTeams = async (user) => {
-  const userId = user._id || user;
-  
-  // Check if manager has permission to view all departments
-  const perm = await ManagerPermission.findOne({ userId });
-  if (perm && perm.permissions?.canViewAllDepartments) {
-    return await Team.find({ isActive: true }).lean();
-  }
+/** First managed team, for older callers. */
+const getManagedTeam = async (userId) => (await getManagedTeams(userId))[0] || null;
 
-  let teamId = user.teamId?._id || user.teamId;
-  if (!teamId && user._id) {
-    const userDoc = await User.findById(userId).select('teamId');
-    teamId = userDoc?.teamId;
-  }
-  const conditions = [{ leadUserId: userId }];
-  if (teamId) {
-    conditions.push({ _id: teamId });
-  }
-  return await Team.find({ $or: conditions, isActive: true }).lean();
+/** Turns "09:30" on a date into the exact moment in India, wherever the server runs. */
+const istMoment = (date, time) => {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '')) return null;
+  const d = new Date(`${date}T${time}:00.000+05:30`);
+  return Number.isNaN(d.getTime()) ? null : d;
 };
 
 /**
- * Backward compatibility helper for single team lookups.
+ * After a manager saves someone's daily log, ticks "log submitted" on that day's attendance.
+ * The check-in, check-out and hours typed into the log only change the attendance record (which
+ * salary is based on) when the manager has the "Edit attendance times" permission.
+ * @returns {Promise<boolean>} whether the attendance times were changed
  */
-const getManagedTeam = async (userId) => {
-  const teams = await getManagedTeams(userId);
-  return teams.length > 0 ? teams[0] : null;
+const applyLogToAttendance = async ({ req, userId, date, checkInTime, checkOutTime, hoursSpent }) => {
+  const filter = { userId, date };
+  const wantsEdit = !!(checkInTime || checkOutTime || hoursSpent);
+  if (!wantsEdit || !(await can(req.user, 'canEditAttendance'))) {
+    await Attendance.updateOne(filter, { $set: { dailyLogSubmitted: true } });
+    return !wantsEdit;
+  }
+
+  const set = { dailyLogSubmitted: true };
+  const inAt = istMoment(date, checkInTime);
+  const outAt = istMoment(date, checkOutTime);
+  if (inAt) set.checkInTime = inAt;
+  if (outAt) set.checkOutTime = outAt;
+  if (hoursSpent) {
+    const workMins = Math.round(parseFloat(hoursSpent) * 60);
+    set.actualWorkMinutes = workMins;
+    set.totalDurationMinutes = workMins;
+    set.status = 'present';
+  }
+
+  const before = await Attendance.findOneAndUpdate(filter, { $set: set }, { upsert: true, new: false });
+  const pick = (a) => ({ checkInTime: a?.checkInTime ?? null, checkOutTime: a?.checkOutTime ?? null, actualWorkMinutes: a?.actualWorkMinutes ?? null, status: a?.status ?? null });
+  await writeAuditLog({
+    action: 'ATTENDANCE_EDITED',
+    performedBy: req.user,
+    targetCollection: 'attendance',
+    targetId: before?._id || null,
+    targetUserId: userId,
+    metadata: { date, before: pick(before), changes: set, source: 'manager_daily_log' },
+    ipAddress: getClientIp(req),
+  });
+  return true;
 };
 
-/**
- * Gets all employee user IDs belonging to the given team(s).
- */
-const getTeamMemberIds = async (teamIds, excludeUserId = null) => {
-  const ids = Array.isArray(teamIds) ? teamIds : (teamIds ? [teamIds] : []);
-  if (!ids.length) return [];
-  const query = { teamId: { $in: ids }, role: { $in: ['employee'] }, deletedAt: null };
-  if (excludeUserId) query._id = { $ne: excludeUserId };
-  const members = await User.find(query).select('_id').lean();
-  return members.map(m => m._id);
-};
-
-const checkManagerPermission = async (managerId, permissionKey) => {
-  const perm = await ManagerPermission.findOne({ userId: managerId });
-  // If no permission doc, default to allow. Otherwise check the specific key.
-  if (!perm || !perm.permissions) return true;
-  return perm.permissions[permissionKey] !== false;
-};
+const NO_ATTENDANCE_EDIT = ' Attendance times were not changed, because you do not have the "Edit attendance times" permission.';
 
 // --- Endpoints ---
 
@@ -329,7 +333,7 @@ const getTeamLeaveRequests = async (req, res) => {
 };
 
 
-const handleLeaveDecision = async (req, res) => {
+const handleLeaveDecision = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { decision, decisionNote } = req.body;
@@ -356,18 +360,9 @@ const handleLeaveDecision = async (req, res) => {
       decisionNote
     });
 
-    // Real-time WebSocket emission to the employee
-    emitToUser(leave.userId, 'leave:request_resolved', {
-      leaveId: id,
-      decision,
-      decisionNote,
-      leave: updatedLeave,
-    });
-
     return success(res, `Leave request ${decision}`, { leave: updatedLeave });
   } catch (error) {
-    console.error('handleLeaveDecision error:', error);
-    return res.status(error.statusCode || 400).json({ success: false, message: error.message || 'Failed to handle leave decision' });
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
@@ -535,7 +530,10 @@ const createTeamMember = async (req, res) => {
       return badRequest(res, 'Missing required fields.');
     }
 
-    const existingUser = await User.findOne({ email });
+    const weak = passwordProblem(password);
+    if (weak) return badRequest(res, weak);
+
+    const existingUser = await User.findOne({ email: String(email).trim().toLowerCase() });
     if (existingUser) return badRequest(res, 'User with this email already exists.');
 
     const teams = await getManagedTeams(req.user);
@@ -583,6 +581,8 @@ const submitTeamMemberDailyLog = async (req, res) => {
   try {
     const { userId, logDate, hoursSpent, taskTitle, projectName, description, blockers, checkInTime, checkOutTime } = req.body;
     if (!userId || !logDate || !hoursSpent) return badRequest(res, 'User ID, Date, and Hours are required');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(logDate)) return badRequest(res, 'The date must look like 2026-12-31.');
+    if (!(parseFloat(hoursSpent) > 0 && parseFloat(hoursSpent) <= 24)) return badRequest(res, 'Hours must be between 0 and 24.');
 
     const targetUser = await User.findById(userId);
     if (!targetUser || !targetUser.teamId) return badRequest(res, 'User not found or unassigned');
@@ -659,30 +659,9 @@ const submitTeamMemberDailyLog = async (req, res) => {
 
     await log.save();
 
-    // Mark dailyLogSubmitted in Attendance and sync check-in/out
-    const attUpdate = { dailyLogSubmitted: true };
-    if (checkInTime) {
-      const d = new Date(`${logDate}T${checkInTime}:00`);
-      if (!isNaN(d.getTime())) attUpdate.checkInTime = d;
-    }
-    if (checkOutTime) {
-      const d = new Date(`${logDate}T${checkOutTime}:00`);
-      if (!isNaN(d.getTime())) attUpdate.checkOutTime = d;
-    }
-    if (hoursSpent) {
-      const workMins = Math.round(parseFloat(hoursSpent) * 60);
-      attUpdate.actualWorkMinutes = workMins;
-      attUpdate.totalDurationMinutes = workMins;
-      attUpdate.status = 'present';
-    }
+    const attendanceChanged = await applyLogToAttendance({ req, userId, date: logDate, checkInTime, checkOutTime, hoursSpent });
 
-    await Attendance.updateOne(
-      { userId, date: logDate },
-      { $set: attUpdate }, // updatedAt is set by the Attendance pre-update hook
-      { upsert: true }
-    );
-
-    return success(res, 'Daily log submitted successfully', { log });
+    return success(res, `Daily log submitted successfully.${attendanceChanged ? '' : NO_ATTENDANCE_EDIT}`, { log, attendanceChanged });
     } catch (saveError) {
       if (uploadResultKey) {
         await storageService.deleteFile(uploadResultKey).catch(console.error);
@@ -708,6 +687,7 @@ const updateTeamMemberDailyLog = async (req, res) => {
       return res.status(authCheck.status).json({ success: false, message: authCheck.message });
     }
 
+    if (hoursSpent && !(parseFloat(hoursSpent) > 0 && parseFloat(hoursSpent) <= 24)) return badRequest(res, 'Hours must be between 0 and 24.');
     if (hoursSpent) log.hoursSpent = parseFloat(hoursSpent);
     if (checkInTime !== undefined) log.checkInTime = checkInTime;
     if (checkOutTime !== undefined) log.checkOutTime = checkOutTime;
@@ -779,29 +759,9 @@ const updateTeamMemberDailyLog = async (req, res) => {
       throw saveError;
     }
 
-    const attUpdate = { dailyLogSubmitted: true };
-    if (checkInTime) {
-      const d = new Date(`${log.logDate}T${checkInTime}:00`);
-      if (!isNaN(d.getTime())) attUpdate.checkInTime = d;
-    }
-    if (checkOutTime) {
-      const d = new Date(`${log.logDate}T${checkOutTime}:00`);
-      if (!isNaN(d.getTime())) attUpdate.checkOutTime = d;
-    }
-    if (hoursSpent) {
-      const workMins = Math.round(parseFloat(hoursSpent) * 60);
-      attUpdate.actualWorkMinutes = workMins;
-      attUpdate.totalDurationMinutes = workMins;
-      attUpdate.status = 'present';
-    }
+    const attendanceChanged = await applyLogToAttendance({ req, userId: log.userId, date: log.logDate, checkInTime, checkOutTime, hoursSpent });
 
-    await Attendance.updateOne(
-      { userId: log.userId, date: log.logDate },
-      { $set: attUpdate }, // updatedAt is set by the Attendance pre-update hook
-      { upsert: true }
-    );
-
-    return success(res, 'Daily log updated successfully', { log });
+    return success(res, `Daily log updated successfully.${attendanceChanged ? '' : NO_ATTENDANCE_EDIT}`, { log, attendanceChanged });
   } catch (error) {
     console.error('updateTeamMemberDailyLog error:', error);
     return badRequest(res, 'Failed to update log');
@@ -810,9 +770,6 @@ const updateTeamMemberDailyLog = async (req, res) => {
 
 const getDeviceRequests = async (req, res) => {
   try {
-    const canManage = await checkManagerPermission(req.user._id, 'canManageDeviceRequests');
-    if (!canManage) return forbidden(res, 'You do not have permission to manage device requests');
-
     const status = req.query.status || 'pending';
     const teams = await getManagedTeams(req.user);
     if (!teams || teams.length === 0) {
@@ -868,9 +825,6 @@ const getDeviceRequests = async (req, res) => {
 
 const handleDeviceRequestDecision = async (req, res) => {
   try {
-    const canManage = await checkManagerPermission(req.user._id, 'canManageDeviceRequests');
-    if (!canManage) return forbidden(res, 'You do not have permission to manage device requests');
-
     const { id } = req.params;
     const { action, decisionNote, approvedUntil } = req.body;
 
@@ -890,12 +844,12 @@ const handleDeviceRequestDecision = async (req, res) => {
     }
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected';
-    request.status = newStatus;
-    request.decisionNote = decisionNote;
-    if (action === 'approve' && approvedUntil) {
-      request.requestedUntil = approvedUntil;
-    }
-    await request.save();
+    // Only a request that is still pending can be decided, and only once.
+    const decided = { status: newStatus, decisionNote };
+    if (action === 'approve' && approvedUntil) decided.requestedUntil = approvedUntil;
+    const claimed = await DeviceRequest.findOneAndUpdate({ _id: id, status: 'pending' }, { $set: decided }, { new: true });
+    if (!claimed) return badRequest(res, `This request has already been ${request.status === 'pending' ? 'decided' : request.status}.`);
+    request.set(claimed.toObject());
 
     if (action === 'approve') {
       // Deactivate existing device
@@ -944,13 +898,7 @@ const handleDeviceRequestDecision = async (req, res) => {
       decisionNote,
       userId: request.userId,
     });
-    emitToManagers('device:request_resolved', {
-      requestId: request._id,
-      action,
-      status: newStatus,
-      userId: request.userId,
-    });
-    emitToAdmins('device:request_resolved', {
+    await tellManagersOf(await User.findById(request.userId).select('teamId').lean(), 'device:request_resolved', {
       requestId: request._id,
       action,
       status: newStatus,
@@ -973,9 +921,6 @@ const handleDeviceRequestDecision = async (req, res) => {
 
 const getLocationRequests = async (req, res) => {
   try {
-    const canManage = await checkManagerPermission(req.user._id, 'canManageLocationRequests');
-    if (!canManage) return forbidden(res, 'You do not have permission to manage location requests');
-
     const status = req.query.status || 'pending';
     const teams = await getManagedTeams(req.user);
     if (!teams || teams.length === 0) {
@@ -1021,9 +966,6 @@ const getLocationRequests = async (req, res) => {
 
 const handleLocationRequestDecision = async (req, res) => {
   try {
-    const canManage = await checkManagerPermission(req.user._id, 'canManageLocationRequests');
-    if (!canManage) return forbidden(res, 'You do not have permission to manage location requests');
-
     const { id } = req.params;
     const { action, decisionNote } = req.body;
 
@@ -1043,9 +985,9 @@ const handleLocationRequestDecision = async (req, res) => {
     }
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected';
-    request.status = newStatus;
-    request.decisionNote = decisionNote;
-    await request.save();
+    const claimed = await LocationRequest.findOneAndUpdate({ _id: id, status: 'pending' }, { $set: { status: newStatus, decisionNote } }, { new: true });
+    if (!claimed) return badRequest(res, `This request has already been ${request.status === 'pending' ? 'decided' : request.status}.`);
+    request.set(claimed.toObject());
 
     if (action === 'approve') {
       await EmployeeLocation.updateMany({ userId: request.userId }, { isActive: false });
@@ -1141,11 +1083,10 @@ const handleManualAttendanceDecision = async (req, res) => {
     }
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected';
-    request.status = newStatus;
-    request.decidedBy = req.user._id;
-    request.decidedAt = new Date();
-    request.decisionNote = decisionNote || null;
-    await request.save();
+    const decided = { status: newStatus, decidedBy: req.user._id, decidedAt: new Date(), decisionNote: decisionNote || null };
+    const claimed = await ManualAttendanceRequest.findOneAndUpdate({ _id: id, status: 'pending' }, { $set: decided });
+    if (!claimed) return badRequest(res, 'Request has already been decided');
+    Object.assign(request, decided);
 
     // Now update or create the Attendance record for this user & requestDate
     let attendance = await Attendance.findOne({ userId: request.userId._id, date: request.requestDate });
@@ -1166,14 +1107,13 @@ const handleManualAttendanceDecision = async (req, res) => {
       attendance.checkInMethod = 'manual';
       // Set check-in time: if already set keep it; if today, now; if past, standard shift start 09:30
       if (!attendance.checkInTime) {
-        attendance.checkInTime = isToday ? now : new Date(`${request.requestDate}T09:30:00.000Z`);
+        attendance.checkInTime = isToday ? now : istMoment(request.requestDate, '09:30');
       }
       attendance.updatedAt = now;
       await attendance.save();
 
       await writeAuditLog({
-        performedBy: req.user._id,
-        performedByRole: req.user.role,
+        performedBy: req.user,
         action: 'ATTENDANCE_MANUAL_APPROVED',
         targetCollection: 'ManualAttendanceRequest',
         targetId: request._id,
@@ -1198,8 +1138,7 @@ const handleManualAttendanceDecision = async (req, res) => {
       }
 
       await writeAuditLog({
-        performedBy: req.user._id,
-        performedByRole: req.user.role,
+        performedBy: req.user,
         action: 'ATTENDANCE_MANUAL_REJECTED',
         targetCollection: 'ManualAttendanceRequest',
         targetId: request._id,
@@ -1218,13 +1157,11 @@ const handleManualAttendanceDecision = async (req, res) => {
     }
 
     // Real-time socket updates
-    if (request.teamId) {
-      emitToTeam(request.teamId, 'attendance:update', {
-        date: request.requestDate,
-        userId: request.userId._id,
-        status: action === 'approve' ? 'present' : 'absent',
-      });
-    }
+    await tellAbout(request.userId, 'attendance:update', {
+      date: request.requestDate,
+      userId: request.userId._id,
+      status: action === 'approve' ? 'present' : 'absent',
+    });
     emitToUser(request.userId._id, 'notification:new', {
       title: `Manual Attendance ${action === 'approve' ? 'Approved ✅' : 'Rejected ❌'}`,
     });
@@ -1355,9 +1292,12 @@ const deleteTeamMember = async (req, res) => {
 
     await writeAuditLog({
       action: 'DELETE_TEAM_MEMBER',
-      performedBy: req.user._id,
-      targetUser: memberId,
-      details: `Team member ${user.name} (${user.email}) was archived by manager.`,
+      performedBy: req.user,
+      targetCollection: 'users',
+      targetId: memberId,
+      targetUserId: memberId,
+      metadata: { name: user.name, email: user.email },
+      ipAddress: getClientIp(req),
     });
 
     return success(res, 'Team member archived successfully');
@@ -1458,7 +1398,7 @@ const updateTeamLeaveQuotas = async (req, res) => {
     // Now update all team members' allocated balances safely
     const teamMembers = await User.find({ teamId, role: 'employee', isActive: true }).lean();
     const leaveTypes = await LeaveType.find({ isActive: true }).lean();
-    const currentYear = new Date().getFullYear(); // Using JS date as util might not be imported
+    const currentYear = getCurrentYear();
 
     for (const member of teamMembers) {
       // 1. Initialize balances safely via the standard service (creates them if missing)
@@ -1472,7 +1412,8 @@ const updateTeamLeaveQuotas = async (req, res) => {
         return {
           updateOne: {
             filter: { userId: member._id, leaveTypeId: lt._id, year: currentYear },
-            update: { $set: { allocated: quota } }
+            // Keeps carried-forward and comp-off days; monthly-accrual types are corrected below
+            update: [{ $set: { entitlement: quota, allocated: { $add: [quota, { $ifNull: ['$carriedForward', 0] }, { $ifNull: ['$extra', 0] }] } } }]
             // Do NOT use upsert here, initializeLeaveBalances already handled creation.
             // Do NOT touch 'used'.
           }
@@ -1483,17 +1424,21 @@ const updateTeamLeaveQuotas = async (req, res) => {
         await LeaveBalance.bulkWrite(bulkOps);
       }
     }
+    // Monthly-accrual types: bring allocated back to "earned so far" instead of the full quota
+    await require('../services/leaveRules.service').recalcAccruals();
 
     await writeAuditLog({
       action: 'UPDATE_TEAM_QUOTA',
-      performedBy: req.user._id,
+      performedBy: req.user,
       targetCollection: 'teams',
       targetId: team._id,
-      details: `Manager updated leave quotas for team: ${team.name}`,
+      metadata: { team: team.name, quotas: team.leaveQuotas },
     });
 
-    // Notify all managers that quotas were updated in real-time
-    emitToManagers('leave:quotas_updated', { teamId: team._id, quotas: team.leaveQuotas });
+    // The quota screen shows one team, so only the people who look after this team get the new numbers
+    for (const id of new Set([team.leadUserId, req.user._id].filter(Boolean).map(String))) {
+      emitToUser(id, 'leave:quotas_updated', { teamId: team._id, quotas: team.leaveQuotas });
+    }
 
     return success(res, 'Team leave quotas updated successfully');
   } catch (error) {
@@ -1515,7 +1460,7 @@ const getMemberLeaveBalances = async (req, res) => {
       return res.status(authCheck.status).json({ success: false, message: authCheck.message });
     }
 
-    const currentYear = new Date().getFullYear();
+    const currentYear = getCurrentYear();
     const balances = await LeaveBalance.find({ userId: memberId, year: currentYear })
       .populate('leaveTypeId', 'name code')
       .lean();
@@ -1558,7 +1503,7 @@ const getSessionReactivations = async (req, res) => {
   }
 };
 
-const handleSessionReactivationDecision = async (req, res) => {
+const handleSessionReactivationDecision = async (req, res, next) => {
   try {
     const { id } = req.params;
     let { action, decision, notes } = req.body;
@@ -1608,8 +1553,7 @@ const handleSessionReactivationDecision = async (req, res) => {
 
     return success(res, result.message, result);
   } catch (error) {
-    console.error('manager.handleSessionReactivationDecision error:', error);
-    return badRequest(res, error.message || 'Failed to process session reactivation decision');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 

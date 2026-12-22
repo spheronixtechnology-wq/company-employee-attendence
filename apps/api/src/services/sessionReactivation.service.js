@@ -3,6 +3,7 @@ const User = require('../models/User');
 const { writeAuditLog } = require('./audit.service');
 const { createNotification } = require('./notification.service');
 const { emitToUser } = require('../socket');
+const { escapeRegex } = require('../utils/text');
 const { getTodayDateString, finalizeAttendanceCheckout, calcAttendanceMetrics } = require('../utils/dateUtils');
 
 /**
@@ -24,8 +25,8 @@ const getSessionReactivations = async ({ date, teamIds = null, search = '' }) =>
   }
   if (search && search.trim()) {
     userQuery.$or = [
-      { name: { $regex: search.trim(), $options: 'i' } },
-      { email: { $regex: search.trim(), $options: 'i' } },
+      { name: { $regex: escapeRegex(search.trim()), $options: 'i' } },
+      { email: { $regex: escapeRegex(search.trim()), $options: 'i' } },
     ];
   }
 

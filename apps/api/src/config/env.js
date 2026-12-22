@@ -14,6 +14,12 @@ const validateEnv = () => {
     }
   });
 
+  // Throws on a badly formed key, so a typo is found at start-up and not at someone's login.
+  require('../utils/secretBox').seal('check');
+  if (process.env.NODE_ENV === 'production' && !process.env.MFA_ENCRYPTION_KEY) {
+    console.warn('[WARN] MFA_ENCRYPTION_KEY is not set, so authenticator secrets are stored unencrypted. Create one with: openssl rand -hex 32');
+  }
+
   const problems = stagingProblems();
   if (problems.length) {
     console.error(`Staging will not start:\n- ${problems.join('\n- ')}`);

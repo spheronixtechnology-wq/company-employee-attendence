@@ -8,7 +8,7 @@ import {
   LayoutDashboard, ClipboardList, Calendar, FileText,
   LogOut, Menu, X, Smartphone, MapPin, Users,
   Settings, Wifi, Building2, Clock, UserCircle2, ShieldAlert,
-  ClipboardCheck, ListChecks, Inbox, Trophy, FlaskConical
+  ClipboardCheck, ListChecks, Inbox, Trophy, FlaskConical, CalendarDays, FileSpreadsheet
 } from 'lucide-react';
 
 const navItems = [
@@ -24,6 +24,8 @@ const navItems = [
   { path: '/team/overtime', label: 'Overtime', icon: Clock, id: 'nav-overtime' },
   { path: '/team/daily-logs', label: 'Daily Logs', icon: FileText, id: 'nav-logs' },
   { path: '/team/leave-requests', label: 'Leave Requests', icon: Calendar, id: 'nav-leaves' },
+  { path: '/team/payroll-export', label: 'Monthly Export', icon: FileSpreadsheet, id: 'nav-payroll' },
+  { path: '/holidays', label: 'Holidays & Hours', icon: CalendarDays, id: 'nav-holidays' },
   { path: '/device-requests', label: 'Device Requests', icon: Smartphone, id: 'nav-device-requests' },
   { path: '/attendance-method', label: 'Attendance Method', icon: Settings, id: 'nav-method' },
   { path: '/wifi-settings', label: 'WiFi / IP Settings', icon: Wifi, id: 'nav-wifi' },

@@ -9,6 +9,7 @@ const integrationCredentialService = require('../services/integrationCredential.
 const syncHealthService = require('../services/syncHealth.service');
 const { writeAuditLog } = require('../services/audit.service');
 const { verifyTotp } = require('../utils/mfaUtils');
+const secretBox = require('../utils/secretBox');
 const { getClientIp } = require('../utils/ipUtils');
 
 /**
@@ -103,7 +104,7 @@ const stepUpChallenge = async (req, res) => {
       });
     }
 
-    const isTotpValid = verifyTotp(otp.trim(), admin.mfaSecret);
+    const isTotpValid = verifyTotp(otp.trim(), secretBox.open(admin.mfaSecret));
     if (!isTotpValid) {
       await writeAuditLog({
         action: 'STEP_UP_FAILED',

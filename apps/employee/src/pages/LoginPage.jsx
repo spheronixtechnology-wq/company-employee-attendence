@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Eye, EyeOff, LogIn, Loader2, Smartphone, ShieldAlert,
@@ -239,6 +239,9 @@ export default function LoginPage() {
                   </>
                 )}
               </button>
+              <div className="text-center">
+                <Link to="/forgot-password" className="text-sm text-slate-500 hover:text-slate-800">Forgot password?</Link>
+              </div>
 
 
             </form>

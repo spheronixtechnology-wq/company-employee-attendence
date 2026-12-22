@@ -19,6 +19,7 @@
     "expo-local-authentication": "~57.0.3",
     "expo-location": "~57.0.20",
     "expo-network": "~57.0.2",
+    "expo-notifications": "~57.0.26",
     "expo-secure-store": "~57.0.4",
     "expo-sharing": "~57.0.22",
     "expo-splash-screen": "~57.0.9",
@@ -36,7 +37,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "prebuild": "expo prebuild",
-    "test": "node test-work-metrics.js && node test-checkin-modalities.js && node test-geofence-state-machine.js && node test-checkout-synchronization.js && node test-phase7-compliance.js",
+    "test": "node test-work-metrics.js && node test-checkin-modalities.js && node test-geofence-state-machine.js && node test-checkout-synchronization.js && node test-phase7-compliance.js && node test-ping-schedule.js",
     "export": "expo export --platform android"
   },
   "expo": {},

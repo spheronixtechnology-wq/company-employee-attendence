@@ -1,17 +1,20 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Loader2, ShieldCheck, UserCheck, Activity, CheckSquare,
+  Loader2, ShieldCheck, Activity, CheckSquare,
   Clock, RotateCcw, AlertTriangle, CheckCircle2, Shield,
-  Users, Search, RefreshCw, X, SlidersHorizontal, Lock,
-  KeyRound
+  Users, Search, RefreshCw, X, Lock
 } from 'lucide-react';
 import api from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
 import PageHeader from '../components/timechamp/PageHeader';
 import KpiTile from '../components/timechamp/KpiTile';
 import Panel from '../components/timechamp/Panel';
 
 export default function ManagerPermissionsPage() {
+  const { user } = useAuth();
   const [managers, setManagers] = useState([]);
+  const [admins, setAdmins] = useState([]);
+  const [definitions, setDefinitions] = useState([]); // every permission the server knows, with its label
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [resetModal, setResetModal] = useState({ open: false, manager: null });
@@ -25,6 +28,8 @@ export default function ManagerPermissionsPage() {
     try {
       const res = await api.get('/admin/manager-permissions');
       setManagers(res.data?.data?.managers || []);
+      setAdmins(res.data?.data?.admins || []);
+      setDefinitions(res.data?.data?.definitions || []);
     } catch (err) {
       console.error('Failed to fetch manager permissions:', err);
       setNotification({
@@ -61,7 +66,7 @@ export default function ManagerPermissionsPage() {
     );
 
     try {
-      await api.patch(`/admin/manager-permissions/${managerId}`, { permissions: updatedPerms });
+      await api.patch(`/admin/manager-permissions/${managerId}`, { permissions: { [permKey]: updatedPerms[permKey] } });
     } catch (err) {
       // Revert on failure
       fetchManagers(true);
@@ -84,9 +89,9 @@ export default function ManagerPermissionsPage() {
         text: res.data?.message || `MFA for ${manager.name} has been reset successfully.`,
       });
       // Optimistically update manager status to mfaEnabled: false
-      setManagers((prev) =>
-        prev.map((m) => (m._id === manager._id ? { ...m, mfaEnabled: false } : m))
-      );
+      const markPending = (list) => list.map((p) => (p._id === manager._id ? { ...p, mfaEnabled: false } : p));
+      setManagers(markPending);
+      setAdmins(markPending);
       setTimeout(() => setNotification(null), 6000);
     } catch (err) {
       setNotification({
@@ -98,6 +103,8 @@ export default function ManagerPermissionsPage() {
     }
   };
 
+  const hasFullAccess = useCallback((m) => definitions.length > 0 && definitions.every((d) => m.permissions?.[d.key]), [definitions]);
+
   // Metrics computation for KPI Ribbon
   const stats = useMemo(() => {
     const total = managers.length;
@@ -105,14 +112,7 @@ export default function ManagerPermissionsPage() {
     const mfaPending = managers.filter((m) => !m.mfaEnabled).length;
     const canApproveLeaves = managers.filter((m) => m.permissions?.canApproveLeaves).length;
     const canEditAttendance = managers.filter((m) => m.permissions?.canEditAttendance).length;
-    const fullAccess = managers.filter(
-      (m) =>
-        m.permissions?.canApproveLeaves &&
-        m.permissions?.canEditAttendance &&
-        m.permissions?.canAddPerformanceNotes &&
-        m.permissions?.canViewTeamReports &&
-        m.permissions?.canViewAllDepartments
-    ).length;
+    const fullAccess = managers.filter(hasFullAccess).length;
 
     return {
       total,
@@ -122,7 +122,7 @@ export default function ManagerPermissionsPage() {
       canEditAttendance,
       fullAccess,
     };
-  }, [managers]);
+  }, [managers, hasFullAccess]);
 
   // Filtered managers by search & status tab
   const filteredManagers = useMemo(() => {
@@ -138,17 +138,11 @@ export default function ManagerPermissionsPage() {
       if (statusFilter === 'mfa_active') return m.mfaEnabled;
       if (statusFilter === 'mfa_pending') return !m.mfaEnabled;
       if (statusFilter === 'full_access') {
-        return (
-          m.permissions?.canApproveLeaves &&
-          m.permissions?.canEditAttendance &&
-          m.permissions?.canAddPerformanceNotes &&
-          m.permissions?.canViewTeamReports &&
-          m.permissions?.canViewAllDepartments
-        );
+        return hasFullAccess(m);
       }
       return true;
     });
-  }, [managers, search, statusFilter]);
+  }, [managers, search, statusFilter, hasFullAccess]);
 
   if (loading) {
     return (
@@ -160,7 +154,7 @@ export default function ManagerPermissionsPage() {
   }
 
   return (
-    <div className="space-y-6 animate-fade-in text-slate-900 max-w-7xl mx-auto pb-8">
+    <div className="p-6 space-y-6 animate-fade-in text-slate-900 max-w-7xl mx-auto">
       {/* ── 1. Page Header (TimeChamp Style) ── */}
       <PageHeader
         title="Manager Permissions & MFA"
@@ -272,7 +266,7 @@ export default function ManagerPermissionsPage() {
           icon={Shield}
           value={stats.fullAccess}
           label="Full Authority"
-          subtext="All 5 Privileges Active"
+          subtext="Every permission on"
           variant="emerald"
         />
       </div>
@@ -349,13 +343,7 @@ export default function ManagerPermissionsPage() {
           <div className="grid gap-5">
             {filteredManagers.map((manager) => {
               const permissions = manager.permissions || {};
-              const activeCount = [
-                permissions.canApproveLeaves,
-                permissions.canEditAttendance,
-                permissions.canAddPerformanceNotes,
-                permissions.canViewTeamReports,
-                permissions.canViewAllDepartments,
-              ].filter(Boolean).length;
+              const activeCount = definitions.filter((d) => permissions[d.key]).length;
 
               return (
                 <div
@@ -378,14 +366,14 @@ export default function ManagerPermissionsPage() {
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                              activeCount === 5
+                              activeCount === definitions.length
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : activeCount > 0
                                 ? 'bg-sky-50 text-sky-700 border-sky-200'
                                 : 'bg-slate-100 text-slate-600 border-slate-200'
                             }`}
                           >
-                            {activeCount}/5 Privileges Active
+                            {activeCount} of {definitions.length} on
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 font-mono truncate mt-0.5">{manager.email}</p>
@@ -426,54 +414,46 @@ export default function ManagerPermissionsPage() {
                     </div>
                   </div>
 
-                  {/* 5 Interactive Permission Toggles */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 pt-5">
-                    <PermissionToggle
-                      id={`perm-leaves-${manager._id}`}
-                      label="Approve Leaves"
-                      description="Review & decide team leave requests"
-                      icon={<CheckSquare size={18} />}
-                      isActive={permissions.canApproveLeaves}
-                      onToggle={() => togglePermission(manager._id, 'canApproveLeaves')}
-                    />
-                    <PermissionToggle
-                      id={`perm-attendance-${manager._id}`}
-                      label="Edit Attendance"
-                      description="Correct punch times & attendance logs"
-                      icon={<Activity size={18} />}
-                      isActive={permissions.canEditAttendance}
-                      onToggle={() => togglePermission(manager._id, 'canEditAttendance')}
-                    />
-                    <PermissionToggle
-                      id={`perm-performance-${manager._id}`}
-                      label="Performance Notes"
-                      description="Submit conduct reviews & team remarks"
-                      icon={<UserCheck size={18} />}
-                      isActive={permissions.canAddPerformanceNotes}
-                      onToggle={() => togglePermission(manager._id, 'canAddPerformanceNotes')}
-                    />
-                    <PermissionToggle
-                      id={`perm-reports-${manager._id}`}
-                      label="Team Reports"
-                      description="Access hours summaries & analytics"
-                      icon={<ShieldCheck size={18} />}
-                      isActive={permissions.canViewTeamReports}
-                      onToggle={() => togglePermission(manager._id, 'canViewTeamReports')}
-                    />
-                    <PermissionToggle
-                      id={`perm-all-depts-${manager._id}`}
-                      label="All Depts Data"
-                      description="Access all departments & teams"
-                      icon={<Users size={18} />}
-                      isActive={permissions.canViewAllDepartments}
-                      onToggle={() => togglePermission(manager._id, 'canViewAllDepartments')}
-                    />
-                  </div>
+                  {[...new Set(definitions.map((d) => d.group))].map((group) => (
+                    <div key={group} className="pt-5">
+                      <h3 className="text-xs font-semibold text-slate-500 mb-2">{group}</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {definitions.filter((d) => d.group === group).map((d) => (
+                          <PermissionToggle
+                            key={d.key}
+                            id={`perm-${d.key}-${manager._id}`}
+                            label={d.label}
+                            description={d.description}
+                            isActive={!!permissions[d.key]}
+                            onToggle={() => togglePermission(manager._id, d.key)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               );
             })}
           </div>
         )}
+      </Panel>
+
+      <Panel title="Admins" subtitle="Admins also sign in with two steps. If one loses their phone and recovery codes, another admin can reset it here.">
+        <ul className="divide-y divide-slate-100">
+          {admins.map((admin) => (
+            <li key={admin._id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900">{admin.name}</p>
+                <p className="text-xs text-slate-500 truncate">{admin.email} · {admin.mfaEnabled ? 'Two-step login is on' : 'Sets up two-step login at the next sign-in'}</p>
+              </div>
+              {admin._id !== user?.id && admin.mfaEnabled && (
+                <button type="button" onClick={() => setResetModal({ open: true, manager: admin })} className="btn-ghost text-xs">
+                  <RotateCcw size={13} /> Reset MFA
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       </Panel>
 
       {/* ── 5. Confirmation Modal for MFA Reset ── */}
@@ -526,48 +506,24 @@ export default function ManagerPermissionsPage() {
   );
 }
 
-// ── Interactive Permission Card with iOS Switch ──
-const PermissionToggle = ({ label, description, icon, isActive, onToggle, id }) => (
-  <div
+// One permission, as a real switch that also works with the keyboard and screen readers
+const PermissionToggle = ({ label, description, isActive, onToggle, id }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={isActive}
     id={id}
     onClick={onToggle}
-    className={`p-4 rounded-2xl cursor-pointer transition-all duration-200 border flex items-center justify-between gap-3 select-none ${
-      isActive
-        ? 'bg-sky-50/50 border-sky-200 shadow-sm hover:border-sky-300 hover:bg-sky-50'
-        : 'bg-slate-50/50 border-slate-200 hover:border-slate-300 hover:bg-white'
+    className={`p-4 rounded-2xl text-left transition-colors border flex items-center justify-between gap-3 ${
+      isActive ? 'bg-sky-50/50 border-sky-200 hover:bg-sky-50' : 'bg-slate-50/50 border-slate-200 hover:bg-white'
     }`}
   >
-    <div className="flex items-center gap-3 min-w-0">
-      <div
-        className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
-          isActive
-            ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/20'
-            : 'bg-slate-100 text-slate-500'
-        }`}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <p className={`text-xs font-bold truncate ${isActive ? 'text-slate-900' : 'text-slate-700'}`}>
-          {label}
-        </p>
-        <p className="text-[10px] text-slate-500 truncate mt-0.5">
-          {description}
-        </p>
-      </div>
-    </div>
-
-    {/* Modern iOS-Style Toggle Switch */}
-    <div
-      className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 flex-shrink-0 flex items-center ${
-        isActive ? 'bg-sky-600' : 'bg-slate-300'
-      }`}
-    >
-      <div
-        className={`bg-white w-5 h-5 rounded-full shadow-md transform transition-transform duration-200 ${
-          isActive ? 'translate-x-5' : 'translate-x-0'
-        }`}
-      />
-    </div>
-  </div>
+    <span className="min-w-0">
+      <span className="block text-sm font-semibold text-slate-900">{label}</span>
+      <span className="block text-xs text-slate-600 mt-0.5">{description}</span>
+    </span>
+    <span aria-hidden="true" className={`w-11 h-6 rounded-full p-0.5 transition-colors flex-shrink-0 flex items-center ${isActive ? 'bg-sky-600' : 'bg-slate-300'}`}>
+      <span className={`bg-white w-5 h-5 rounded-full shadow-md transition-transform ${isActive ? 'translate-x-5' : 'translate-x-0'}`} />
+    </span>
+  </button>
 );

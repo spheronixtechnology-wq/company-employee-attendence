@@ -26,6 +26,13 @@ import ConnectionsPage from './ops/ConnectionsPage';
 import DeliveryPage from './ops/DeliveryPage';
 import TestingPage from './ops/TestingPage';
 import ReleasesPage from './ops/ReleasesPage';
+import ForgotPasswordPage from './shared/ForgotPasswordPage';
+import ResetPasswordPage from './shared/ResetPasswordPage';
+import sharedLogo from './images/company logo.png';
+import HolidaysHoursPage from './shared/HolidaysHoursPage';
+import PayrollExportPage from './shared/PayrollExportPage';
+import AuditLogPage from './shared/AuditLogPage';
+import { RequireOwnPassword } from './shared/ChangePassword';
 
 // Inline simple pages to avoid too many files
 const SimplePageWrapper = ({ title, description, content }) => (
@@ -42,6 +49,7 @@ const SimplePageWrapper = ({ title, description, content }) => (
 // Attendance Method Admin Page
 const AttendanceMethodPage = () => {
   const [current, setCurrent] = useState(null);
+  const [allowed, setAllowed] = useState([]); // the main method plus the backups employees may use
   const [loading, setLoading] = useState(true);
   const [switching, setSwitching] = useState(false);
 
@@ -49,6 +57,7 @@ const AttendanceMethodPage = () => {
     try {
       const res = await api.get('/admin/attendance-method/active');
       setCurrent(res.data?.data?.activeMethod);
+      setAllowed(res.data?.data?.allowedMethods || []);
     } catch (err) {
       console.error('Failed to load active attendance method:', err);
     } finally {
@@ -72,6 +81,24 @@ const AttendanceMethodPage = () => {
       alert(`Attendance method switched to ${methodObj?.label || methodKey} successfully!`);
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to switch attendance method');
+    } finally {
+      setSwitching(false);
+    }
+  };
+
+  const handleToggleBackup = async (methodKey) => {
+    const backups = methods.map((m) => m.key).filter((k) => k !== current && (k === methodKey ? !allowed.includes(k) : allowed.includes(k)));
+    setSwitching(true);
+    try {
+      const names = methods.filter((m) => backups.includes(m.key)).map((m) => m.label);
+      const res = await api.patch('/admin/attendance-method/switch', {
+        method: current,
+        allowedMethods: backups,
+        reason: `Backup methods: ${names.join(', ') || 'none'}`,
+      });
+      setAllowed(res.data.data.allowedMethods);
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to change the backup methods');
     } finally {
       setSwitching(false);
     }
@@ -201,6 +228,21 @@ const AttendanceMethodPage = () => {
           );
         })}
       </div>
+
+      <fieldset disabled={switching} className="card bg-white border border-slate-200 rounded-2xl p-5">
+        <legend className="sr-only">Backup methods</legend>
+        <h2 className="text-base font-bold text-slate-900">Backup methods</h2>
+        <p className="text-sm text-slate-600 mt-1 mb-3">
+          Employees may pick these when the main method does not work, for example when the office Wi-Fi is down. Untick all to allow only the main method.
+        </p>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {methods.filter((m) => m.key !== current).map((m) => (
+            <label key={m.key} className="flex items-center gap-2 text-sm text-slate-800">
+              <input type="checkbox" checked={allowed.includes(m.key)} onChange={() => handleToggleBackup(m.key)} /> {m.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </div>
   );
 };
@@ -222,7 +264,7 @@ const ProtectedRoute = ({ children }) => {
       </div>
     );
   }
-  return children;
+  return <RequireOwnPassword>{children}</RequireOwnPassword>;
 };
 
 function AppRoutes() {
@@ -233,6 +275,8 @@ function AppRoutes() {
   return (
     <Routes location={location}>
       <Route path="/login" element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage portalName="Spheronix Technology — Admin Portal" logo={sharedLogo} />} />
+      <Route path="/reset-password" element={<ResetPasswordPage portalName="Spheronix Technology — Admin Portal" logo={sharedLogo} />} />
       <Route path="/*" element={
         <ProtectedRoute>
           <AdminLayout>
@@ -260,6 +304,9 @@ function AppRoutes() {
               <Route path="/office-locations" element={<OfficeLocationsPage />} />
               <Route path="/integrations" element={<IntegrationsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/holidays" element={<HolidaysHoursPage />} />
+              <Route path="/payroll-export" element={<PayrollExportPage />} />
+              <Route path="/audit-log" element={<AuditLogPage />} />
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

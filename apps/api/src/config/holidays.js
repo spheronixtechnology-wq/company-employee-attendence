@@ -8,7 +8,21 @@
  *   Example: 2027: ['2027-03-04', '2027-11-08'],
  *   An empty list blocks nothing, but holidayReminder() warns in the server log and in CI until it is filled.
  * - HOLIDAYS_EXTRA (comma-separated YYYY-MM-DD) adds company or regional days without a deploy.
+ * - Holidays saved on the "Holidays & hours" screen (Holiday collection) and the company working
+ *   days setting are loaded into `registry` by services/workCalendar.service.js. That is now the
+ *   normal way to manage holidays; the code lists above are only a safety net.
  */
+
+/** Filled from the database at start-up and after every change (see workCalendar.service.js). */
+const registry = {
+  dbHolidays: new Set(), // 'YYYY-MM-DD'
+  workingDays: [1, 2, 3, 4, 5], // 0 = Sunday ... 6 = Saturday
+};
+
+const setCalendarData = ({ holidays, workingDays } = {}) => {
+  if (Array.isArray(holidays)) registry.dbHolidays = new Set(holidays);
+  if (Array.isArray(workingDays) && workingDays.length) registry.workingDays = [...workingDays];
+};
 
 const FIXED_HOLIDAYS = [
   '01-26', // Republic Day
@@ -30,29 +44,37 @@ const parseExtraHolidays = (raw = process.env.HOLIDAYS_EXTRA || '') =>
     .map((s) => s.trim())
     .filter((s) => DATE_RE.test(s));
 
-/**
- * @param {string} dateStr 'YYYY-MM-DD'
- * @returns {{ isNonWorkingDay: boolean, reason: 'weekend' | 'holiday' | null }}
- */
-const isNonWorkingDay = (dateStr) => {
-  const day = new Date(`${dateStr}T12:00:00+05:30`).getUTCDay();
-  if (day === 0 || day === 6) return { isNonWorkingDay: true, reason: 'weekend' };
-
+/** True when the date is a holiday from any source (code lists, HOLIDAYS_EXTRA or the database). */
+const isHolidayDate = (dateStr) => {
   const year = Number(dateStr.slice(0, 4));
-  const isHoliday =
+  return (
     FIXED_HOLIDAYS.includes(dateStr.slice(5)) ||
     (VARIABLE_HOLIDAYS[year] || []).includes(dateStr) ||
-    parseExtraHolidays().includes(dateStr);
+    parseExtraHolidays().includes(dateStr) ||
+    registry.dbHolidays.has(dateStr)
+  );
+};
 
-  if (isHoliday) return { isNonWorkingDay: true, reason: 'holiday' };
+/**
+ * @param {string} dateStr 'YYYY-MM-DD'
+ * @param {{ workingDays?: number[] }} [opts] a shift's working days; defaults to the company's
+ * @returns {{ isNonWorkingDay: boolean, reason: 'weekend' | 'holiday' | null }}
+ */
+const isNonWorkingDay = (dateStr, { workingDays = registry.workingDays } = {}) => {
+  const day = new Date(`${dateStr}T12:00:00+05:30`).getUTCDay();
+  if (!workingDays.includes(day)) return { isNonWorkingDay: true, reason: 'weekend' };
+  if (isHolidayDate(dateStr)) return { isNonWorkingDay: true, reason: 'holiday' };
   return { isNonWorkingDay: false, reason: null };
 };
 
 /** A reminder while this year's list (next year's, in December) has no festival dates; otherwise null. */
 const holidayReminder = (now = new Date()) => {
   const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
-  const filled = (VARIABLE_HOLIDAYS[year] || []).length > 0 || parseExtraHolidays().some((d) => d.startsWith(`${year}-`));
-  return filled ? null : `No festival holidays are set for ${year}, so staff will be marked absent on them. Add them in apps/api/src/config/holidays.js or HOLIDAYS_EXTRA.`;
+  const filled =
+    (VARIABLE_HOLIDAYS[year] || []).length > 0 ||
+    parseExtraHolidays().some((d) => d.startsWith(`${year}-`)) ||
+    [...registry.dbHolidays].some((d) => d.startsWith(`${year}-`));
+  return filled ? null : `No festival holidays are set for ${year}, so staff will be marked absent on them. Add them on the "Holidays & hours" screen in the admin website.`;
 };
 
-module.exports = { holidayReminder, isNonWorkingDay, FIXED_HOLIDAYS, VARIABLE_HOLIDAYS, parseExtraHolidays };
+module.exports = { holidayReminder, isNonWorkingDay, isHolidayDate, setCalendarData, registry, FIXED_HOLIDAYS, VARIABLE_HOLIDAYS, parseExtraHolidays };

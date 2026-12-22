@@ -46,7 +46,7 @@ const ReleaseCard = ({ r, onChanged }) => {
   };
   const ready = r.checklist?.every((c) => c.ok);
   const [cls, label] = STATUS[r.status];
-  const lms = r.project === 'LMS';
+  const lms = r.deploy === 'manual' || (r.deploy === undefined && r.project === 'LMS'); // released by hand on its own server
 
   return (
     <div className="card space-y-3" role="group" aria-label={`${r.project} release`}>
@@ -93,7 +93,7 @@ const ReleaseCard = ({ r, onChanged }) => {
         <>
           {lms && ready && (
             <p className="text-sm text-slate-700">
-              Tag version {r.commit.slice(0, 7)}, then run on the LMS server: <code className="bg-slate-100 px-1 rounded">deploy.sh production &lt;tag&gt;</code>
+              Tag version {r.commit.slice(0, 7)}, then run on the {r.project} server: <code className="bg-slate-100 px-1 rounded">deploy.sh production &lt;tag&gt;</code>
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -132,6 +132,7 @@ const ReleaseCard = ({ r, onChanged }) => {
 
 export default function ReleasesPage() {
   const { data, error, loading, reload } = useLoad('/admin/ops/releases');
+  const { data: projects } = useLoad('/ops/testing/projects');
   const [createError, setCreateError] = useState(null);
   const create = async (project) => {
     setCreateError(null);
@@ -151,19 +152,18 @@ export default function ReleasesPage() {
           <h1 className="page-title">Releases</h1>
           <p className="page-subtitle">The checklist fills itself in from GitHub and the test runs.</p>
         </div>
-        <button type="button" className="btn-ghost" onClick={() => create('Ops Portal')}>
-          Prepare Ops Portal release
-        </button>
-        <button type="button" className="btn-ghost" onClick={() => create('LMS')}>
-          Prepare LMS release
-        </button>
+        {(projects?.projects || [{ name: 'Ops Portal' }, { name: 'LMS' }]).map((p) => (
+          <button key={p.name} type="button" className="btn-ghost" onClick={() => create(p.name)}>
+            Prepare {p.name} release
+          </button>
+        ))}
       </div>
       {createError && <Notice kind="error">{createError}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {loading && !data && <Spinner />}
       {data?.releases.length === 0 && <Notice>No releases yet. Prepare one when tickets are merged and on staging.</Notice>}
       {data?.releases.map((r) => (
-        <ReleaseCard key={r._id} r={r} onChanged={reload} />
+        <ReleaseCard key={r._id} r={{ ...r, deploy: projects?.projects?.find((p) => p.name === r.project)?.deploy }} onChanged={reload} />
       ))}
     </div>
   );

@@ -9,6 +9,7 @@ const OpsReminder = require('../../models/OpsReminder');
 const settingsService = require('../opsSettings.service');
 const { visibleUsers, roleFor, idStr } = require('./opsPeople.service');
 const { nowIn, isAfter, isWorkingDay, addDays, hhmmOf, toMinutes } = require('./opsTime');
+const { rulesForUsers } = require('../workCalendar.service');
 
 /** Pure: attendance state for one person and day. */
 const attendanceState = ({ attendance, onLeave, officeStart, graceMinutes, tz }) => {
@@ -49,12 +50,16 @@ const getTeamToday = async (viewer, { day: wanted = null, now = new Date() } = {
   const leaveSet = new Set(leaves.map((l) => idStr(l.userId)));
   const planBy = by(plans);
 
+  // Each person's own start time: personal shift > team shift > company office hours.
+  const rulesBy = await rulesForUsers(people);
+
   const planPast = !isToday || isAfter(clock.hhmm, s['schedule.planDeadline']);
   const eodPast = !isToday || isAfter(clock.hhmm, s['schedule.eodDeadline']);
 
   const rows = people.map((p) => {
     const id = idStr(p._id);
-    const a = attendanceState({ attendance: attBy.get(id), onLeave: leaveSet.has(id), officeStart: s['attendance.officeStart'], graceMinutes: s['attendance.lateGraceMinutes'], tz });
+    const r = rulesBy.get(id) || {};
+    const a = attendanceState({ attendance: attBy.get(id), onLeave: leaveSet.has(id), officeStart: r.startTime ?? s['attendance.officeStart'], graceMinutes: r.lateGraceMinutes ?? s['attendance.lateGraceMinutes'], tz });
     const plan = planBy.get(id);
     const mine = tasks.filter((t) => idStr(t.userId) === id);
     return {

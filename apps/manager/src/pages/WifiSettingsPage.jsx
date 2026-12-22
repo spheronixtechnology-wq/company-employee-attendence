@@ -610,13 +610,13 @@ export default function WifiSettingsPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-slate-600">Device IP (ipconfig):</span>
                   <span className="font-mono text-xs font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-sm">
-                    {localWifi?.ip || 'Detecting...'}
+                    {localWifi?.ip || (detectingIp ? 'Detecting...' : 'Only with an office server')}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-slate-600">Wi-Fi Subnet:</span>
                   <span className="font-mono text-xs font-bold text-emerald-700 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-sm">
-                    {localWifi?.subnet || 'Detecting...'}
+                    {localWifi?.subnet || (detectingIp ? 'Detecting...' : 'Only with an office server')}
                   </span>
                 </div>
               </div>
@@ -674,7 +674,7 @@ export default function WifiSettingsPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-slate-600">Public IPv4:</span>
                   <span className="font-mono text-xs font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-sm">
-                    {publicIpv4 || 'Detecting...'}
+                    {publicIpv4 || (detectingIp ? 'Detecting...' : 'No IPv4 address')}
                   </span>
                   {isPublicIpv4InAllowedList && (
                     <span className="text-[10px] text-emerald-600 font-semibold">✓</span>

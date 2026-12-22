@@ -7,8 +7,10 @@ const { writeAuditLog } = require('./audit.service');
 const { createNotification } = require('./notification.service');
 const { leaveFractionFor } = require('./attendanceAbsence.service');
 const { countDaysBetween, getCurrentYear, getTodayDateString } = require('../utils/dateUtils');
+const { AppError } = require('../utils/appError');
 
-const { emitToTeam, emitToManagers, emitToAdmins } = require('../socket');
+const { emitToUser } = require('../socket');
+const { tellManagersOf, notifyManagersOf } = require('./liveNotices.service');
 
 /**
  * Keeps already-written attendance rows in step with a leave decision (dates up to today only).
@@ -42,6 +44,45 @@ const syncAttendanceForLeave = async (leave, approved) => {
   );
 };
 
+/** Tells the person how it was decided, and their managers and admins that it was. */
+const announceDecision = async (leaveId, person, status, note) => {
+  emitToUser(person._id, 'leave:request_resolved', { leaveId, status, decision: status, decisionNote: note || null });
+  await tellManagersOf(person, 'leave:request_resolved', { leaveId, status, userId: person._id });
+};
+
+/** A leave counts in the year it starts: its days come off that year's balance. */
+const yearOf = (leave) => Number(String(leave.startDate).slice(0, 4));
+
+/** Adds (or with a negative number gives back) the days of this leave on its year's balance. */
+const changeUsed = (leave, days) =>
+  LeaveBalance.updateOne({ userId: leave.userId?._id || leave.userId, leaveTypeId: leave.leaveTypeId?._id || leave.leaveTypeId, year: yearOf(leave) }, { $inc: { used: days } });
+
+/** The year's quota for this person: their team's number if it has one, otherwise the leave type's. */
+const quotaFor = (user, type) => {
+  const teamQuotas = user?.teamId?.leaveQuotas || {};
+  return teamQuotas[type.code] != null ? teamQuotas[type.code] : type.annualQuota;
+};
+
+/**
+ * Days allowed and used in the year of this leave. A later year has no balance row yet, so it is
+ * worked out: that year's quota (earned up to the leave's month, for monthly accrual) minus leave
+ * already approved for it. Days carried over are only known once this year ends.
+ */
+const balanceForYear = async ({ user, type, year, startDate }) => {
+  const userId = user._id;
+  const current = getCurrentYear();
+  let row = await LeaveBalance.findOne({ userId, leaveTypeId: type._id, year });
+  if (!row && year === current) {
+    await initializeLeaveBalances(userId);
+    row = await LeaveBalance.findOne({ userId, leaveTypeId: type._id, year });
+  }
+  if (row) return { allocated: row.allocated, used: row.used };
+  if (year < current) return null;
+  const { earnedSoFar, approvedDaysIn } = require('./leaveRules.service');
+  const quota = type.isCompOff ? 0 : quotaFor(user, type);
+  return { allocated: earnedSoFar(type, quota, { year, today: startDate }), used: await approvedDaysIn(userId, type._id, year) };
+};
+
 /**
  * Employee applies for leave.
  */
@@ -57,25 +98,26 @@ const applyLeave = async (paramsOrUserId, maybeLeaveData) => {
     throw { statusCode: 404, message: 'Leave type not found or inactive.' };
   }
 
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(startDate)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(endDate)) || endDate < startDate) {
+    throw new AppError(400, 'The leave needs a start and end date, and cannot end before it starts.');
+  }
   const totalDays = countDaysBetween(startDate, endDate);
+  const user = await User.findById(userId).populate('teamId');
 
-  // Check leave balance
-  const currentYear = getCurrentYear();
-  let balance = await LeaveBalance.findOne({ userId, leaveTypeId, year: currentYear });
+  // Check the balance of the year the leave starts in
+  const year = Number(startDate.slice(0, 4));
+  const balance = await balanceForYear({ user, type: leaveType, year, startDate });
   if (!balance) {
-    await initializeLeaveBalances(userId);
-    balance = await LeaveBalance.findOne({ userId, leaveTypeId, year: currentYear });
+    throw new AppError(400, `There is no leave balance for ${year}. Contact admin.`);
   }
 
-  if (!balance) {
-    throw { statusCode: 400, message: 'Leave balance not found. Contact admin.' };
-  }
-
-  if (leaveType.code !== 'UL' && balance.used + totalDays > balance.allocated) {
-    throw {
-      statusCode: 400,
-      message: `Insufficient leave balance. Available: ${balance.allocated - balance.used} day(s).`,
-    };
+  // Unpaid leave has no limit; everything else (including comp-off) needs enough balance.
+  const unlimited = leaveType.code === 'UL' || leaveType.isPaid === false;
+  if (!unlimited && balance.used + totalDays > balance.allocated) {
+    const available = Math.max(0, balance.allocated - balance.used);
+    throw new AppError(400, year === getCurrentYear()
+      ? `Insufficient leave balance. Available: ${available} day(s).`
+      : `Insufficient leave balance for ${year}. Available: ${available} day(s), not counting days carried over from ${year - 1}.`);
   }
 
   // Check for overlapping leave requests
@@ -91,8 +133,6 @@ const applyLeave = async (paramsOrUserId, maybeLeaveData) => {
     throw { statusCode: 400, message: 'You already have a pending or approved leave overlapping these dates.' };
   }
 
-  const user = await User.findById(userId).populate('teamId');
-
   const request = await LeaveRequest.create({
     userId,
     teamId: user.teamId?._id,
@@ -104,26 +144,13 @@ const applyLeave = async (paramsOrUserId, maybeLeaveData) => {
     status: 'pending',
   });
 
-  // Notify manager if assigned
-  if (user.teamId?.leadUserId) {
-    await createNotification({
-      userId: user.teamId.leadUserId,
-      type: 'leave_applied',
-      title: 'New Leave Request',
-      message: `${user.name} has applied for ${totalDays} day(s) of ${leaveType.name} leave.`,
-      relatedId: request._id,
-    });
-  }
-
-  const populated = await LeaveRequest.findById(request._id)
-    .populate('userId', 'name email')
-    .populate('leaveTypeId', 'name code');
-
-  if (user.teamId?._id) {
-    emitToTeam(user.teamId._id, 'leave:request_created', { request: populated || request });
-  }
-  emitToManagers('leave:request_created', { request: populated || request });
-  emitToAdmins('leave:request_created', { request: populated || request });
+  await notifyManagersOf(user, {
+    type: 'leave_applied',
+    title: 'New Leave Request',
+    message: `${user.name} has applied for ${totalDays} day(s) of ${leaveType.name} leave.`,
+    relatedId: request._id,
+  }, { adminsToo: false });
+  await tellManagersOf(user, 'leave:request_created', { leaveId: request._id, userId, userName: user.name, startDate, endDate });
 
   return request;
 };
@@ -141,22 +168,20 @@ const makeLeaveDecision = async ({ leaveId, decidedBy, decision, decisionNote })
   }
 
   // Manager cannot approve own leave
-  if (decidedBy.role === 'manager' && leave.userId.toString() === decidedBy._id.toString()) {
+  if (decidedBy.role === 'manager' && String(leave.userId?._id || leave.userId) === String(decidedBy._id)) {
     throw { statusCode: 403, message: 'You cannot approve your own leave request.' };
   }
 
-  leave.status = decision;
-  leave.decidedBy = decidedBy._id;
-  leave.decidedAt = new Date();
-  leave.decisionNote = decisionNote || null;
-  await leave.save();
+  // Decided in one atomic step, so two clicks at the same moment can't take the days off twice.
+  const decided = { status: decision, decidedBy: decidedBy._id, decidedAt: new Date(), decisionNote: decisionNote || null };
+  const claimed = await LeaveRequest.findOneAndUpdate({ _id: leaveId, status: 'pending' }, { $set: decided });
+  if (!claimed) throw { statusCode: 400, message: 'Leave request has already been decided.' };
+  leave.set(decided);
 
-  // If approved, deduct from balance
+  // If approved, deduct from the balance of its year. When that row doesn't exist yet, it counts
+  // this leave when it is made (leaveRules.service.js: openingBalance).
   if (decision === 'approved') {
-    await LeaveBalance.findOneAndUpdate(
-      { userId: leave.userId, leaveTypeId: leave.leaveTypeId, year: new Date(leave.startDate).getFullYear() },
-      { $inc: { used: leave.totalDays } }
-    );
+    await changeUsed(leave, leave.totalDays);
     await syncAttendanceForLeave(leave, true);
   }
 
@@ -177,6 +202,7 @@ const makeLeaveDecision = async ({ leaveId, decidedBy, decision, decisionNote })
     targetUserId: leave.userId,
     metadata: { decision, totalDays: leave.totalDays },
   });
+  await announceDecision(leave._id, leave.userId, decision, decisionNote);
 
   return leave;
 };
@@ -185,32 +211,20 @@ const makeLeaveDecision = async ({ leaveId, decidedBy, decision, decisionNote })
  * Admin overrides a manager's leave decision.
  */
 const overrideLeaveDecision = async ({ leaveId, adminUser, newDecision, overrideReason }) => {
-  const leave = await LeaveRequest.findById(leaveId);
-  if (!leave) throw { statusCode: 404, message: 'Leave request not found.' };
+  if (!['approved', 'rejected'].includes(newDecision)) throw new AppError(400, 'The new decision must be approved or rejected.');
+  const found = await LeaveRequest.findById(leaveId);
+  if (!found) throw new AppError(404, 'Leave request not found.');
+  const previousStatus = found.status;
+  if (previousStatus === newDecision) throw new AppError(400, `Leave request is already ${newDecision}.`);
 
-  const previousStatus = leave.status;
+  // Changed in one step that only works while the status is still the one read above, so two
+  // clicks at the same moment can't give the days back (or take them) twice.
+  const overridden = { status: newDecision, overriddenBy: adminUser._id, overrideReason, overriddenAt: new Date() };
+  const leave = await LeaveRequest.findOneAndUpdate({ _id: leaveId, status: previousStatus }, { $set: overridden }, { new: true });
+  if (!leave) throw new AppError(409, 'This leave request was changed meanwhile. Please reload it.');
 
-  // If reversing an approved leave, restore balance
-  if (previousStatus === 'approved' && newDecision !== 'approved') {
-    await LeaveBalance.findOneAndUpdate(
-      { userId: leave.userId, leaveTypeId: leave.leaveTypeId, year: new Date(leave.startDate).getFullYear() },
-      { $inc: { used: -leave.totalDays } }
-    );
-  }
-
-  // If approving a previously rejected leave, deduct balance
-  if (previousStatus !== 'approved' && newDecision === 'approved') {
-    await LeaveBalance.findOneAndUpdate(
-      { userId: leave.userId, leaveTypeId: leave.leaveTypeId, year: new Date(leave.startDate).getFullYear() },
-      { $inc: { used: leave.totalDays } }
-    );
-  }
-
-  leave.status = newDecision;
-  leave.overriddenBy = adminUser._id;
-  leave.overrideReason = overrideReason;
-  leave.overriddenAt = new Date();
-  await leave.save();
+  if (previousStatus === 'approved') await changeUsed(leave, -leave.totalDays);
+  if (newDecision === 'approved') await changeUsed(leave, leave.totalDays);
 
   if (previousStatus !== 'approved' && newDecision === 'approved') {
     await syncAttendanceForLeave(leave, true);
@@ -235,6 +249,7 @@ const overrideLeaveDecision = async ({ leaveId, adminUser, newDecision, override
     reason: overrideReason,
     metadata: { previousStatus, newDecision },
   });
+  await announceDecision(leave._id, await User.findById(leave.userId).select('teamId').lean(), newDecision, overrideReason);
 
   return leave;
 };
@@ -242,26 +257,31 @@ const overrideLeaveDecision = async ({ leaveId, adminUser, newDecision, override
 /**
  * Initialize leave balances for a new user (all active leave types for current year).
  */
-const initializeLeaveBalances = async (userId) => {
-  const currentYear = getCurrentYear();
+const initializeLeaveBalances = async (userId, currentYear = getCurrentYear()) => {
   const leaveTypes = await LeaveType.find({ isActive: true });
   
   // Fetch user to get their team's configured quotas
   const user = await User.findById(userId).populate('teamId');
-  const teamQuotas = user?.teamId?.leaveQuotas || {};
 
-  const balanceOps = leaveTypes.map((lt) => {
-    // Fallback logic: Team quota (if configured) -> LeaveType global default
-    const quota = teamQuotas[lt.code] != null ? teamQuotas[lt.code] : lt.annualQuota;
-    
-    return {
+  const { openingBalance } = require('./leaveRules.service');
+  const existing = new Set(
+    (await LeaveBalance.find({ userId, year: currentYear }).select('leaveTypeId').lean()).map((b) => String(b.leaveTypeId)),
+  );
+
+  const balanceOps = [];
+  for (const lt of leaveTypes) {
+    if (existing.has(String(lt._id))) continue; // never overwrite a balance that already exists
+    const quota = quotaFor(user, lt);
+    // Adds last year's carry-forward and applies monthly accrual / comp-off rules
+    const opening = await openingBalance({ userId, type: lt, quota, year: currentYear });
+    balanceOps.push({
       updateOne: {
         filter: { userId, leaveTypeId: lt._id, year: currentYear },
-        update: { $setOnInsert: { userId, leaveTypeId: lt._id, year: currentYear, allocated: quota, used: 0 } },
+        update: { $setOnInsert: { userId, leaveTypeId: lt._id, year: currentYear, ...opening } },
         upsert: true,
       },
-    };
-  });
+    });
+  }
 
   if (balanceOps.length > 0) {
     await LeaveBalance.bulkWrite(balanceOps);

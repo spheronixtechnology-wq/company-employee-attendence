@@ -20,7 +20,8 @@ The first page load takes 10 to 20 seconds while Vite prepares. To stop everythi
 
 | Account | Portal | Notes |
 |---|---|---|
-| admin@test.local | Admin | |
+| admin@test.local | Admin | Asks for a 6-digit code. Use the same key as the manager below |
+| new.admin@test.local | Admin | First login: sets up two-step login, then chooses a new password |
 | manager@test.local | Manager | Asks for a 6-digit code. In Google Authenticator add a key by hand: `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` (time based) |
 | employee@test.local | Employee | Already checked in |
 | employee2@test.local | Employee | Not checked in |

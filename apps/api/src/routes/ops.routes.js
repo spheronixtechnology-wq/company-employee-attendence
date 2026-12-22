@@ -41,6 +41,7 @@ router.get('/team/report.pdf', leadOrAdmin, c.lead.monthlyPdf);
 
 // Manual testing (the service also checks the module switch and the team)
 const t = require('../controllers/opsTesting.controller');
+router.get('/testing/projects', anyone, t.projects);
 router.get('/testing/cases', anyone, t.cases);
 router.post('/testing/cases', anyone, t.createCase);
 router.post('/testing/cases/starter', anyone, t.starterCases);

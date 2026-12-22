@@ -53,6 +53,8 @@ export default function LoginScreen({ onLoginSuccess }) {
   const [mfaData, setMfaData] = useState(null);
   const [otp, setOtp] = useState('');
   const [verifyingMfa, setVerifyingMfa] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [recoveryCodes, setRecoveryCodes] = useState(null); // { codes, done } right after the first setup
   const { verifyMfaLogin } = useAuth();
 
   // ── Guest Socket: Listen for Real-Time Manager Approval ───────────────────
@@ -99,6 +101,8 @@ export default function LoginScreen({ onLoginSuccess }) {
       // Handle Manager MFA Challenge
       if (loginResult && loginResult.mfaRequired) {
         setMfaData(loginResult);
+        setOtp('');
+        setUseRecovery(false);
         setViewMode('mfa');
         return; // Don't call onLoginSuccess yet
       }
@@ -122,15 +126,19 @@ export default function LoginScreen({ onLoginSuccess }) {
 
   // ── Handle MFA Verification ────────────────────────────────────────────────
   const handleMfaVerify = async () => {
-    if (!otp || otp.length !== 6) {
-      setError('Please enter a valid 6-digit code.');
+    if (useRecovery ? otp.replace(/[^A-Za-z2-7]/g, '').length !== 16 : !/^\d{6}$/.test(otp)) {
+      setError(useRecovery ? 'Please enter the whole recovery code.' : 'Please enter a valid 6-digit code.');
       return;
     }
     setError('');
     setVerifyingMfa(true);
 
     try {
-      await verifyMfaLogin(mfaData.tempToken, otp, { expectedRole: selectedRole });
+      await verifyMfaLogin(mfaData.tempToken, useRecovery ? { recoveryCode: otp } : { otp }, {
+        expectedRole: selectedRole,
+        enrolled: mfaData.mfaEnrolled,
+        onRecoveryCodes: (codes) => new Promise((done) => setRecoveryCodes({ codes, done })),
+      });
       if (onLoginSuccess) {
         onLoginSuccess();
       }
@@ -408,12 +416,25 @@ export default function LoginScreen({ onLoginSuccess }) {
           {/* ═══════════════════════════════════════════════════════════════════
               MODE 5: MANAGER MFA VERIFICATION
              ═══════════════════════════════════════════════════════════════════ */}
-          {viewMode === 'mfa' && (
+          {viewMode === 'mfa' && recoveryCodes && (
+            <View style={styles.card}>
+              <Text style={styles.cardHeading}>Save your recovery codes</Text>
+              <Text style={styles.cardDesc}>If you lose your phone, each code signs you in once. They are shown only now, so write them down or keep them outside this phone.</Text>
+              <Text selectable style={{ fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 14, lineHeight: 24, textAlign: 'center', color: '#334155', marginVertical: 12 }}>
+                {recoveryCodes.codes.join('\n')}
+              </Text>
+              <TouchableOpacity style={styles.primaryButton} onPress={recoveryCodes.done}>
+                <Text style={styles.primaryButtonText}>I have saved them</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {viewMode === 'mfa' && !recoveryCodes && (
             <View style={styles.card}>
               <Text style={styles.cardHeading}>Two-Factor Authentication</Text>
               <Text style={styles.cardDesc}>
                 {mfaData?.mfaEnrolled 
-                  ? 'Enter the 6-digit code from your Authenticator app.' 
+                  ? (useRecovery ? 'Enter one of the recovery codes you saved. It works once.' : 'Enter the 6-digit code from your Authenticator app.')
                   : 'Scan the QR code below with your Authenticator app, then enter the 6-digit code to activate MFA.'}
               </Text>
 
@@ -443,13 +464,16 @@ export default function LoginScreen({ onLoginSuccess }) {
 
               {/* OTP Field */}
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Verification Code</Text>
+                <Text style={styles.inputLabel}>{useRecovery ? 'Recovery Code' : 'Verification Code'}</Text>
                 <TextInput
-                  style={[styles.input, { fontSize: 18, letterSpacing: 4, textAlign: 'center' }]}
-                  placeholder="------"
+                  key={useRecovery ? 'recovery' : 'otp'}
+                  style={[styles.input, { fontSize: useRecovery ? 14 : 18, letterSpacing: useRecovery ? 1 : 4, textAlign: 'center' }]}
+                  placeholder={useRecovery ? 'XXXX-XXXX-XXXX-XXXX' : '------'}
                   placeholderTextColor="#94a3b8"
-                  keyboardType="numeric"
-                  maxLength={6}
+                  keyboardType={useRecovery ? 'default' : 'numeric'}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={useRecovery ? 24 : 6}
                   value={otp}
                   onChangeText={setOtp}
                   editable={!verifyingMfa}
@@ -474,6 +498,11 @@ export default function LoginScreen({ onLoginSuccess }) {
               >
                 <Text style={styles.cancelButtonText}>Back to Sign In</Text>
               </TouchableOpacity>
+              {mfaData?.mfaEnrolled && (
+                <TouchableOpacity style={styles.cancelButton} onPress={() => { setUseRecovery(!useRecovery); setOtp(''); setError(''); }}>
+                  <Text style={styles.cancelButtonText}>{useRecovery ? 'Use my authenticator app' : 'Lost your phone? Use a recovery code'}</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </ScrollView>

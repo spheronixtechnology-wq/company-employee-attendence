@@ -1,6 +1,6 @@
 // D:\Employee Dashboard\attendance-system\apps\api\src\controllers\admin.controller.js
 
-const { success, badRequest } = require('../utils/response');
+const { success, badRequest, error } = require('../utils/response');
 const User = require('../models/User');
 const Team = require('../models/Team');
 const OfficeLocation = require('../models/OfficeLocation');
@@ -8,7 +8,8 @@ const DeviceRequest = require('../models/DeviceRequest');
 const RegisteredDevice = require('../models/RegisteredDevice');
 const Notification = require('../models/Notification');
 const { createNotification } = require('../services/notification.service');
-const { emitToUser, emitToManagers, emitToAdmins, emitToDeviceRequest, emitToAll, getOnlineUserIds } = require('../socket');
+const { emitToUser, emitToManagers, emitToAdmins, emitToEmployees, emitToDeviceRequest, emitToAll, getOnlineUserIds, disconnectUser } = require('../socket');
+const { tellManagersOf } = require('../services/liveNotices.service');
 const AttendanceMethodSetting = require('../models/AttendanceMethodSetting');
 const BiometricCredential = require('../models/BiometricCredential');
 const ManagerPermission = require('../models/ManagerPermission');
@@ -25,6 +26,12 @@ const { getClientIp, getActiveLocalInterfaces } = require('../utils/ipUtils');
 const { formatDeviceLabel } = require('../utils/deviceUtils');
 const { getTodayDateString } = require('../utils/dateUtils');
 const sessionReactivationService = require('../services/sessionReactivation.service');
+const authService = require('../services/auth.service');
+const { passwordProblem } = require('../services/password.service');
+const { resolve: resolvePermissions } = require('../services/managerPermission.service');
+const { MANAGER_PERMISSIONS, PERMISSION_KEYS } = require('../config/managerPermissions');
+const { METHODS } = require('../services/checkInPolicy.service');
+const { escapeRegex } = require('../utils/text');
 const ipaddr = require('ipaddr.js');
 
 const getStatus = (req, res) => {
@@ -222,10 +229,11 @@ const getEmployees = async (req, res) => {
     }
 
     if (search) {
+      const text = escapeRegex(search); // typed text is searched for as it is, never run as a pattern
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } },
-        { employeeId: { $regex: search, $options: 'i' } }
+        { name: { $regex: text, $options: 'i' } },
+        { email: { $regex: text, $options: 'i' } },
+        { employeeId: { $regex: text, $options: 'i' } }
       ];
     }
     
@@ -347,25 +355,35 @@ const createTeam = async (req, res) => {
   }
 };
 
-const createUser = async (req, res) => {
+const createUser = async (req, res, next) => {
   try {
     const { 
       name, middleName, lastName, dob, gender,
       email, companyEmail, mobileNumber, phone, currentAddress, 
       emergencyContactName, emergencyContactNumber, emergencyContactRelation,
       department, designation, jobType, dateOfJoining, workLocation, 
-      country, officeBranch, teamShift, teamId, password, role,
-      employeeId
+      country, officeBranch, teamShift, teamId, role,
+      employeeId, sendInvite
     } = req.body;
+    let { password } = req.body;
+    // "Send invitation" lets the person choose their own password from an email link.
+    // A random placeholder password is stored until then, so nobody knows it.
+    const inviteByEmail = sendInvite === true || sendInvite === 'true';
+    if (inviteByEmail && !password) {
+      password = `${require('crypto').randomBytes(18).toString('base64url')}#1a`;
+    }
     
     // Support both `mobileNumber` (from EmployeeCreationModal) and legacy `phone`
     const finalPhone = mobileNumber || phone || null;
 
     if (!name || !email || !password) {
-      return badRequest(res, 'Name, email and password are required.');
+      return badRequest(res, 'Name, email and a password (or "send invitation") are required.');
     }
 
-    const existingUser = await User.findOne({ email });
+    const weak = passwordProblem(password);
+    if (weak) return badRequest(res, weak);
+
+    const existingUser = await User.findOne({ email: String(email).trim().toLowerCase() });
     if (existingUser) {
       return badRequest(res, 'User with this email already exists.');
     }
@@ -410,14 +428,23 @@ const createUser = async (req, res) => {
       await Team.updateMany({ _id: { $in: assignedTeamIds } }, { leadUserId: user._id });
     }
 
-    return success(res, 'User created successfully', { user: user.toSafeObject() });
+    let invite = null;
+    if (inviteByEmail) {
+      try {
+        invite = await require('../services/password.service').sendInvitation({ user, invitedBy: req.user });
+      } catch (mailErr) {
+        console.error('[Invite] Could not send invitation email:', mailErr.message);
+        invite = { sent: false, error: 'The account was created, but the invitation email could not be sent. Use "Resend invite" once email works.' };
+      }
+    }
+
+    return success(res, inviteByEmail && invite?.sent ? 'User created and invitation emailed' : 'User created successfully', { user: user.toSafeObject(), invite });
   } catch (error) {
-    console.error('Error creating user:', error);
-    return badRequest(res, error.message || 'Failed to create user');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
-const updateUser = async (req, res) => {
+const updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { name, email, employeeId, password, role, teamId, designation, phone, isActive } = req.body;
@@ -461,9 +488,31 @@ const updateUser = async (req, res) => {
     if (githubUsername !== undefined) user.githubUsername = String(githubUsername || '').trim() || null;
     if (callsAgentId !== undefined) user.callsAgentId = String(callsAgentId || '').trim() || null;
     if (isActive !== undefined) user.isActive = isActive;
-    if (password && password.trim() !== '') user.passwordHash = password;
+    const newPassword = typeof password === 'string' && password.trim() !== '';
+    if (newPassword) {
+      const weak = passwordProblem(password);
+      if (weak) return badRequest(res, weak);
+      user.passwordHash = password;
+      // The admin knows this password, so the person should pick their own next.
+      if (String(user._id) !== String(req.user._id)) user.forcePasswordChange = true;
+    }
+
+    // A new password, a different role or a switched-off account ends every open session.
+    const changes = ['name', 'email', 'role', 'isActive', 'employeeId', 'teamId'].filter((f) => user.isModified(f));
+    const endSessions = newPassword || user.isModified('role') || (user.isModified('isActive') && !user.isActive);
+    if (endSessions) user.tokenVersion = (user.tokenVersion || 0) + 1;
 
     await user.save();
+    if (endSessions) disconnectUser(user._id);
+    await writeAuditLog({
+      action: 'USER_UPDATED',
+      performedBy: req.user,
+      targetCollection: 'users',
+      targetId: user._id,
+      targetUserId: user._id,
+      metadata: { changes, passwordReset: newPassword, role: user.role, isActive: user.isActive },
+      ipAddress: getClientIp(req),
+    });
 
     // If manager is assigned to a team, keep Team.leadUserId
     if (teamId !== undefined && (role === 'manager' || user.role === 'manager') && assignedTeamIds.length > 0) {
@@ -478,12 +527,11 @@ const updateUser = async (req, res) => {
 
     return success(res, 'User updated successfully', { user: user.toSafeObject() });
   } catch (error) {
-    console.error('Error updating user:', error);
-    return badRequest(res, error.message || 'Failed to update user');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
-const updateTeam = async (req, res) => {
+const updateTeam = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { name, description, leadUserId, isActive } = req.body;
@@ -504,8 +552,7 @@ const updateTeam = async (req, res) => {
     await team.save();
     return success(res, 'Team updated successfully', { team });
   } catch (error) {
-    console.error('Error updating team:', error);
-    return badRequest(res, error.message || 'Failed to update team');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
@@ -535,7 +582,15 @@ const getOfficeLocations = async (req, res) => {
   }
 };
 
-const createOfficeLocation = async (req, res) => {
+/** Managers and admins see the whole office; employees only learn that something changed. */
+const announceOffice = (location) => {
+  emitToAll('attendance-setting:updated');
+  emitToManagers('office-location:updated', { location });
+  emitToAdmins('office-location:updated', { location });
+  emitToEmployees('office-location:updated', {});
+};
+
+const createOfficeLocation = async (req, res, next) => {
   try {
     const { officeName, latitude, longitude, radiusMeters, status, wifiSsid, allowedIps } = req.body;
     
@@ -562,16 +617,14 @@ const createOfficeLocation = async (req, res) => {
     });
 
     await newLocation.save();
-    emitToAll('attendance-setting:updated');
-    emitToAll('office-location:updated', { location: newLocation });
+    announceOffice(newLocation);
     return success(res, 'Office location created', { location: newLocation });
   } catch (error) {
-    console.error('Error creating office location:', error);
-    return badRequest(res, error.message || 'Failed to create office location');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
-const updateOfficeLocation = async (req, res) => {
+const updateOfficeLocation = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { officeName, latitude, longitude, radiusMeters, status, wifiSsid, allowedIps } = req.body;
@@ -597,12 +650,10 @@ const updateOfficeLocation = async (req, res) => {
     location.updatedBy = req.user._id;
 
     await location.save();
-    emitToAll('attendance-setting:updated');
-    emitToAll('office-location:updated', { location });
+    announceOffice(location);
     return success(res, 'Office location updated', { location });
   } catch (error) {
-    console.error('Error updating office location:', error);
-    return badRequest(res, error.message || 'Failed to update office location');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
@@ -645,13 +696,26 @@ const getConnectedSsid = () => {
   }
 };
 
+/**
+ * Suggests what to allow for the office Wi-Fi. The server's own addresses only help when it runs inside
+ * the office. A server elsewhere must suggest the address of the person looking: allowing its own
+ * would lock the office out, or let everybody in when a proxy makes visitors look like the server.
+ */
+const isSameNetwork = (address) => {
+  if (!ipaddr.isValid(address)) return false;
+  const range = ipaddr.process(address).range();
+  if (range === 'loopback') return process.env.NODE_ENV !== 'production'; // in production this is a proxy, not a person
+  return ['private', 'uniqueLocal', 'linkLocal'].includes(range);
+};
+
 const getCurrentIp = async (req, res) => {
   try {
     const connectionIp = getClientIp(req);
-    const [publicIpv4, publicIpv6] = await Promise.all([
-      fetchEgressIpv4(),
-      fetchEgressIpv6(),
-    ]);
+    const inOffice = isSameNetwork(connectionIp);
+    const isV6 = ipaddr.isValid(connectionIp) && ipaddr.process(connectionIp).kind() === 'ipv6';
+    const [publicIpv4, publicIpv6] = inOffice
+      ? await Promise.all([fetchEgressIpv4(), fetchEgressIpv6()])
+      : [isV6 ? null : connectionIp, isV6 ? connectionIp : null];
 
     let ipv6Subnet = null;
     if (publicIpv6) {
@@ -664,13 +728,13 @@ const getCurrentIp = async (req, res) => {
       }
     }
 
-    const localInterfaces = getActiveLocalInterfaces();
+    const localInterfaces = inOffice ? getActiveLocalInterfaces() : [];
     const primaryLocal =
       localInterfaces.find((i) => i.adapterName.toLowerCase().includes('wi-fi') || i.adapterName.toLowerCase().includes('wifi')) ||
       localInterfaces[0] ||
       null;
 
-    const detectedSsid = getConnectedSsid();
+    const detectedSsid = inOffice ? getConnectedSsid() : null;
     const requiredIps = [];
     if (ipv6Subnet) requiredIps.push(ipv6Subnet);
     if (publicIpv4 && !requiredIps.includes(publicIpv4)) requiredIps.push(publicIpv4);
@@ -780,12 +844,12 @@ const handleDeviceRequestDecision = async (req, res) => {
     if (!request) return badRequest(res, 'Device request not found');
 
     const newStatus = action === 'approve' ? 'approved' : 'rejected';
-    request.status = newStatus;
-    request.decisionNote = decisionNote || null;
-    if (action === 'approve' && approvedUntil) {
-      request.requestedUntil = approvedUntil;
-    }
-    await request.save();
+    // Only a request that is still pending can be decided, and only once.
+    const decided = { status: newStatus, decisionNote: decisionNote || null };
+    if (action === 'approve' && approvedUntil) decided.requestedUntil = approvedUntil;
+    const claimed = await DeviceRequest.findOneAndUpdate({ _id: id, status: 'pending' }, { $set: decided }, { new: true });
+    if (!claimed) return badRequest(res, `This request has already been ${request.status === 'pending' ? 'decided' : request.status}.`);
+    request.set(claimed.toObject());
 
     if (action === 'approve') {
       // Revoke all previous devices
@@ -827,7 +891,7 @@ const handleDeviceRequestDecision = async (req, res) => {
       { $set: { isRead: true } }
     );
 
-    // Real-time WebSocket emission to all channels
+    // Tell the person, the managers who may act on them, admins, and the sign-in page that is waiting
     emitToUser(request.userId, 'device:request_resolved', {
       requestId: request._id,
       action,
@@ -835,13 +899,7 @@ const handleDeviceRequestDecision = async (req, res) => {
       decisionNote,
       userId: request.userId,
     });
-    emitToManagers('device:request_resolved', {
-      requestId: request._id,
-      action,
-      status: newStatus,
-      userId: request.userId,
-    });
-    emitToAdmins('device:request_resolved', {
+    await tellManagersOf(await User.findById(request.userId).select('teamId').lean(), 'device:request_resolved', {
       requestId: request._id,
       action,
       status: newStatus,
@@ -882,11 +940,15 @@ const switchAttendanceMethod = async (req, res) => {
   try {
     const method = req.body.method || req.body.activeMethod;
     const { reason } = req.body;
-    const validMethods = ['qr_code', 'wifi_ip', 'device_fingerprint', 'biometric'];
-    if (!method || !validMethods.includes(method)) {
-      return badRequest(res, `Invalid method. Must be one of: ${validMethods.join(', ')}`);
+    if (!method || !METHODS.includes(method)) {
+      return badRequest(res, `Invalid method. Must be one of: ${METHODS.join(', ')}`);
     }
-    if (!reason || !reason.trim()) {
+    // Optional: the backup methods employees may use when the main one fails. An empty list means none.
+    const fallbacks = req.body.allowedMethods;
+    if (fallbacks !== undefined && (!Array.isArray(fallbacks) || !fallbacks.every((m) => METHODS.includes(m)))) {
+      return badRequest(res, `Backup methods must be a list of: ${METHODS.join(', ')}`);
+    }
+    if (typeof reason !== 'string' || !reason.trim()) {
       return badRequest(res, 'Reason is required when switching attendance method');
     }
     if (reason.trim().length > 300) {
@@ -899,6 +961,7 @@ const switchAttendanceMethod = async (req, res) => {
       {
         $set: {
           activeMethod: method,
+          ...(fallbacks !== undefined && { allowedMethods: [...new Set([method, ...fallbacks])] }),
           changedBy: req.user._id,
           reason: reason.trim(),
           changedAt: now,
@@ -913,7 +976,7 @@ const switchAttendanceMethod = async (req, res) => {
       targetCollection: 'AttendanceMethodSetting',
       targetId: setting._id,
       reason: reason.trim(),
-      metadata: { newMethod: method },
+      metadata: { newMethod: method, allowedMethods: setting.allowedMethods },
       ipAddress: getClientIp(req),
     });
 
@@ -925,10 +988,9 @@ const switchAttendanceMethod = async (req, res) => {
       heartbeatMonitoringStartedAt: setting.heartbeatMonitoringStartedAt,
     };
 
-    emitToManagers('attendance-setting:updated', payload);
     emitToAll('attendance-setting:updated', payload);
 
-    return success(res, 'Attendance method switched successfully', { activeMethod: method });
+    return success(res, 'Attendance method switched successfully', { activeMethod: method, allowedMethods: setting.allowedMethods });
   } catch (error) {
     console.error('switchAttendanceMethod error:', error);
     return badRequest(res, 'Failed to switch attendance method');
@@ -993,7 +1055,6 @@ const toggleHeartbeatMonitoring = async (req, res) => {
       heartbeatMonitoringStartedAt: setting.heartbeatMonitoringStartedAt,
     };
 
-    emitToManagers('attendance-setting:updated', payload);
     emitToAll('attendance-setting:updated', payload);
 
     return success(res, `Heartbeat presence monitoring ${enabled ? 'enabled' : 'disabled'} successfully`, payload);
@@ -1006,6 +1067,7 @@ const toggleHeartbeatMonitoring = async (req, res) => {
 const getManagerPermissions = async (req, res) => {
   try {
     const managers = await User.find({ role: 'manager' }).select('name email role teamId mfaEnabled').lean();
+    const admins = await User.find({ role: 'admin', deletedAt: null }).select('name email mfaEnabled').lean();
     const permissions = await ManagerPermission.find({
       userId: { $in: managers.map(m => m._id) },
     }).lean();
@@ -1015,27 +1077,20 @@ const getManagerPermissions = async (req, res) => {
       permMap[p.userId.toString()] = p.permissions || {};
     });
 
-    const defaultPerms = {
-      canApproveLeaves: true,
-      canEditAttendance: false,
-      canAddPerformanceNotes: true,
-      canViewTeamReports: true,
-      canViewAllDepartments: false,
-    };
-
     const result = managers.map(m => ({
       _id: m._id,
       name: m.name,
       email: m.email,
       role: m.role,
       mfaEnabled: !!m.mfaEnabled,
-      permissions: {
-        ...defaultPerms,
-        ...(permMap[m._id.toString()] || {}),
-      },
+      permissions: resolvePermissions(permMap[m._id.toString()]),
     }));
 
-    return success(res, 'Manager permissions retrieved', { managers: result });
+    return success(res, 'Manager permissions retrieved', {
+      managers: result,
+      definitions: MANAGER_PERMISSIONS, // the screen draws its switches from this list
+      admins: admins.map((a) => ({ _id: a._id, name: a.name, email: a.email, mfaEnabled: !!a.mfaEnabled })),
+    });
   } catch (error) {
     console.error('getManagerPermissions error:', error);
     return badRequest(res, 'Failed to fetch manager permissions');
@@ -1056,24 +1111,29 @@ const updateManagerPermission = async (req, res) => {
       return badRequest(res, 'Manager not found');
     }
 
+    // Only known names with a real true or false are saved. Anything left out keeps its value.
+    const changes = Object.entries(permissions).filter(([key, value]) => PERMISSION_KEYS.includes(key) && typeof value === 'boolean');
+    if (!changes.length) return badRequest(res, 'No valid permissions were sent');
+
+    const before = resolvePermissions((await ManagerPermission.findOne({ userId }).lean())?.permissions);
     const updated = await ManagerPermission.findOneAndUpdate(
       { userId },
-      {
-        $set: {
-          'permissions.canApproveLeaves': !!permissions.canApproveLeaves,
-          'permissions.canEditAttendance': !!permissions.canEditAttendance,
-          'permissions.canAddPerformanceNotes': !!permissions.canAddPerformanceNotes,
-          'permissions.canViewTeamReports': !!permissions.canViewTeamReports,
-          'permissions.canViewAllDepartments': !!permissions.canViewAllDepartments,
-        },
-      },
+      { $set: Object.fromEntries(changes.map(([key, value]) => [`permissions.${key}`, value])) },
       { upsert: true, new: true }
-    );
+    ).lean();
+    const after = resolvePermissions(updated.permissions);
 
-    return success(res, 'Manager permissions updated successfully', {
-      managerId: userId,
-      permissions: updated.permissions,
+    await writeAuditLog({
+      action: 'MANAGER_PERMISSIONS_UPDATED',
+      performedBy: req.user,
+      targetCollection: 'managerpermissions',
+      targetId: updated._id,
+      targetUserId: manager._id,
+      metadata: { changed: Object.fromEntries(PERMISSION_KEYS.filter((k) => before[k] !== after[k]).map((k) => [k, { from: before[k], to: after[k] }])) },
+      ipAddress: getClientIp(req),
     });
+
+    return success(res, 'Manager permissions updated successfully', { managerId: userId, permissions: after });
   } catch (error) {
     console.error('updateManagerPermission error:', error);
     return badRequest(res, 'Failed to update manager permissions');
@@ -1264,7 +1324,7 @@ const getLeaveRequests = async (req, res) => {
  * POST /api/admin/leave/:id/decision
  * Admin approves or rejects a leave request.
  */
-const handleLeaveDecision = async (req, res) => {
+const handleLeaveDecision = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { decision, decisionNote } = req.body;
@@ -1283,24 +1343,9 @@ const handleLeaveDecision = async (req, res) => {
       decisionNote,
     });
 
-    const socketPayload = {
-      leaveId: id,
-      decision,
-      decisionNote,
-      leave: updatedLeave,
-    };
-
-    emitToUser(leave.userId, 'leave:request_resolved', socketPayload);
-    emitToAdmins('leave:request_resolved', socketPayload);
-    emitToManagers('leave:request_resolved', socketPayload);
-
     return success(res, `Leave request ${decision}`, { leave: updatedLeave });
   } catch (error) {
-    console.error('admin handleLeaveDecision error:', error);
-    return res.status(error.statusCode || 400).json({
-      success: false,
-      message: error.message || 'Failed to handle leave decision',
-    });
+    return next(error);
   }
 };
 
@@ -1310,28 +1355,32 @@ const handleLeaveDecision = async (req, res) => {
  * The old MFA secret is permanently invalidated and session tokens are revoked.
  * On next login, the manager will receive a brand new secret and QR code.
  */
-const resetManagerMfa = async (req, res) => {
+const resetManagerMfa = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const manager = await User.findById(id).select('+mfaSecret +mfaPendingSecret');
-    if (!manager || manager.role !== 'manager') {
-      return badRequest(res, 'Manager not found.');
+    const manager = await User.findById(id);
+    if (!manager || !['manager', 'admin'].includes(manager.role)) {
+      return badRequest(res, 'Manager or admin not found.');
+    }
+    if (String(manager._id) === String(req.user._id)) {
+      return badRequest(res, 'You cannot reset your own MFA. Use a recovery code, or ask another admin.');
     }
 
-    // Invalidate existing MFA configuration & secrets completely
-    manager.mfaEnabled = false;
-    manager.mfaSecret = null;
-    manager.mfaPendingSecret = null;
-    manager.mfaPendingCreatedAt = null;
-    manager.tokenVersion = (manager.tokenVersion || 0) + 1; // Invalidate active session tokens
-    await manager.save();
-
-    console.log(`[MFA Reset] Admin ${req.user.name} (${req.user._id}) reset MFA for manager ${manager.name} (${manager._id})`);
+    await authService.resetMfa(manager); // removes the old secret and ends all their sessions
+    disconnectUser(manager._id);
+    await writeAuditLog({
+      action: 'MFA_RESET',
+      performedBy: req.user,
+      targetCollection: 'users',
+      targetId: manager._id,
+      targetUserId: manager._id,
+      metadata: { role: manager.role },
+      ipAddress: getClientIp(req),
+    });
 
     return success(res, `MFA for ${manager.name} has been reset. The previous MFA secret is invalidated and they will be prompted to scan a fresh QR code upon next login.`);
   } catch (error) {
-    console.error('resetManagerMfa error:', error);
-    return badRequest(res, error.message || 'Failed to reset manager MFA');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
   }
 };
 
@@ -1437,9 +1486,12 @@ const deleteUser = async (req, res) => {
 
     await writeAuditLog({
       action: 'DELETE_USER',
-      performedBy: req.user._id,
-      targetUser: userId,
-      details: `User ${user.name} (${user.email}) was archived.`,
+      performedBy: req.user,
+      targetCollection: 'users',
+      targetId: userId,
+      targetUserId: userId,
+      metadata: { name: user.name, email: user.email, role: user.role },
+      ipAddress: getClientIp(req),
     });
 
     return success(res, 'User archived successfully');
@@ -1464,7 +1516,7 @@ const getSessionReactivations = async (req, res) => {
   }
 };
 
-const handleSessionReactivationDecision = async (req, res) => {
+const handleSessionReactivationDecision = async (req, res, next) => {
   try {
     const { id } = req.params;
     let { action, decision, notes } = req.body;
@@ -1500,12 +1552,50 @@ const handleSessionReactivationDecision = async (req, res) => {
 
     return success(res, result.message, result);
   } catch (error) {
-    console.error('admin.handleSessionReactivationDecision error:', error);
-    return badRequest(res, error.message || 'Failed to process session reactivation decision');
+    return next(error); // known problems keep their message; anything else is logged and answered generally
+  }
+};
+
+
+/** POST /api/admin/users/:id/send-invite — email a fresh "set your password" link. */
+const resendInvite = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user || !user.isActive) return badRequest(res, 'User not found or inactive.');
+    const result = await require('../services/password.service').sendInvitation({ user, invitedBy: req.user });
+    if (!result.sent) return success(res, 'Email is not set up yet, so the link was written to the server log instead.', { invite: result });
+    return success(res, `Invitation sent to ${user.email}`, { invite: result });
+  } catch (err) {
+    console.error('Error sending invite:', err);
+    return error(res, `Could not send the invitation: ${err.message}`, 502);
+  }
+};
+
+/** GET /api/admin/email/status — is SMTP configured and can we log in? */
+const getEmailStatus = async (req, res) => {
+  const emailService = require('../services/email.service');
+  const check = await emailService.verifyConnection();
+  return success(res, check.message, { configured: emailService.isConfigured(), ...check, from: process.env.MAIL_FROM || null });
+};
+
+/** POST /api/admin/email/test — send a test email to the signed-in admin. */
+const sendTestEmail = async (req, res) => {
+  try {
+    const result = await require('../services/email.service').sendEmail({
+      to: req.user.email,
+      subject: 'Test email from the attendance app',
+      paragraphs: ['If you can read this, email sending works. Password reset links and invitations will arrive the same way.'],
+    });
+    return success(res, result.sent ? `Test email sent to ${req.user.email}` : 'Email is not set up (SMTP_HOST missing); the message was written to the server log.', result);
+  } catch (err) {
+    return error(res, `Sending failed: ${err.message}`, 502);
   }
 };
 
 module.exports = {
+  resendInvite,
+  getEmailStatus,
+  sendTestEmail,
   getStatus,
   getDashboard,
   getEmployees,

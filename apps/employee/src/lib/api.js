@@ -52,7 +52,9 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       // Clear any local state and redirect to login if not already there
-      if (window.location.pathname !== '/login') {
+      // Signed-out pages (login, forgot / reset password) must not bounce back to login.
+      const publicPages = ['/login', '/forgot-password', '/reset-password', '/office-display'];
+      if (!publicPages.includes(window.location.pathname)) {
         window.location.href = '/login';
       }
     }

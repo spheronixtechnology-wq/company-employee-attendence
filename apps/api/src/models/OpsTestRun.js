@@ -15,7 +15,7 @@ const result = new mongoose.Schema({
 
 const schema = new mongoose.Schema(
   {
-    project: { type: String, enum: ['Ops Portal', 'LMS'], required: true },
+    project: { type: String, required: true, trim: true, maxlength: 40 }, // names come from the releases.projects setting
     kind: { type: String, enum: ['ticket', 'regression'], required: true },
     jiraKey: { type: String, default: null },
     releaseId: { type: mongoose.Schema.Types.ObjectId, ref: 'OpsRelease', default: null },

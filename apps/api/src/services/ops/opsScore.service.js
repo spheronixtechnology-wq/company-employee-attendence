@@ -2,6 +2,7 @@
 
 /** Collects each person's data for a period, scores it, stores it, and raises 1-on-1 reminders. */
 const Attendance = require('../../models/Attendance');
+const { rulesForUsers } = require('../workCalendar.service');
 const LeaveRequest = require('../../models/LeaveRequest');
 const User = require('../../models/User');
 const OpsDailyPlan = require('../../models/OpsDailyPlan');
@@ -57,13 +58,15 @@ const collect = async (user, { from, to }, s, { now = new Date() } = {}) => {
   const attBy = new Map(att.map((a) => [a.date, a]));
   const planBy = new Map(plans.map((p) => [p.day, p]));
   const onLeave = (d) => leaves.some((l) => l.startDate <= d && l.endDate >= d) || (attBy.get(d) && attBy.get(d).status === 'leave');
-  const officeStart = s['attendance.officeStart'];
+  const rules = (await rulesForUsers([user])).get(String(user._id)) || {};
+  const officeStart = rules.startTime ?? s['attendance.officeStart'];
+  const grace = rules.lateGraceMinutes ?? s['attendance.lateGraceMinutes'];
 
   const days = workDays.map((d) => {
     const a = attBy.get(d);
     const p = planBy.get(d);
     const present = !!(a && a.checkInTime && ['present', 'half_day', 'incomplete'].includes(a.status));
-    const onTime = officeStart && present ? toMinutes(hhmmOf(new Date(a.checkInTime), tz)) <= toMinutes(officeStart) + s['attendance.lateGraceMinutes'] : null;
+    const onTime = officeStart && present ? toMinutes(hhmmOf(new Date(a.checkInTime), tz)) <= toMinutes(officeStart) + grace : null;
     // today is still in progress: full hours and EOD are only judged once the day is over
     const dayOver = d < today;
     return {

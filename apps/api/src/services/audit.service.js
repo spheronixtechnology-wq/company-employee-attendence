@@ -17,7 +17,7 @@ const AuditLog = require('../models/AuditLog');
  */
 const writeAuditLog = async ({
   action,
-  performedBy,
+  performedBy, // null for a scheduled job
   targetCollection = null,
   targetId = null,
   targetUserId = null,
@@ -28,8 +28,8 @@ const writeAuditLog = async ({
 }) => {
   try {
     await AuditLog.create({
-      performedBy: performedBy._id || (performedBy.role === 'system' ? null : performedBy),
-      performedByRole: performedBy.role || 'system',
+      performedBy: performedBy?._id || (!performedBy || performedBy.role === 'system' ? null : performedBy),
+      performedByRole: performedBy?.role || 'system',
       action,
       targetCollection,
       targetId,

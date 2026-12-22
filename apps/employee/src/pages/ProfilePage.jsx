@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../lib/api';
+import ChangePassword from '../shared/ChangePassword';
 import {
   User, Mail, Phone, Briefcase, Users, Shield, Edit3,
   CheckCircle, AlertTriangle, Loader2, X, Save, Camera,
@@ -439,6 +440,7 @@ export default function ProfilePage() {
           </form>
         )}
       </div>
+      <ChangePassword />
     </div>
   );
 }

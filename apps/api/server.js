@@ -7,6 +7,9 @@ const { initCronJobs } = require('./src/jobs/allJobs');
 const { initSocket } = require('./src/socket');
 const { migrateAttendanceTimestamps } = require('./src/migrations/migrate_attendance_timestamps');
 
+// Report crashes to the alert channel (ALERT_SLACK_WEBHOOK_URL), then let PM2 restart the API
+require('./src/services/alert.service').installProcessHooks();
+
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
 
@@ -46,8 +49,11 @@ connectDB().then(() => {
     }
   });
   
-  // Initialize cron jobs
-  initCronJobs();
+  // Load holidays and working days from the database first, so the catch-up jobs that run
+  // at start-up never mark anyone absent on a holiday saved on the Holidays & hours screen.
+  require('./src/services/workCalendar.service')
+    .start()
+    .finally(() => initCronJobs());
   migrateAttendanceTimestamps().then(({ backfilledCount }) => { if (backfilledCount > 0) console.log(`[Migration] Backfilled timestamps for ${backfilledCount} legacy attendance records.`); }).catch(err => console.error('[Migration] Failed to run attendance timestamp migration:', err));
 }).catch((err) => {
   console.error('❌ Failed to start server:', err);

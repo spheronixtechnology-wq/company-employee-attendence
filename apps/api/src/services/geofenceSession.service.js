@@ -21,7 +21,7 @@ const GeofenceSession    = require('../models/GeofenceSession');
 const GeofenceAlertEvent = require('../models/GeofenceAlertEvent');
 const Attendance         = require('../models/Attendance');
 const OfficeLocation     = require('../models/OfficeLocation');
-const { isWithinGeofence } = require('../utils/haversine');
+const { nearestOffice } = require('../utils/officeDistance');
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 
@@ -104,8 +104,6 @@ async function createSession(employeeId, attendanceId, officeConfig, locationDat
       configVersion: String(officeConfig._id)  || null,
     },
     latestLocation: {
-      latitude:   locationData.lat,
-      longitude:  locationData.lng,
       accuracy:   locationData.accuracy,
       distance:   locationData.distance,
       recordedAt: now,
@@ -153,8 +151,6 @@ async function updateLatestLocation(sessionId, locationData) {
     { sessionId, status: 'ACTIVE' },
     {
       $set: {
-        'latestLocation.latitude':   locationData.lat,
-        'latestLocation.longitude':  locationData.lng,
         'latestLocation.accuracy':   locationData.accuracy,
         'latestLocation.distance':   locationData.distance,
         'latestLocation.recordedAt': now,
@@ -209,8 +205,6 @@ async function progressAlertIfDue(session, locationData) {
       $set: {
         'alertState.currentLevel': nextLevel,
         'alertState.lastAlertAt':  now,
-        'latestLocation.latitude':   locationData.lat,
-        'latestLocation.longitude':  locationData.lng,
         'latestLocation.accuracy':   locationData.accuracy,
         'latestLocation.distance':   locationData.distance,
         'latestLocation.recordedAt': now,
@@ -247,7 +241,7 @@ async function progressAlertIfDue(session, locationData) {
       radius:       session.configuredLocation.radiusMeters,
       sentAt:       now,
     });
-    console.log(`[GeofenceSession] ${updated.sessionId} → Alert ${nextLevel} (${Math.round(locationData.distance)}m / ${session.configuredLocation.radiusMeters}m)`);
+    console.log(`[GeofenceSession] ${updated.sessionId} → Alert ${nextLevel}`);
   } catch (err) {
     if (err.code === 11000) {
       // Duplicate key: alert event already exists — expected under concurrency, safe to ignore
@@ -399,7 +393,8 @@ async function getSessionRestorePayload(employeeId, attendanceId) {
     : null;
 
   const graceExpired = endsAt ? now >= endsAt : false;
-  const activeOffice = await OfficeLocation.findOne({ status: 'active' }).lean();
+  // The office this session was measured against, with its radius as it is set today
+  const activeOffice = await OfficeLocation.findOne({ _id: session.configuredLocation.configVersion, status: 'active' }).lean();
   const dynamicRadius = activeOffice?.radiusMeters ?? session.configuredLocation?.radiusMeters ?? null;
 
   return {
@@ -428,8 +423,9 @@ async function getSessionRestorePayload(employeeId, attendanceId) {
  * processLocationUpdate
  *
  * Main state machine. Called on every presence ping.
- * Fetches the active OfficeLocation, calculates the GPS zone,
- * and transitions the geofence session accordingly.
+ * Compares the position with every active office, calculates the GPS zone for the nearest one,
+ * and transitions the geofence session accordingly. The position itself is not stored, only
+ * the distance.
  *
  * @param {Object} params
  * @param {ObjectId} params.employeeId
@@ -441,22 +437,14 @@ async function getSessionRestorePayload(employeeId, attendanceId) {
  * @returns {Object} Response payload for the client
  */
 async function processLocationUpdate({ employeeId, attendanceId, lat, lng, accuracy }) {
-  // ── STEP 1: Load active office location ──────────────────────────────────
-  const office = await OfficeLocation.findOne({ status: 'active' });
+  // ── STEP 1: The active office this position is nearest to ─────────────────
+  const offices = await OfficeLocation.find({ status: 'active' }).lean();
+  const { office, geo: geoResult } = nearestOffice(offices, lat ?? NaN, lng ?? NaN, accuracy ?? 0);
 
-  if (!office || !office.latitude || !office.longitude) {
+  // ── STEP 2: Is there an office, and is the position usable? ───────────────
+  if (!office) {
     return { geofenceStatus: 'UNCONFIGURED', currentAlertLevel: 0, isOutOfBounds: false };
   }
-
-  // ── STEP 2: Calculate geofence (reuse existing accuracy-aware haversine) ─
-  const geoResult = isWithinGeofence(
-    lat,
-    lng,
-    office.latitude,
-    office.longitude,
-    office.radiusMeters ?? 100,
-    accuracy ?? 0
-  );
 
   if (geoResult.error) {
     // Invalid coordinates or accuracy — treat as LOCATION_UNAVAILABLE
@@ -473,8 +461,6 @@ async function processLocationUpdate({ employeeId, attendanceId, lat, lng, accur
   const zone             = determineZone(effectiveDistance, office.radiusMeters ?? 100);
 
   const locationData = {
-    lat,
-    lng,
     accuracy: accuracy ?? 0,
     distance: rawDistance,
   };

@@ -11,9 +11,13 @@ import DeviceStatusPage from './pages/DeviceStatusPage';
 import OfficeDisplayPage from './pages/OfficeDisplayPage';
 import AttendanceHistoryPage from './pages/AttendanceHistoryPage';
 import ProfilePage from './pages/ProfilePage';
+import { RequireOwnPassword } from './shared/ChangePassword';
 import OvertimePage from './pages/OvertimePage';
 import MyDayPage from './ops/MyDayPage';
 import TestingPage from './ops/TestingPage';
+import ForgotPasswordPage from './shared/ForgotPasswordPage';
+import ResetPasswordPage from './shared/ResetPasswordPage';
+import sharedLogo from './images/company logo.png';
 import { Loader2, ClipboardList, CheckCircle, XCircle, Clock, Send } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from './lib/api';
@@ -31,7 +35,7 @@ const ProtectedRoute = ({ children }) => {
   }
 
   if (!user) return <Navigate to="/login" replace />;
-  return children;
+  return <RequireOwnPassword>{children}</RequireOwnPassword>;
 };
 
 // Manual Attendance Request page
@@ -260,6 +264,8 @@ function AppRoutes() {
       <Route path="/device-onboarding" element={<ProtectedRoute><DeviceOnboardingPage onComplete={() => window.location.href = '/dashboard'} /></ProtectedRoute>} />
       {/* Office Display — PUBLIC kiosk page, no login required, no sidebar */}
       <Route path="/office-display" element={<OfficeDisplayPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage portalName="Spheronix Technology — Employee Portal" logo={sharedLogo} />} />
+      <Route path="/reset-password" element={<ResetPasswordPage portalName="Spheronix Technology — Employee Portal" logo={sharedLogo} />} />
       <Route
         path="/*"
         element={
