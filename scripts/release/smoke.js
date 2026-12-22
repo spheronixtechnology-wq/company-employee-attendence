@@ -22,7 +22,11 @@ const smoke = async ({ api, commit = null, pages = [], waitSeconds = 60, everySe
       const body = await res.json();
       if (!res.ok || !body.success) last = `/health answered ${res.status}`;
       else if (commit && body.commit !== commit) last = `the running version is ${String(body.commit).slice(0, 7)}, not ${commit.slice(0, 7)}`;
-      else break;
+      else {
+        const ready = await get(`${base}/health/ready`); // 404 on versions before December 2026
+        if (ready.ok || ready.status === 404) break;
+        last = 'the database does not answer';
+      }
     } catch (err) {
       last = `/health did not answer (${err.message})`;
     }

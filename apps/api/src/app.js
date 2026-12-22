@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -60,6 +61,18 @@ app.get('/health', (req, res) => {
     environment: process.env.NODE_ENV,
     commit: process.env.RENDER_GIT_COMMIT || null, // set by Render; lets a deploy check that the new version is live
   });
+});
+
+// /health says the program runs. This says it can really work: it asks the database. For uptime
+// monitors and for the check after a deploy. The answer is kept for five seconds.
+let ready = { at: 0, ok: false };
+app.get('/health/ready', async (req, res) => {
+  if (Date.now() - ready.at > 5000) {
+    const db = mongoose.connection;
+    const ok = db.readyState === 1 && (await Promise.race([db.db.admin().ping().then(() => true, () => false), new Promise((r) => setTimeout(r, 3000, false))]));
+    ready = { at: Date.now(), ok };
+  }
+  res.status(ready.ok ? 200 : 503).json({ success: ready.ok, message: ready.ok ? 'Ready' : 'The database does not answer' });
 });
 
 // ── API Routes ───────────────────────────────────────────────────────────────────
