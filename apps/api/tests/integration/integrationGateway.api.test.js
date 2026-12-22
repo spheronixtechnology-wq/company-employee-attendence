@@ -53,8 +53,12 @@ describe('Integration Gateway Pipeline & GET /ping (Integration)', () => {
     // Verify request ID was injected
     expect(res.headers['x-request-id']).toBeDefined();
 
-    // Verify request was logged in IntegrationRequestLog
-    const log = await IntegrationRequestLog.findOne({ keyId: credential.keyId });
+    // Verify request was logged in IntegrationRequestLog. The line is written after the answer, so allow it 2 seconds.
+    let log = null;
+    for (let i = 0; i < 40 && !log; i += 1) {
+      log = await IntegrationRequestLog.findOne({ keyId: credential.keyId });
+      if (!log) await new Promise((r) => setTimeout(r, 50));
+    }
     expect(log).not.toBeNull();
     expect(log.status).toBe(200);
     expect(log.method).toBe('GET');
