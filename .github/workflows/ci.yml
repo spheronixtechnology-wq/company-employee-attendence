@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - run: npx jest --maxWorkers=2 --coverage --coverageReporters=lcov --coverageReporters=text-summary
       - run: sed -i 's#^SF:#SF:apps/api/#' coverage/lcov.info # paths from the repo root, for SonarQube
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: apps/api/coverage/lcov.info
