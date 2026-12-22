@@ -84,6 +84,7 @@ const seed = async () => {
   await manager.save();
   const employee = await add('Test Employee', 'employee@test.local', 'employee', team._id);
   const second = await add('Second Employee', 'employee2@test.local', 'employee', team._id);
+  await add('New Employee', 'new.employee@test.local', 'employee', team._id); // has not read the privacy notice yet
 
   await LeaveType.create({ name: 'Casual Leave', code: 'CL', annualQuota: 12 });
 

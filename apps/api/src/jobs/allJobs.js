@@ -559,6 +559,20 @@ const startLeaveRulesJob = () => {
 };
 
 /**
+ * Job 7: Privacy
+ * 01:30 IST daily: removes positions and internet addresses from old attendance records, if HR
+ * has set a period on the Privacy screen. Off until then.
+ */
+const startLocationRetentionJob = () => {
+  const run = async () => {
+    const { records } = await require('../services/privacy.service').applyRetention();
+    if (records) console.log(`[CRON] Privacy: location data removed from ${records} old attendance record(s).`);
+  };
+  cron.schedule('30 1 * * *', () => run().catch((err) => console.error('[CRON] Location retention failed:', err.message)), { timezone: 'Asia/Kolkata' });
+  console.log('✅ Location retention job scheduled (daily at 1:30 AM IST, if a period is set)');
+};
+
+/**
  * Start all cron jobs.
  */
 const initCronJobs = () => {
@@ -571,6 +585,7 @@ const initCronJobs = () => {
   startPresenceMonitoringJob();
   startDailyAbsentMarkingJob();
   startLeaveRulesJob();
+  startLocationRetentionJob();
   require('./opsJobs').initOpsJobs(); // Ops Portal (does nothing until switched on in Ops Settings)
   console.log('✅ All cron jobs initialized.');
 };
