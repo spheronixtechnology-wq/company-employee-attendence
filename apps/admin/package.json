@@ -17,7 +17,7 @@
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.8",
     "read-excel-file": "^9.3.31",
-    "recharts": "^2.12.7",
+    "recharts": "^3.11.3",
     "socket.io-client": "^4.8.3"
   },
   "devDependencies": {
