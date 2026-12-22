@@ -11,6 +11,7 @@ complies with any law**. A lawyer must review the notice, the periods and the op
 | Record of reading | Saved per person and version. It says "I have read this". It is not consent | `PrivacyAcknowledgement` |
 | Own data | A person downloads profile, attendance, leave, overtime, daily logs and devices as one file | Privacy page, `GET /api/privacy/my-data` |
 | Requests | Correction, removal or question. HR answers on its own Privacy page. **Answering changes no data**: HR makes the change first | `PrivacyRequest` |
+| Server log | One filter (`apps/api/src/utils/logger.js`) removes emails, passwords, keys, positions and internet addresses. **Names are not filtered**: a test refuses log lines that write them. Logs written before this update still hold what they held | `logger.js`, `tests/unit/logger.test.js` |
 | Removal of positions | A job at 1:30 AM Indian time removes exact positions and internet addresses that are older than the period HR sets. Times, hours and distances stay. **Off until HR sets a period** (30 to 3650 days). HR sees the number of records first | `privacy.service.js` |
 
 If the notice cannot be loaded, people can still check in. Attendance must not stop because of it.
@@ -36,4 +37,3 @@ When the software starts to use something new, change the text in `privacyNotice
 - Database backups still hold removed positions until the backups expire.
 - There is no procedure for telling people about a data breach.
 - The phone app shows the notice, but download and requests are only on the website.
-- A full review of what the server log contains.

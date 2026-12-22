@@ -8,9 +8,9 @@ Updated 22 December 2026. Milestones 1, 2 and parts of 3, 4 and 5 are committed 
 | # | Milestone | Status | Still open |
 |---|---|---|---|
 | 1 | Security foundation | Built and tested. Waiting for your review | See the list below |
-| 2 | Privacy and attendance reliability | PARTIALLY COMPLETED | Legal review, a full log review, automatic check-out when the phone reports leaving (R-06) |
-| 3 | Architecture and major upgrades | PARTIALLY COMPLETED | Mongoose 9, `@simplewebauthn` 14, phone app packages, structured logging, splitting the large controllers |
-| 4 | Core HR features | PARTIALLY COMPLETED | Team calendar, late-arrival report, onboarding checklist |
+| 2 | Privacy and attendance reliability | PARTIALLY COMPLETED | Everything planned is built. A lawyer must still review it |
+| 3 | Architecture and major upgrades | PARTIALLY COMPLETED | Mongoose 9 is ready on its own branch and waits for a test with real MongoDB. `@simplewebauthn` 14, large screens in the websites and the phone app |
+| 4 | Core HR features | COMPLETED | Waiting for your review |
 | 5 | Product experience | PARTIALLY COMPLETED | One design for all portals, dark mode, Hindi and other languages, a full accessibility check |
 | 6 | Production validation | NOT STARTED | Needs a staging server and your approval |
 
@@ -25,6 +25,11 @@ Updated 22 December 2026. Milestones 1, 2 and parts of 3, 4 and 5 are committed 
 | Pages load when they are opened | 5 | Every admin and manager page was opened once |
 | Uploaded Word files are shown in a closed frame. Before, a link in an employee's file could run a script as the manager who clicked it | 1 | 1 browser test, which fails without the fix |
 | Upgrades: Vite 6, React Router 7, Zod 4, Nodemailer 10, node-cron 4, MongoDB driver 6.22. `xlsx` and `uuid` removed | 3 | All tests |
+| A report that someone left the office is checked before the day is closed. Refused: at any office, on a break, sent late from an earlier session, a countdown that is not over, a warning of someone else. Managers and the person are told when the daily log is missing | 2 | 15 API tests, 1 phone app test |
+| One filter behind the server log and the Slack alerts takes out emails, passwords, keys, positions and addresses. Each request has an id, shown in the log and in the answer | 2, 3 | 7 tests |
+| Team calendar, late arrivals with a CSV file, checklist for new people | 4 | 20 API tests, 2 browser tests |
+| The admin, manager and employee controllers (1,600 lines each) are split by subject. A script moved the code and compared every function with the original: 91 of 91 are the same | 3 | All tests |
+| Phone app packages: from 2 critical faults to none, by compatible updates | 3 | Test scripts, Android bundle |
 
 JavaScript that a browser loads before the sign-in page (compressed): admin 556 to 112 KB, manager 539 to 150 KB, employee 406 to 127 KB.
 
@@ -48,7 +53,7 @@ The preview no longer opens old `.xls` files. It says so and offers the download
 | One-time tokens kept in the database | PARTIALLY COMPLETED | Limits stay in memory, which is right for one API process |
 | Dependency check | PARTIALLY COMPLETED | Mongoose 9 and the phone app are left |
 | Trusted websites (CORS) | COMPLETED | |
-| Location out of the logs | PARTIALLY COMPLETED | Removed for check-ins. A full log review is still open |
+| Location out of the logs | COMPLETED | |
 | Database operators and search text | COMPLETED | |
 | Public uploads folder removed | COMPLETED | |
 | Office QR code readable by employees | NEEDS APPROVAL | See R-04 in `SECURITY_REMEDIATION.md` |
@@ -60,9 +65,9 @@ features. **Run `npm test` in `apps/api` and `npm test` in `e2e` on a computer w
 
 | Check | Result |
 |---|---|
-| API tests | 574 of 604 passed. The other 30 also failed before today's features. 28 need MongoDB features that the stand-in lacks, 1 is a double-click test it cannot pass, and 1 (absence engine) fails there on the original code too |
+| API tests | 616 of 646 passed. The other 30 also failed before today's features. 28 need MongoDB features that the stand-in lacks, 1 is a double-click test it cannot pass, and 1 (absence engine) fails there on the original code too |
 | Tests of two people acting at the same moment | Not proven: the stand-in does not guarantee it. Two of them pass in some runs and fail in others |
-| Browser tests | 15 of 17 passed, one of them only when run by itself. The release test and the recovery-code test need real MongoDB |
+| Browser tests | 17 of 19 passed, one of them only when run by itself. The release test and the recovery-code test need real MongoDB |
 | Phone app | Test scripts passed and the Android code bundle builds. The app was not run on a phone |
 | Lint, shared screens in sync, three website builds | Passed |
 | Known faults in website packages | None (`npm audit`) |
@@ -81,5 +86,5 @@ Not tested: a real phone, real Nginx, Render or AWS, staging, and more than one 
 ## Next
 
 1. Run all tests with real MongoDB, then review and merge this branch to staging.
-2. Mongoose 9, after that.
-3. Team calendar and the late-arrival report.
+2. Then the branch `engineering/mongoose-9`. It is this branch plus one commit. The API tests give the same result with it.
+3. Milestone 5: one design for all portals, languages, accessibility.

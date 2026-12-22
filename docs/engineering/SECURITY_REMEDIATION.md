@@ -85,7 +85,7 @@ admin account made by the old `seed.js`.
 | `unzipper` and `uuid`, through `exceljs` | Used only to write files, not to open them | A new `exceljs` |
 | `@simplewebauthn/server` 10 (low) | Certificates of the passkey maker are not checked fully | Version 14 |
 
-The phone app's packages are not changed. Most of its entries are build tools.
+The phone app went from 2 critical faults to none with compatible updates. 21 entries are left (13 high), nearly all in Expo's build tools. They need a new Expo version.
 
 ## Found and closed on 22 December
 
@@ -104,6 +104,6 @@ The phone app's packages are not changed. Most of its entries are build tools.
 | R-02 | The Wi-Fi check needs the real visitor address, and that depends on the hosting. The planned AWS Nginx file sent website calls through two proxies, so the API would have seen the server's own address. The file is corrected but **has not been tried on a server**. Render has not been checked either | After deploying, follow "Check the office address" in the deployment guide |
 | R-03 | For fingerprint check-in on the phone app, the API still trusts the phone when it says the scan succeeded | Device attestation, which needs a phone app release |
 | R-04 | Any employee can ask the API for the current office QR code, because the employee website is also the QR display. Someone at home could use it. **NEEDS APPROVAL**: closing it means a separate login for the display | Your decision |
-| R-06 | Leaving the office area is reported by the phone, and that automatic check-out skips the daily log | Milestone 2 |
+| R-06 | The server now checks a report that someone left, but the position in it still comes from the phone. A changed phone app could invent one. Leaving also closes the day without a daily log; the managers are told | Device attestation, as for R-03 |
 | R-07 | Other maintenance scripts in `apps/api/src/scripts` do not ask for the database name yet | Milestone 3 |
 | R-08 | Limits are kept in memory. That is right for one API process, but not for several | A shared store, if the API is ever scaled out |

@@ -12,6 +12,10 @@ General steps are in `docs/staging.md`, `docs/releases.md` (Render) and `docs/aw
 - **People with a temporary password** choose their own at the next website sign-in.
 - **A double tap** on check-in may show a short "please wait" message. The first tap still counts.
 
+- **Employees and managers** read a privacy notice once at their next sign-in.
+- **Phone app:** publish the new version together with the API. The installed version still works, but if the server
+  refuses a wrong "left the office" report, it stops following the position until the app is started again.
+
 ## 1. Back up
 
 Take a backup of the database and restore it once into staging, so you know it works.
