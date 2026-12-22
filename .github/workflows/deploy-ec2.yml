@@ -57,7 +57,7 @@ jobs:
     timeout-minutes: 15
     environment: production # add required reviewers on this environment for a second approval
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: websites
           path: web
