@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { v4: uuidv4 } = require('uuid');
+const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
 const StepUpGrant = require('../models/StepUpGrant');
@@ -121,7 +121,7 @@ const stepUpChallenge = async (req, res) => {
   }
 
   // Generate Step-Up Grant
-  const jti = uuidv4();
+  const jti = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes validity
 
   await StepUpGrant.create({
