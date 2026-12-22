@@ -2184,7 +2184,7 @@ function DashboardInner(props) {
                       <Text style={styles.historyMiniTimes}>
                         {item.checkInTime ? formatTime(item.checkInTime) : '—'}{' '}
                         –{' '}
-                        {item.checkOutTime ? formatTime(item.checkOutTime) : isPastShiftEnd ? '6:30 pm' : 'In Progress'}
+                        {item.checkOutTime ? formatTime(item.checkOutTime) : !item.checkInTime || item.date < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ? 'No check-out' : 'In Progress'}
                       </Text>
                     </View>
                     <View style={styles.historyMiniRight}>
