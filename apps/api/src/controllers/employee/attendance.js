@@ -433,8 +433,13 @@ const checkOut = async (req, res) => {
     const clientIp = getClientIp(req);
     attendance.checkOutIp = clientIp;
 
+    // Checked in with an approval to work elsewhere: no office to be at, and any computer or phone will do.
+    const isRemote = attendance.checkInMethod === 'remote';
+
     // Strict paired Office Network & Geofence Verification if checked in via wifi_ip
-    if (attendance.checkInMethod === 'wifi_ip') {
+    if (isRemote) {
+      // nothing to check
+    } else if (attendance.checkInMethod === 'wifi_ip') {
       const activeOffices = await OfficeLocation.find({ status: 'active' });
       const matchingOffice = activeOffices.find((office) => isIpInAllowedList(clientIp, office.allowedIps));
 
@@ -508,7 +513,7 @@ const checkOut = async (req, res) => {
     const currentFingerprint = deviceFingerprint || req.headers['x-device-fingerprint'] || null;
     const registeredDevice = await RegisteredDevice.findOne({ userId, isActive: true, status: 'ACTIVE' });
     // A request that does not say which phone it comes from is refused too, the same as at check-in.
-    if (registeredDevice && registeredDevice.deviceFingerprint) {
+    if (!isRemote && registeredDevice && registeredDevice.deviceFingerprint) {
       if (registeredDevice.deviceFingerprint !== currentFingerprint && req.user.role !== 'manager') {
         return badRequest(res, 'Use Your Registered Mobile — this device is not authorized for attendance.');
       }
@@ -519,7 +524,7 @@ const checkOut = async (req, res) => {
     attendance.status = 'present'; // User requested manual checkout always be present
     attendance.checkOutTime = checkOutTime;
 
-    if (lat !== undefined && lng !== undefined) {
+    if (!isRemote && lat !== undefined && lng !== undefined) {
       attendance.checkOutLocation = {
         lat: Number(lat),
         lng: Number(lng),

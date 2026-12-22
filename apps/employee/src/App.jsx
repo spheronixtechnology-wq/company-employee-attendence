@@ -14,9 +14,12 @@ import { useState, useEffect } from 'react';
 import api from './lib/api';
 import { fmtDay } from './ops/opsUi';
 import Notifications from './shared/notify';
+import { RemoteToday } from './shared/RemoteWorkPage';
 import { Pages, lazyPage } from './shared/lazyPage';
 
 // Loaded when opened, so signing in stays fast
+const RemoteWorkPage = lazyPage(() => import('./shared/RemoteWorkPage'));
+const AnnouncementsPage = lazyPage(() => import('./shared/AnnouncementsPage'));
 const DashboardPage = lazyPage(() => import('./pages/DashboardPage'));
 const DailyLogPage = lazyPage(() => import('./pages/DailyLogPage'));
 const LeavePage = lazyPage(() => import('./pages/LeavePage'));
@@ -285,7 +288,9 @@ function AppRoutes() {
             <Layout>
               <Pages key={pathname}>
               <Routes>
-                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<><RemoteToday /><DashboardPage /></>} />
+                <Route path="/remote-work" element={<RemoteWorkPage />} />
+                <Route path="/announcements" element={<AnnouncementsPage />} />
                 <Route path="/my-day" element={<MyDayPage />} />
                 <Route path="/testing" element={<TestingPage />} />
                 <Route path="/overtime" element={<OvertimePage />} />

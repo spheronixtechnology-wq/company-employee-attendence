@@ -7,6 +7,7 @@ const LeaveType = require('../../src/models/LeaveType');
 const ManagerPermission = require('../../src/models/ManagerPermission');
 const ManualAttendanceRequest = require('../../src/models/ManualAttendanceRequest');
 const Overtime = require('../../src/models/Overtime');
+const RemoteWorkRequest = require('../../src/models/RemoteWorkRequest');
 const { startReplSet, stopReplSet, clearDatabase } = require('../helpers/dbMemoryReplSet');
 const { createCompany, as, add } = require('../helpers/people');
 const { getTodayDateString } = require('../../src/utils/dateUtils');
@@ -26,6 +27,7 @@ const leave = (person, startDate, endDate, status = 'pending') =>
 
 const oneOfEach = async (person) => {
   await leave(person, '2027-03-01', '2027-03-02');
+  await RemoteWorkRequest.create({ userId: person._id, kind: 'home', startDate: '2027-03-08', endDate: '2027-03-08', reason: 'Plumber' });
   await ManualAttendanceRequest.create({ userId: person._id, requestDate: '2026-12-01', reason: 'Scanner broken' });
   const ot = { userId: person._id, date: '2026-12-01', requestedStartTime: new Date(), requestedEndTime: new Date(), expectedDurationMinutes: 60, reason: 'Release' };
   await Overtime.create({ ...ot, status: 'permission_pending' });
@@ -39,8 +41,8 @@ test('a manager sees every kind of request from their own team, and nothing from
   await oneOfEach(c.employeeA);
   await oneOfEach(c.employeeB);
   const data = await inbox(c.managerA);
-  expect(data.total).toBe(6);
-  expect(data.counts).toEqual({ leave: 1, manual: 1, overtime: 1, overtime_work: 1, reactivation: 1, device: 1 });
+  expect(data.total).toBe(7);
+  expect(data.counts).toEqual({ leave: 1, remote: 1, manual: 1, overtime: 1, overtime_work: 1, reactivation: 1, device: 1 });
   expect(new Set(data.items.map((i) => i.person.name))).toEqual(new Set(['Employee A']));
 });
 
@@ -56,7 +58,7 @@ test('an admin sees all teams, and is told that overtime is for the manager to d
   await oneOfEach(c.employeeA);
   await oneOfEach(c.employeeB);
   const data = await inbox(c.admin);
-  expect(data.total).toBe(12);
+  expect(data.total).toBe(14);
   expect(data.items.filter((i) => !i.canDecide).every((i) => i.kind.startsWith('overtime'))).toBe(true);
 });
 

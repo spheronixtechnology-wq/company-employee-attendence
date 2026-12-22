@@ -343,6 +343,7 @@ const getEmployeeProfile = async (employeeId, queryParams = {}) => {
       latestPunch.checkInMethod === 'qr_code' ? 'Office QR Code Scan' :
       latestPunch.checkInMethod === 'wifi_ip' ? 'Office WiFi Gateway' :
       latestPunch.checkInMethod === 'biometric' ? 'Biometric Sensor' :
+      latestPunch.checkInMethod === 'remote' ? 'Approved work elsewhere' :
       latestPunch.checkInMethod === 'device_fingerprint' ? 'Bound Mobile Fingerprint' : 'Manual Entry'
     ) : 'Office QR Code Scan',
     rawUserAgent: rawUA,
@@ -354,6 +355,7 @@ const getEmployeeProfile = async (employeeId, queryParams = {}) => {
       method: a.checkInMethod === 'qr_code' ? 'Office QR Code Scan' :
               a.checkInMethod === 'wifi_ip' ? 'Office WiFi Gateway' :
               a.checkInMethod === 'biometric' ? 'Biometric Sensor' :
+              a.checkInMethod === 'remote' ? 'Approved work elsewhere' :
               a.checkInMethod === 'device_fingerprint' ? 'Bound Mobile Fingerprint' : 'Manual Entry',
       methodCode: a.checkInMethod || 'qr_code',
       checkInIp: a.checkInIp || attendanceIp,

@@ -1564,6 +1564,7 @@ export default function EmployeeDashboard() {
 
   const att = dashboard?.attendance;
   const todayAtt = att?.attendance || null;
+  const isRemoteDay = todayAtt?.checkInMethod === 'remote'; // approved work elsewhere: checked in and out in the box at the top
   const isCheckedIn = !!(todayAtt?.checkInTime);
   const isCheckedOut = !!(todayAtt?.checkOutTime);
   const hasActiveBreak = !!(att?.activeBreak);
@@ -2684,7 +2685,7 @@ export default function EmployeeDashboard() {
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-sm font-bold text-slate-800 tracking-wide flex items-center gap-2">
                     <span>Attendance Method:</span>
-                    <span className="text-violet-600 uppercase font-mono">{activeMethod?.replace('_', ' ') || 'QR CODE'}</span>
+                    <span className="text-violet-600 uppercase font-mono">{isRemoteDay ? 'Elsewhere, approved' : activeMethod?.replace('_', ' ') || 'QR CODE'}</span>
                   </h3>
                   <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-violet-100/80 text-violet-600 font-medium shadow-[inset_0_1px_2px_rgba(139,92,246,0.15)]">
                     {isCheckedIn ? '🟢 Session Active' : 'Ready to Punch'}
@@ -2994,7 +2995,7 @@ export default function EmployeeDashboard() {
                     </div>
                     <div className="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-100 flex items-center gap-2 text-xs text-emerald-600 font-medium">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>Authorized Office Attendance Active</span>
+                      <span>{isRemoteDay ? 'Working elsewhere, with approval' : 'Authorized Office Attendance Active'}</span>
                     </div>
                   </div>
                 )}
@@ -3069,7 +3070,9 @@ export default function EmployeeDashboard() {
                       </span>
                     </div>
 
-                    {!isLogSubmitted ? (
+                    {isRemoteDay ? (
+                      <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">Use <strong>Check out</strong> in the box at the top of this page.</p>
+                    ) : !isLogSubmitted ? (
                       <div>
                         <button
                           id="check-out-btn-blocked"

@@ -1,5 +1,6 @@
 const Holiday = require('../models/Holiday');
 const LeaveRequest = require('../models/LeaveRequest');
+const RemoteWorkRequest = require('../models/RemoteWorkRequest');
 const Team = require('../models/Team');
 const User = require('../models/User');
 const { FIXED_NAMES, isHolidayDate } = require('../config/holidays');
@@ -23,7 +24,8 @@ const buildCalendar = async ({ month, teamIds }) => {
     .select('name teamId shiftId')
     .sort({ name: 1 })
     .lean();
-  const [leaves, holidays, teams, rules] = await Promise.all([
+  const [remote, leaves, holidays, teams, rules] = await Promise.all([
+    RemoteWorkRequest.find({ userId: { $in: people.map((p) => p._id) }, status: { $in: ['approved', 'pending'] }, startDate: { $lte: last }, endDate: { $gte: first } }).select('userId kind startDate endDate status').lean(),
     LeaveRequest.find({ userId: { $in: people.map((p) => p._id) }, status: { $in: ['approved', 'pending'] }, startDate: { $lte: last }, endDate: { $gte: first } })
       .select('userId leaveTypeId startDate endDate totalDays status')
       .populate('leaveTypeId', 'name')
@@ -47,6 +49,7 @@ const buildCalendar = async ({ month, teamIds }) => {
       name: p.name,
       team: teamName.get(String(p.teamId)) || null,
       workingDays: rules.get(String(p._id)).workingDays,
+      remote: remote.filter((r) => String(r.userId) === String(p._id)).map((r) => ({ from: r.startDate, to: r.endDate, status: r.status, type: r.kind === 'home' ? 'Work from home' : 'On duty' })),
       away: leaves
         .filter((l) => String(l.userId) === String(p._id))
         .map((l) => ({ from: l.startDate, to: l.endDate, days: l.totalDays, status: l.status, type: l.leaveTypeId?.name || 'Leave' })),

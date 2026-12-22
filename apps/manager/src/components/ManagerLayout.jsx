@@ -4,10 +4,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import api from '../lib/api';
 import PortalHeader from '../shared/PortalHeader';
+import { AnnouncementBar } from '../shared/AnnouncementsPage';
 import useApprovalCount from '../shared/useApprovalCount';
 import companyLogo from '../images/company logo.png';
 import {
-  LayoutDashboard, ClipboardList, Calendar, FileText, Smartphone, Users, Settings, Wifi, Building2, Clock, UserCircle2, ShieldAlert,
+  ChartColumn, Home, Megaphone, LayoutDashboard, ClipboardList, Calendar, FileText, Smartphone, Users, Settings, Wifi, Building2, Clock, UserCircle2, ShieldAlert,
   ClipboardCheck, ListChecks, Inbox, Trophy, FlaskConical, CalendarDays, FileSpreadsheet, CheckCheck, ShieldCheck, CalendarRange, Timer,
 } from 'lucide-react';
 
@@ -19,6 +20,7 @@ const MENU = [
     label: 'Attendance',
     items: [
       { path: '/team/attendance', label: 'Team Attendance', icon: ClipboardList, id: 'nav-attendance' },
+      { path: '/analytics', label: 'HR Analytics', icon: ChartColumn, id: 'nav-analytics' },
       { path: '/late-arrivals', label: 'Late Arrivals', icon: Timer, id: 'nav-late' },
       { path: '/team/overtime', label: 'Overtime', icon: Clock, id: 'nav-overtime' },
       { path: '/session-reactivations', label: 'Session Reactivations', icon: ShieldAlert, id: 'nav-session-reactivations' },
@@ -55,6 +57,8 @@ const MENU = [
   },
 ];
 const YOU = [
+  { path: '/announcements', label: 'Announcements', icon: Megaphone, id: 'nav-announcements' },
+  { path: '/remote-work', label: 'Work from Home', icon: Home, id: 'nav-remote' },
   { path: '/profile', label: 'My Profile', icon: UserCircle2, id: 'nav-profile' },
   { path: '/privacy', label: 'Privacy', icon: ShieldCheck, id: 'nav-privacy' },
 ];
@@ -161,6 +165,7 @@ export default function ManagerLayout({ children }) {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <PortalHeader logo={companyLogo} portal="Manager" tone="emerald" menu={menu} under={YOU} user={user} onLogout={handleLogout} />
+      <AnnouncementBar />
       <main className="w-full flex-1 pb-16">{children}</main>
     </div>
   );

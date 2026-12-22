@@ -2,6 +2,7 @@ const AuditLog = require('../models/AuditLog');
 const User = require('../models/User');
 const payroll = require('../services/payroll.service');
 const { writeAuditLog } = require('../services/audit.service');
+const { buildAnalytics } = require('../services/analytics.service');
 const { buildLateReport, toCsv } = require('../services/lateReport.service');
 const { teamsForReport } = require('../services/teamAccess.service');
 const { isRealDay } = require('../validation/validate');
@@ -64,6 +65,15 @@ const lateReport = async (req, res, next) => {
  * GET /api/reports/audit?action=&userId=&targetUserId=&from=YYYY-MM-DD&to=YYYY-MM-DD&page=1
  * Who changed what, newest first (admins only). Read-only: audit entries can't be edited.
  */
+/** GET /api/reports/analytics?month=2026-12&teamId=  HR figures of six months. Admin: all teams. Manager: own teams. */
+const analytics = async (req, res, next) => {
+  try {
+    return success(res, 'Analytics', await buildAnalytics({ month: req.query.month, teamIds: await teamsForReport(req.user, req.query.teamId) }));
+  } catch (err) {
+    return next(err);
+  }
+};
+
 const auditLog = async (req, res, next) => {
   try {
     const q = {};
@@ -101,4 +111,4 @@ const auditLog = async (req, res, next) => {
   }
 };
 
-module.exports = { payrollReport, lateReport, auditLog };
+module.exports = { payrollReport, lateReport, analytics, auditLog };

@@ -381,6 +381,7 @@ const runPresenceMonitoring = async (now = new Date()) => {
         date: today,
         checkInTime: { $ne: null },
         checkOutTime: null,
+        checkInMethod: { $ne: 'remote' }, // no signal from the office is expected
       }).populate('userId');
 
       if (!activeSessions || activeSessions.length === 0) {

@@ -18,9 +18,13 @@ import UploadDailyLogModal from './components/UploadDailyLogModal';
 import { EyeOff, LogIn, Check, ArrowLeft } from 'lucide-react';
 import companyLogo from './images/company logo.png';
 import Notifications, { notify } from './shared/notify';
+import { RemoteToday } from './shared/RemoteWorkPage';
 import { Pages, lazyPage } from './shared/lazyPage';
 
 // Loaded when opened, so signing in stays fast
+const AnalyticsPage = lazyPage(() => import('./shared/AnalyticsPage'));
+const RemoteWorkPage = lazyPage(() => import('./shared/RemoteWorkPage'));
+const AnnouncementsPage = lazyPage(() => import('./shared/AnnouncementsPage'));
 const DashboardPage = lazyPage(() => import('./pages/DashboardPage'));
 const DocumentPreviewModal = lazyPage(() => import('./components/DocumentPreviewModal'));
 const HolidaysHoursPage = lazyPage(() => import('./shared/HolidaysHoursPage'));
@@ -3037,7 +3041,10 @@ function AppRoutes() {
           <ManagerLayout>
             <Pages key={location.pathname}>
             <Routes location={location}>
-              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/dashboard" element={<><RemoteToday /><DashboardPage /></>} />
+              <Route path="/remote-work" element={<RemoteWorkPage />} />
+              <Route path="/announcements" element={<AnnouncementsPage />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/approvals" element={<ApprovalsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/team-calendar" element={<TeamCalendarPage />} />

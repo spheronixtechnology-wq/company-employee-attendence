@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
-import { LayoutDashboard, FileText, Calendar, Smartphone, ClipboardList, User, LogOut, Loader2, ShieldAlert, Clock, ClipboardCheck, FlaskConical, ShieldCheck } from 'lucide-react';
+import { Home, Megaphone, LayoutDashboard, FileText, Calendar, Smartphone, ClipboardList, User, LogOut, Loader2, ShieldAlert, Clock, ClipboardCheck, FlaskConical, ShieldCheck } from 'lucide-react';
 import api from '../lib/api';
 import PortalHeader from '../shared/PortalHeader';
+import { AnnouncementBar } from '../shared/AnnouncementsPage';
 import companyLogo from '../images/company logo.png';
 
 const isMobileDevice = () => {
@@ -21,6 +22,7 @@ const MENU = [
     items: [
       { path: '/attendance', label: 'My Attendance', icon: ClipboardList, id: 'nav-attendance' },
       { path: '/overtime', label: 'Overtime', icon: Clock, id: 'nav-overtime' },
+      { path: '/remote-work', label: 'Work from Home', icon: Home, id: 'nav-remote' },
       { path: '/manual-attendance', label: 'Manual Request', icon: ClipboardList, id: 'nav-manual' },
       { path: '/devices', label: 'My Devices', icon: Smartphone, id: 'nav-devices' },
     ],
@@ -29,6 +31,7 @@ const MENU = [
   { path: '/testing', label: 'Testing', icon: FlaskConical, id: 'nav-testing' },
 ];
 const YOU = [
+  { path: '/announcements', label: 'Announcements', icon: Megaphone, id: 'nav-announcements' },
   { path: '/profile', label: 'Profile', icon: User, id: 'nav-profile' },
   { path: '/privacy', label: 'Privacy', icon: ShieldCheck, id: 'nav-privacy' },
 ];
@@ -110,6 +113,7 @@ export default function Layout({ children }) {
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <PortalHeader logo={companyLogo} portal="Employee" tone="sky" menu={MENU} under={YOU} user={user} onLogout={handleLogout} />
+      <AnnouncementBar />
       <main className="w-full flex-1 pb-16">{children}</main>
     </div>
   );

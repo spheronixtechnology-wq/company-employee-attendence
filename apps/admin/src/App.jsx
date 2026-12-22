@@ -42,6 +42,8 @@ const ApprovalsPage = lazyPage(() => import('./shared/ApprovalsPage'));
 const PrivacyAdminPage = lazyPage(() => import('./shared/PrivacyAdminPage'));
 const TeamCalendarPage = lazyPage(() => import('./shared/TeamCalendarPage'));
 const LateReportPage = lazyPage(() => import('./shared/LateReportPage'));
+const AnalyticsPage = lazyPage(() => import('./shared/AnalyticsPage'));
+const AnnouncementsAdminPage = lazyPage(() => import('./shared/AnnouncementsAdminPage'));
 const OnboardingPage = lazyPage(() => import('./shared/OnboardingPage'));
 
 // Inline simple pages to avoid too many files
@@ -297,6 +299,8 @@ function AppRoutes() {
               <Route path="/privacy" element={<PrivacyAdminPage />} />
               <Route path="/team-calendar" element={<TeamCalendarPage />} />
               <Route path="/late-arrivals" element={<LateReportPage />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/announcements" element={<AnnouncementsAdminPage />} />
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/ops/today" element={<TeamTodayPage />} />
               <Route path="/ops/inbox" element={<InboxPage leavePath="/leave-requests" />} />

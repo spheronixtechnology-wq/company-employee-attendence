@@ -25,6 +25,9 @@ const recordPresencePing = async (req, res) => {
       return badRequest(res, 'No active attendance session found to ping.');
     }
 
+    // Approved work from home or on duty: there is no office to stay near, so the position is not used or saved.
+    if (attendance.checkInMethod === 'remote') return success(res, 'Ping recorded successfully', { geofenceStatus: 'REMOTE', currentAlertLevel: 0, isOutOfBounds: false });
+
     // Delegate entirely to geofence session service (backend owns all state)
     const result = await geofenceSessionService.processLocationUpdate({
       employeeId:   userId,
@@ -102,6 +105,8 @@ const geofenceAutoCheckout = async (req, res, next) => {
     const today = getTodayDateString();
     const attendance = await Attendance.findOne({ userId, date: today, checkInTime: { $ne: null }, checkOutTime: null });
     if (!attendance) return success(res, 'Attendance is already checked out.', { autoCheckedOut: true, alreadyClosed: true });
+
+    if (attendance.checkInMethod === 'remote') return success(res, 'You are still checked in.', { autoCheckedOut: false, reason: 'You work elsewhere today, with approval.' });
 
     const departure = await geofenceSessionService.checkDeparture({ attendance, ...req.body });
     if (!departure.ok) return success(res, 'You are still checked in.', { autoCheckedOut: false, reason: departure.reason });

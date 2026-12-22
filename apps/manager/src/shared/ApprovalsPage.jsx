@@ -1,6 +1,6 @@
 // Generated from apps/shared-ui by scripts/sync-shared-ui.js. Edit the file in apps/shared-ui, then run: npm run sync:shared-ui
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, CheckCheck, ClipboardCheck, Clock, Hand, RotateCcw, Smartphone, Users, X } from 'lucide-react';
+import { CalendarDays, Check, CheckCheck, ClipboardCheck, Clock, Hand, Home, RotateCcw, Smartphone, Users, X } from 'lucide-react';
 import api from '../lib/api';
 import { Notice, Spinner, errText, fmtDay } from '../ops/opsUi';
 import { notify } from './notify';
@@ -14,6 +14,11 @@ const KINDS = {
     label: 'Leave', Icon: CalendarDays,
     url: (id) => (isAdmin ? `/admin/leave/${id}/decision` : `/manager/team/leave/${id}/decision`),
     body: (ok, note) => ({ decision: ok ? 'approved' : 'rejected', decisionNote: note }),
+  },
+  remote: {
+    label: 'Work elsewhere', Icon: Home,
+    url: (id) => `/remote-work/${id}/decision`,
+    body: (ok, note) => ({ action: ok ? 'approve' : 'reject', note }),
   },
   manual: {
     label: 'Manual attendance', Icon: Hand,

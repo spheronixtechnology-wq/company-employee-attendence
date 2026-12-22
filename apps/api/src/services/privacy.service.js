@@ -1,3 +1,4 @@
+const { AnnouncementRead } = require('../models/Announcement');
 const Attendance = require('../models/Attendance');
 const DailyLog = require('../models/DailyLog');
 const DeviceRequest = require('../models/DeviceRequest');
@@ -14,6 +15,7 @@ const PrivacyAcknowledgement = require('../models/PrivacyAcknowledgement');
 const PrivacyRequest = require('../models/PrivacyRequest');
 const PrivacySetting = require('../models/PrivacySetting');
 const RegisteredDevice = require('../models/RegisteredDevice');
+const RemoteWorkRequest = require('../models/RemoteWorkRequest');
 const User = require('../models/User');
 const { NOTICE_VERSION, buildNotice } = require('../config/privacyNotice');
 const { writeAuditLog } = require('./audit.service');
@@ -48,7 +50,7 @@ const acknowledge = async (userId) => {
 const exportFor = async (userId) => {
   const mine = { userId };
   const clean = '-_id -__v -userId';
-  const [profile, attendance, leave, balances, overtime, logs, manual, devices, deviceRequests, alerts, requests, notices, plans, scores, onboarding] = await Promise.all([
+  const [profile, attendance, leave, balances, overtime, logs, manual, devices, deviceRequests, alerts, requests, notices, plans, scores, onboarding, remoteWork, announcements] = await Promise.all([
     User.findById(userId)
       .select('name firstName middleName lastName dob gender email companyEmail phone currentAddress emergencyContactName emergencyContactNumber emergencyContactRelation employeeId role designation department jobType workLocation country officeBranch joinedDate isActive createdAt teamId reportingManager -_id')
       .populate('teamId', 'name -_id')
@@ -68,6 +70,8 @@ const exportFor = async (userId) => {
     OpsDailyPlan.find(mine).select('-__v -userId').sort({ day: 1 }).lean(),
     OpsScore.find(mine).select(clean).lean(),
     Onboarding.findOne(mine).select('done finishedAt -_id').lean(),
+    RemoteWorkRequest.find(mine).select(clean).sort({ startDate: 1 }).lean(),
+    AnnouncementRead.find(mine).select('announcementId readAt confirmedAt -_id').populate('announcementId', 'title -_id').lean(),
   ]);
   const tasks = await OpsTask.find({ planId: { $in: plans.map((p) => p._id) } }).select('-_id -__v -userId').lean();
   return {
@@ -76,6 +80,7 @@ const exportFor = async (userId) => {
     attendance,
     leaveRequests: leave,
     leaveBalances: balances,
+    workElsewhereRequests: remoteWork,
     overtime,
     dailyLogs: logs,
     manualAttendanceRequests: manual,
@@ -85,6 +90,7 @@ const exportFor = async (userId) => {
     dailyPlans: plans.map(({ _id, ...plan }) => ({ ...plan, tasks: tasks.filter((t) => String(t.planId) === String(_id)).map(({ planId: _plan, ...task }) => task) })),
     scores,
     onboarding: onboarding && { stepsDone: Object.values(onboarding.done || {}).map((d) => d.at), finishedAt: onboarding.finishedAt },
+    announcementsRead: announcements.map((a) => ({ title: a.announcementId?.title || null, readAt: a.readAt, confirmedAt: a.confirmedAt })),
     privacyRequests: requests,
     privacyNoticesRead: notices,
   };

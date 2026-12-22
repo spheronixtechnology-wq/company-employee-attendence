@@ -12,9 +12,10 @@ const attendanceSchema = new mongoose.Schema({
   },
   checkInMethod: {
     type: String,
-    enum: ['qr_code', 'wifi_ip', 'device_fingerprint', 'biometric', 'manual'],
+    enum: ['qr_code', 'wifi_ip', 'device_fingerprint', 'biometric', 'manual', 'remote'], // remote: approved work from home or on duty
     default: 'qr_code',
   },
+  remoteKind: { type: String, enum: ['home', 'duty', null], default: null },
   checkInIp: {  
     type: String,
     default: null,

@@ -33,6 +33,8 @@ const notificationSchema = new mongoose.Schema(
         'overtime_work_verification',
         'overtime_work_decision',
         'comp_off_granted',
+        'remote_work',
+        'announcement',
         'general',
       ],
       default: 'general',

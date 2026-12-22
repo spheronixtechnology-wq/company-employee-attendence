@@ -60,7 +60,7 @@ const checkData = async ({ year = new Date().getFullYear() } = {}) => {
 
   const hours = await companyHours();
   add(!!hours.startTime, SHOULD, `Office start time ${hours.startTime}`, 'No office start time: nobody is ever marked late');
-  add(!!(await OfficeLocation.exists({ isActive: { $ne: false } })), MUST, 'An office location is set', 'No office location: check-in cannot be checked');
+  add(!!(await OfficeLocation.exists({ status: 'active' })), MUST, 'An office location is set', 'No office location: check-in cannot be checked');
   for (const y of [year, year + 1]) {
     const n = await Holiday.countDocuments({ date: { $regex: `^${y}-` } });
     add(n > 0, SHOULD, `${n} holidays in ${y}`, `No holidays in ${y} yet: only the national days are free`);

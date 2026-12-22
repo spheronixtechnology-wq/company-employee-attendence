@@ -10,9 +10,9 @@ const path = require('path');
 const SRC = path.join(__dirname, '..', 'apps', 'shared-ui');
 const EVERYWHERE = ['ForgotPasswordPage.jsx', 'ResetPasswordPage.jsx', 'passwordRule.js', 'ChangePassword.jsx', 'notify.jsx', 'lazyPage.jsx', 'PortalHeader.jsx', 'readableColors.js'];
 const TARGETS = {
-  employee: [...EVERYWHERE, 'PrivacyNotice.jsx', 'PrivacyPage.jsx'],
-  manager: [...EVERYWHERE, 'PrivacyNotice.jsx', 'PrivacyPage.jsx', 'ApprovalsPage.jsx', 'TeamFilter.jsx', 'TeamCalendarPage.jsx', 'LateReportPage.jsx', 'useApprovalCount.js', 'readSheets.js', 'TwoStepLogin.jsx', 'HolidaysHoursPage.jsx', 'PayrollExportPage.jsx', 'EmployeeCreationModal.jsx'],
-  admin: [...EVERYWHERE, 'PrivacyAdminPage.jsx', 'OnboardingPage.jsx', 'ApprovalsPage.jsx', 'TeamFilter.jsx', 'TeamCalendarPage.jsx', 'LateReportPage.jsx', 'useApprovalCount.js', 'readSheets.js', 'TwoStepLogin.jsx', 'HolidaysHoursPage.jsx', 'PayrollExportPage.jsx', 'EmployeeCreationModal.jsx', 'AuditLogPage.jsx'],
+  employee: [...EVERYWHERE, 'RemoteWorkPage.jsx', 'AnnouncementsPage.jsx', 'PrivacyNotice.jsx', 'PrivacyPage.jsx'],
+  manager: [...EVERYWHERE, 'RemoteWorkPage.jsx', 'AnnouncementsPage.jsx', 'AnalyticsPage.jsx', 'PrivacyNotice.jsx', 'PrivacyPage.jsx', 'ApprovalsPage.jsx', 'TeamFilter.jsx', 'TeamCalendarPage.jsx', 'LateReportPage.jsx', 'useApprovalCount.js', 'readSheets.js', 'TwoStepLogin.jsx', 'HolidaysHoursPage.jsx', 'PayrollExportPage.jsx', 'EmployeeCreationModal.jsx'],
+  admin: [...EVERYWHERE, 'AnnouncementsAdminPage.jsx', 'AnalyticsPage.jsx', 'PrivacyAdminPage.jsx', 'OnboardingPage.jsx', 'ApprovalsPage.jsx', 'TeamFilter.jsx', 'TeamCalendarPage.jsx', 'LateReportPage.jsx', 'useApprovalCount.js', 'readSheets.js', 'TwoStepLogin.jsx', 'HolidaysHoursPage.jsx', 'PayrollExportPage.jsx', 'EmployeeCreationModal.jsx', 'AuditLogPage.jsx'],
 };
 const BANNER = '// Generated from apps/shared-ui by scripts/sync-shared-ui.js. Edit the file in apps/shared-ui, then run: npm run sync:shared-ui\n';
 const check = process.argv.includes('--check');

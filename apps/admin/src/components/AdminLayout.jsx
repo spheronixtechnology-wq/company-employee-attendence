@@ -7,7 +7,7 @@ import PortalHeader from '../shared/PortalHeader';
 import useApprovalCount from '../shared/useApprovalCount';
 import companyLogo from '../images/company logo.png';
 import {
-  LayoutDashboard, Users, Calendar, ClipboardList, Shield, Wifi, Settings, GitBranch, Building2, Smartphone, Clock, UserCircle2,
+  ChartColumn, Megaphone, LayoutDashboard, Users, Calendar, ClipboardList, Shield, Wifi, Settings, GitBranch, Building2, Smartphone, Clock, UserCircle2,
   ShieldAlert, KeyRound, ListChecks, Inbox, Trophy, SlidersHorizontal, PlugZap, Rocket, FlaskConical, PackageCheck,
   CalendarDays, FileSpreadsheet, History, CheckCheck, ShieldCheck, UserPlus, CalendarRange, Timer,
 } from 'lucide-react';
@@ -21,6 +21,7 @@ const MENU = [
       { path: '/employees', label: 'Employees', icon: Users, id: 'nav-employees' },
       { path: '/onboarding', label: 'New People', icon: UserPlus, id: 'nav-onboarding' },
       { path: '/teams', label: 'Teams', icon: GitBranch, id: 'nav-teams' },
+      { path: '/announcements', label: 'Announcements', icon: Megaphone, id: 'nav-announcements' },
       { path: '/manager-permissions', label: 'Manager Permissions', icon: Shield, id: 'nav-permissions' },
     ],
   },
@@ -28,6 +29,7 @@ const MENU = [
     label: 'Attendance',
     items: [
       { path: '/attendance', label: 'Attendance Records', icon: ClipboardList, id: 'nav-attendance' },
+      { path: '/analytics', label: 'HR Analytics', icon: ChartColumn, id: 'nav-analytics' },
       { path: '/late-arrivals', label: 'Late Arrivals', icon: Timer, id: 'nav-late' },
       { path: '/overtime', label: 'Overtime Oversight', icon: Clock, id: 'nav-overtime' },
       { path: '/session-reactivations', label: 'Session Reactivations', icon: ShieldAlert, id: 'nav-session-reactivations' },

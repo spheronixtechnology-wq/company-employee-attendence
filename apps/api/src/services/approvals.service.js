@@ -3,6 +3,7 @@ const DeviceRequest = require('../models/DeviceRequest');
 const LeaveRequest = require('../models/LeaveRequest');
 const ManualAttendanceRequest = require('../models/ManualAttendanceRequest');
 const Overtime = require('../models/Overtime');
+const RemoteWorkRequest = require('../models/RemoteWorkRequest');
 const User = require('../models/User');
 const { getEffectivePermissions } = require('./managerPermission.service');
 const { getManagedMemberIds } = require('./teamAccess.service');
@@ -19,6 +20,7 @@ const PER_KIND = 200;
 // The permission each kind needs (config/managerPermissions.js). Same keys as on the decision routes.
 const KINDS = {
   leave: 'canApproveLeaves',
+  remote: 'canApproveLeaves',
   manual: 'canApproveManualAttendance',
   overtime: 'canApproveOvertime',
   overtime_work: 'canApproveOvertime',
@@ -30,6 +32,10 @@ const load = {
   leave: async (scope) =>
     (await LeaveRequest.find({ ...scope, status: 'pending' }).populate('leaveTypeId', 'name').sort({ createdAt: 1 }).limit(PER_KIND).lean()).map((r) => ({
       ...r, title: r.leaveTypeId?.name || 'Leave', from: r.startDate, to: r.endDate, days: r.totalDays, askedAt: r.createdAt,
+    })),
+  remote: async (scope) =>
+    (await RemoteWorkRequest.find({ ...scope, status: 'pending' }).sort({ createdAt: 1 }).limit(PER_KIND).lean()).map((r) => ({
+      ...r, title: r.kind === 'home' ? 'Work from home' : `On duty: ${r.place}`, from: r.startDate, to: r.endDate, askedAt: r.createdAt,
     })),
   manual: async (scope) =>
     (await ManualAttendanceRequest.find({ ...scope, status: 'pending' }).sort({ createdAt: 1 }).limit(PER_KIND).lean()).map((r) => ({
@@ -85,7 +91,7 @@ const waitingFor = async (user) => {
   const scope = isAdmin ? {} : { userId: { $in: memberIds } };
   const kinds = Object.keys(KINDS).filter((k) => isAdmin || permissions[KINDS[k]] === true);
 
-  const lists = await Promise.all(kinds.map(async (kind) => (await load[kind](scope)).map((r) => ({ kind, ...r }))));
+  const lists = await Promise.all(kinds.map(async (kind) => (await load[kind](scope)).map((r) => ({ ...r, kind }))));
   const found = lists.flat();
   const people = new Map(
     (await User.find({ _id: { $in: found.map((i) => i.userId) }, deletedAt: null }).select('name designation teamId').populate('teamId', 'name').lean()).map((p) => [String(p._id), p])
