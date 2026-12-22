@@ -76,4 +76,10 @@ const roleFor = (user, settings) => {
   return 'technical';
 };
 
-module.exports = { visibleUsers, assertCanSee, roleFor, managedTeamIds, PARTICIPANT_ROLES, idStr };
+/** Does this person fill in a daily plan and EOD report? No when their role is in plan.boardOnlyRoles. */
+const usesPlan = (user, settings) => !(settings['plan.boardOnlyRoles'] || []).includes(roleFor(user, settings));
+
+/** Fewest tasks in a plan: marketing plans one task (today's targets), everyone else plan.minTasks. */
+const minTasksFor = (user, settings) => (roleFor(user, settings) === 'marketing' ? 1 : settings['plan.minTasks']);
+
+module.exports = { visibleUsers, assertCanSee, roleFor, usesPlan, minTasksFor, managedTeamIds, PARTICIPANT_ROLES, idStr };

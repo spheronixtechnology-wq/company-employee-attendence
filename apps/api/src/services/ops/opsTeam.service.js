@@ -7,7 +7,7 @@ const OpsDailyPlan = require('../../models/OpsDailyPlan');
 const OpsTask = require('../../models/OpsTask');
 const OpsReminder = require('../../models/OpsReminder');
 const settingsService = require('../opsSettings.service');
-const { visibleUsers, roleFor, idStr } = require('./opsPeople.service');
+const { visibleUsers, roleFor, usesPlan, idStr } = require('./opsPeople.service');
 const { nowIn, isAfter, isWorkingDay, addDays, hhmmOf, toMinutes } = require('./opsTime');
 
 /** Pure: attendance state for one person and day. */
@@ -27,6 +27,28 @@ const taskCounts = (tasks) => {
     if (r && r in c) c[r] += 1;
   }
   return c;
+};
+
+/**
+ * Marketing row on Ops Today: targets from the morning plan and the numbers claimed in the EOD,
+ * summed over calls tasks, plus admissions (admission tasks marked done).
+ */
+const marketingNumbers = (tasks) => {
+  const out = { target: { calls: null, followUps: null, demoBookings: null }, actual: { calls: null, followUps: null, demoBookings: null }, admissions: 0 };
+  const add = (bag, k, v) => {
+    if (v === null || v === undefined) return;
+    bag[k] = (bag[k] || 0) + Number(v);
+  };
+  for (const t of tasks) {
+    if (t.type === 'calls') {
+      for (const k of ['calls', 'followUps', 'demoBookings']) {
+        add(out.target, k, t.target && t.target[k]);
+        if (t.status === 'done' || t.status === 'partly') add(out.actual, k, t.claim && t.claim[k]);
+      }
+    }
+    if (t.type === 'admission' && t.status === 'done') out.admissions += 1;
+  }
+  return out;
 };
 
 const getTeamToday = async (viewer, { day: wanted = null, now = new Date() } = {}) => {
@@ -57,12 +79,19 @@ const getTeamToday = async (viewer, { day: wanted = null, now = new Date() } = {
     const a = attendanceState({ attendance: attBy.get(id), onLeave: leaveSet.has(id), officeStart: s['attendance.officeStart'], graceMinutes: s['attendance.lateGraceMinutes'], tz });
     const plan = planBy.get(id);
     const mine = tasks.filter((t) => idStr(t.userId) === id);
+    const role = roleFor(p, s);
+    const plans = usesPlan(p, s);
     return {
-      user: { _id: p._id, name: p.name, email: p.email, team: p.teamId ? p.teamId.name : null, role: roleFor(p, s), designation: p.designation },
+      user: { _id: p._id, name: p.name, email: p.email, team: p.teamId ? p.teamId.name : null, role, designation: p.designation },
       attendance: a,
-      plan: plan ? { submitted: true, late: plan.late, submittedAt: plan.submittedAt } : { submitted: false, missing: planPast && a.state !== 'leave' },
-      eod: plan && plan.eodSubmittedAt ? { submitted: true, late: plan.eodLate, submittedAt: plan.eodSubmittedAt } : { submitted: false, missing: eodPast && a.state !== 'leave' },
+      // notUsed: this role works from the ticket board only (plan.boardOnlyRoles), so never "missing"
+      plan: plan ? { submitted: true, late: plan.late, submittedAt: plan.submittedAt } : { submitted: false, notUsed: !plans, missing: plans && planPast && a.state !== 'leave' },
+      eod:
+        plan && plan.eodSubmittedAt
+          ? { submitted: true, late: plan.eodLate, submittedAt: plan.eodSubmittedAt }
+          : { submitted: false, notUsed: !plans, missing: plans && eodPast && a.state !== 'leave' },
       tasks: taskCounts(mine),
+      ...(role === 'marketing' ? { marketing: marketingNumbers(mine) } : {}),
     };
   });
 

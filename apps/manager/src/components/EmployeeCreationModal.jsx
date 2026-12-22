@@ -397,11 +397,11 @@ const EmployeeCreationModal = ({ onClose, onSuccess, teams = [] }) => {
           ].map((s, i) => (
             <React.Fragment key={s.num}>
               <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-300 ${
-                step === s.num ? 'bg-violet-100 text-violet-700 font-bold shadow-sm ring-1 ring-violet-200' : 
+                step === s.num ? 'text-violet-700 font-bold' :
                 step > s.num ? 'text-slate-600 font-semibold' : 'text-slate-400 font-medium'
               }`}>
                 <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
-                  step === s.num ? 'bg-violet-600 text-white' : 
+                  step === s.num ? 'ring-1 ring-violet-600 text-violet-700 font-bold' :
                   step > s.num ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500'
                 }`}>
                   {step > s.num ? <Check size={12} strokeWidth={3} /> : s.num}

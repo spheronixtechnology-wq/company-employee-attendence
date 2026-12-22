@@ -39,25 +39,49 @@ const NOTHING_MERGED = { outcome: 'partial', reason: 'Nothing is merged yet, so 
 
 const rupees = (paise) => `Rs ${(paise / 100).toLocaleString('en-IN')}`;
 
+/**
+ * My Day hand-over proof (portal buttons). A developer's part ends when they send the ticket to
+ * testing, and a tester's when they press Passed or Failed; after that the ticket is assigned to
+ * someone else, so Jira alone would call the work "assigned to someone else".
+ */
+const handoverPass = async ({ task, user, lookups }, issueKey) => {
+  if (!lookups || !lookups.handovers || !user._id) return null;
+  const proof = await lookups.handovers(issueKey, user._id, task.day);
+  const when = (h) => new Date(h.createdAt).toISOString().slice(0, 10);
+  if (proof.tester) return { outcome: 'pass', reason: `${issueKey}: testing ${proof.tester.action === 'pass' ? 'passed' : 'failed'} by this person in the portal on ${when(proof.tester)}.` };
+  if (proof.developer && task.type !== 'test') return { outcome: 'pass', reason: `${issueKey} was handed to ${proof.developer.toName || 'a tester'} for testing on ${when(proof.developer)}.` };
+  return null;
+};
+
 const CHECKS = {
-  'jira.done': async ({ task, user, getAdapter }) => {
+  'jira.done': async (args) => {
+    const { task, user, getAdapter } = args;
     if (!task.jiraKey) return { outcome: 'fail', reason: 'No Jira ticket is linked to this task.' };
     return withAdapter(getAdapter, 'jira', async (jira) => {
       const issue = await jira.getIssue(task.jiraKey);
       if (!issue) return { outcome: 'fail', reason: `Jira ticket ${task.jiraKey} does not exist.` };
       const evidence = [{ source: 'jira', refId: issue.key, payload: issue }];
-      if (issue.statusCategory !== 'done') return { outcome: 'fail', reason: `Jira ticket ${issue.key} is "${issue.status}", not Done.`, evidence };
+      const viaHandover = async (fallback) => {
+        const h = await handoverPass(args, issue.key);
+        return h ? { ...h, evidence } : fallback;
+      };
+      if (issue.statusCategory !== 'done') return viaHandover({ outcome: 'fail', reason: `Jira ticket ${issue.key} is "${issue.status}", not Done.`, evidence });
       if (issue.assigneeAccountId !== undefined) {
         if (issue.assigneeAccountId === null) return { outcome: 'partial', reason: `Jira ticket ${issue.key} is Done but has no assignee.`, evidence };
         if (!user.jiraAccountId) return { outcome: 'partial', reason: `Jira ticket ${issue.key} is Done, but this person's Jira account is not linked, so the assignee was not checked.`, evidence };
-        if (issue.assigneeAccountId !== user.jiraAccountId) return { outcome: 'fail', reason: `Jira ticket ${issue.key} is assigned to someone else.`, evidence };
+        if (issue.assigneeAccountId !== user.jiraAccountId) return viaHandover({ outcome: 'fail', reason: `Jira ticket ${issue.key} is assigned to someone else.`, evidence });
       }
       return { outcome: 'pass', reason: `Jira ticket ${issue.key} is Done.`, evidence };
     });
   },
 
-  'github.linked': async ({ task, user, getAdapter }) => {
+  'github.linked': async ({ task, user, getAdapter, lookups }) => {
     if (!task.jiraKey) return { outcome: 'fail', reason: 'No Jira ticket key, so no commit or PR can be matched.' };
+    // Testers write no code: a Passed/Failed press in the portal is their proof for a test task.
+    if (task.type === 'test' && lookups && lookups.handovers && user._id) {
+      const proof = await lookups.handovers(task.jiraKey, user._id, task.day);
+      if (proof.tester) return { outcome: 'pass', reason: `Test task: ${task.jiraKey} was tested in the portal, so no commit is needed.` };
+    }
     return withAdapter(getAdapter, 'github', async (gh) => {
       const work = await gh.findLinkedWork({ issueKey: task.jiraKey, username: user.githubUsername || null });
       const all = [...work.commits.map((c) => ({ ...c, kind: 'commit' })), ...work.pullRequests.map((p) => ({ ...p, kind: 'PR' }))];
@@ -103,8 +127,15 @@ const CHECKS = {
   'tests.runRecorded': async ({ task, user, lookups }) => {
     if (!task.jiraKey) return { outcome: 'fail', reason: 'No Jira ticket key, so no test run can be matched.' };
     const runs = await lookups.testRuns(task.jiraKey);
-    if (!runs.length) return { outcome: 'fail', reason: `No finished test run is recorded for ${task.jiraKey}.` };
     const mine = runs.find((r) => String(r.finishedBy) === String(user._id) || String(r.startedBy) === String(user._id));
+    if (!mine) {
+      // A Passed/Failed press on the My Day board is a test result too.
+      const proof = lookups.handovers && user._id ? await lookups.handovers(task.jiraKey, user._id, task.day) : null;
+      if (proof && proof.tester) {
+        return { outcome: 'pass', reason: `${task.jiraKey}: testing ${proof.tester.action === 'pass' ? 'passed' : 'failed'} by this person on the My Day board.` };
+      }
+    }
+    if (!runs.length) return { outcome: 'fail', reason: `No finished test run is recorded for ${task.jiraKey}.` };
     if (!mine) return { outcome: 'partial', reason: `${task.jiraKey} was tested, but by someone else.` };
     const bugs = mine.results.map((r) => r.bugKey).filter(Boolean);
     return { outcome: 'pass', reason: `Test run recorded for ${task.jiraKey}${bugs.length ? `, bugs logged: ${bugs.join(', ')}` : ''}.` };

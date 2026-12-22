@@ -267,6 +267,7 @@ function AppRoutes() {
             <Layout>
               <Routes>
                 <Route path="/dashboard" element={<DashboardPage />} />
+                {/* My Day picks its page by team: ticket board, marketing targets or the full plan */}
                 <Route path="/my-day" element={<MyDayPage />} />
                 <Route path="/testing" element={<TestingPage />} />
                 <Route path="/overtime" element={<OvertimePage />} />

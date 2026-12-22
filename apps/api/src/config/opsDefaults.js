@@ -131,6 +131,12 @@ const v = {
   },
 };
 
+v.roleList = (x) =>
+  Array.isArray(x) && x.every((r) => SCORE_ROLES.includes(r)) ? null : `Must be a list of roles from: ${SCORE_ROLES.join(', ')}.`;
+v.statusNames = (x) =>
+  Array.isArray(x) && x.length >= 1 && x.length <= 10 && x.every((s) => typeof s === 'string' && s.trim() && s.length <= 40)
+    ? null
+    : 'Must be a list of 1 to 10 Jira stage names, e.g. ["Testing", "Review"].';
 v.fraction = (x) => (typeof x === 'number' && x >= 0 && x <= 1 ? null : 'Must be a number from 0 to 1.');
 v.urlOrNull = (x) => {
   if (x === null) return null;
@@ -172,6 +178,7 @@ const DEFINITIONS = [
   def('modules.scoring', 'modules', 'Performance scoring and scorecards (Phase 4).', false, v.bool),
   def('modules.pipelineChecks', 'modules', 'Developer work is checked against pull requests, reviews and CI (verification.pipelineRules). Turn on once the repos have CI and the GitHub webhook.', false, v.bool),
   def('modules.testing', 'modules', 'Manual test cases, test runs and the release board.', false, v.bool),
+  def('modules.handover', 'modules', 'My Day ticket buttons: Start, Send to testing, Passed, Failed. They move and reassign the Jira ticket and add a comment saying who did it.', true, v.bool),
   def('modules.slackReminders', 'modules', 'Slack reminders to employees.', false, v.bool),
   def('modules.digest', 'modules', 'Daily 7 PM digest to the manager channel.', false, v.bool),
 
@@ -192,12 +199,19 @@ const DEFINITIONS = [
   def('plan.minTasks', 'plan', 'Fewest tasks allowed in a daily plan.', 3, v.int(1, 20)),
   def('plan.maxTasks', 'plan', 'Most tasks allowed in a daily plan.', 6, v.int(1, 20)),
   def(
+    'plan.boardOnlyRoles',
+    'plan',
+    'Roles whose My Day shows only the Jira ticket board: no daily plan or EOD report, no plan reminders, never "missing" on Ops Today. Roles: technical, content, marketing.',
+    [],
+    v.roleList,
+  ),
+  def(
     'plan.taskTypes',
     'plan',
     'Kinds of task an employee can plan. Add a type here and give it a rule under verification.rules.',
     [
       { key: 'dev', label: 'Development', hint: 'Jira ticket Done + a commit or PR that mentions the ticket key' },
-      { key: 'test', label: 'Testing', hint: 'Jira ticket Done + a commit or PR that mentions the ticket key' },
+      { key: 'test', label: 'Testing', hint: 'Tested: Passed or Failed on the My Day board, or a recorded test run' },
       { key: 'content', label: 'Content', hint: 'Jira ticket in the Content space Done + team lead approval' },
       { key: 'calls', label: 'Calls', hint: 'Spheronix Calls shows at least the calls you claim' },
       { key: 'admission', label: 'Admission or fee', hint: 'Razorpay payment ID, captured, with the same amount' },
@@ -213,7 +227,8 @@ const DEFINITIONS = [
     'Proof each task type needs to be Verified. Anything weaker goes to Needs review or Flagged.',
     {
       dev: { requires: ['jira.done', 'github.linked'] },
-      test: { requires: ['jira.done', 'github.linked'] },
+      // Testers write no code: their proof is the test result, not a commit.
+      test: { requires: ['tests.runRecorded'] },
       content: { requires: ['jira.done', 'lead.approved'] },
       calls: { requires: ['calls.countAtLeastClaim'] },
       admission: { requires: ['razorpay.captured', 'razorpay.amountMatches'] },
@@ -270,6 +285,11 @@ const DEFINITIONS = [
 
   // ── Integrations: off, mock (fake data for testing) or live ─────────────────
   ...ADAPTER_NAMES.map((name) => def(`integrations.${name}.mode`, 'integrations', `How the ${name} connection runs: off, mock or live.`, 'off', v.mode)),
+  def('handover.inProgressStatuses', 'handover', 'Jira stages that mean "being built". Start moves a ticket to the first one the ticket can reach.', ['In Progress', 'Preparing'], v.statusNames),
+  def('handover.testingStatuses', 'handover', 'Jira stages that mean "being tested". Shown in the Testing column; Send to testing moves a ticket to the first one it can reach.', ['Testing', 'Review', 'QA'], v.statusNames),
+  def('handover.doneStatuses', 'handover', 'Jira stages Passed moves a ticket to (the first one it can reach).', ['Done'], v.statusNames),
+  def('handover.testingTeam', 'handover', 'Team that "Send to testing → Testing team" goes to. Empty means the team whose name contains test or QA.', null, v.stringOrNull(100)),
+  def('handover.doneDays', 'handover', 'How many days finished tickets stay in the Done column of My Day.', 7, v.int(1, 30)),
   def('integrations.syncIntervalMinutes', 'integrations', 'How often sync jobs pull proof from outside tools.', 15, v.int(5, 120)),
   def('integrations.slack.digestChannel', 'integrations', 'Slack channel for the daily digest (name or ID). Empty means not set.', null, v.stringOrNull(80)),
 ];

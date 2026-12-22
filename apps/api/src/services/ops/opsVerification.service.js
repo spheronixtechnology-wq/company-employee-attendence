@@ -22,6 +22,11 @@ const pipeline = require('./opsPipeline.service');
 const lookups = {
   pullRequests: pipeline.pullRequestsFor,
   testRuns: (key) => require('./opsTesting.service').finishedRunsFor(key),
+  /** Hand-over proof for a task's ticket, counting only presses on or after the task's day (office time). */
+  async handovers(key, userId, day) {
+    const since = day ? require('./opsTime').zonedStart(day, (await settingsService.getAll())['schedule.timezone']) : null;
+    return require('./opsHandover.service').handoverProof(key, userId, { since });
+  },
   /** A webhook-stored Razorpay payment, if any. */
   async storedPayment(paymentId) {
     const ev = await OpsEvidence.findOne({ source: 'razorpay', refId: paymentId, taskId: null }).lean();

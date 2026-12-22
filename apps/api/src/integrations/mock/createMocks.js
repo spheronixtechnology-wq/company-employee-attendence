@@ -32,7 +32,19 @@ const keyNumber = (key) => Number(String(key).split('-')[1] || 0);
 const createMocks = ({ fallback = false } = {}) => {
   const state = {
     fallback,
-    jira: { issues: [], bugs: [], failWith: null },
+    // users: [{ accountId, email }]. Hand-over: statusCatalog (stage -> category), comments, and
+    // refuseMove / refuseAssign / unassignable to try each way Jira can say no.
+    jira: {
+      issues: [],
+      bugs: [],
+      users: [],
+      comments: [],
+      statusCatalog: { 'To Do': 'todo', 'In Progress': 'inprogress', Testing: 'inprogress', Review: 'inprogress', Done: 'done' },
+      refuseMove: false,
+      refuseAssign: false,
+      unassignable: [],
+      failWith: null,
+    },
     github: { work: {}, pullRequests: {}, started: [], failWith: null }, // work[issueKey] = { commits, pullRequests }; pullRequests[issueKey] = [PullRequest]
     calls: { summaries: [], leadChanges: [], failWith: null }, // summaries: [{ agentId, day, ...CallsSummary }]
     razorpay: { payments: [], failWith: null },
@@ -77,6 +89,43 @@ const createMocks = ({ fallback = false } = {}) => {
         return { key: `${bug.projectKey}-${900 + state.jira.bugs.length}` };
       }),
       getIssue: f('jira')(async (key) => state.jira.issues.find((i) => i.key === key) || (state.fallback ? demoIssue(key) : null)),
+      findAccountByEmail: f('jira')(async (email) => {
+        const clean = String(email || '').trim().toLowerCase();
+        const hits = state.jira.users.filter((u) => clean && String(u.email || '').trim().toLowerCase() === clean);
+        return hits.length === 1 ? hits[0].accountId : null;
+      }),
+      listAccountIds: f('jira')(async () => state.jira.users.map((u) => u.accountId)),
+      listMoves: f('jira')(async (key) => {
+        const i = state.jira.issues.find((x) => x.key === key);
+        if (!i) return [];
+        return Object.entries(state.jira.statusCatalog)
+          .filter(([name]) => name !== i.status)
+          .map(([name, category]) => ({ id: `to-${name}`, to: name, category }));
+      }),
+      moveIssue: f('jira')(async (key, moveId) => {
+        if (state.jira.refuseMove) throw new AdapterError('Jira returned HTTP 400.', { adapter: 'jira', retryable: false });
+        const i = state.jira.issues.find((x) => x.key === key);
+        const name = String(moveId).replace(/^to-/, '');
+        Object.assign(i, { status: name, statusCategory: state.jira.statusCatalog[name] });
+      }),
+      assignIssue: f('jira')(async (key, accountId) => {
+        if (state.jira.refuseAssign) throw new AdapterError('Jira returned HTTP 400.', { adapter: 'jira', retryable: false });
+        state.jira.issues.find((x) => x.key === key).assigneeAccountId = accountId;
+      }),
+      addComment: f('jira')(async (key, text) => {
+        state.jira.comments.push({ key, text });
+      }),
+      canAssign: f('jira')(async (key, accountId) => !state.jira.unassignable.includes(accountId)),
+      listBoardIssuesFor: f('jira')(async ({ accountId, keys = [], doneDays = 7 }) => {
+        const since = Date.now() - doneDays * 86400000;
+        return state.jira.issues.filter(
+          (i) => (i.assigneeAccountId === accountId || keys.includes(i.key)) && (i.statusCategory !== 'done' || !i.updatedAt || new Date(i.updatedAt).getTime() >= since),
+        );
+      }),
+      listOpenIssuesForMany: f('jira')(async ({ accountIds }) => {
+        const ids = new Set(accountIds || []);
+        return state.jira.issues.filter((i) => ids.has(i.assigneeAccountId) && i.statusCategory !== 'done');
+      }),
       listOpenIssuesFor: f('jira')(async ({ accountId }) => {
         const mine = state.jira.issues.filter((i) => i.assigneeAccountId === accountId && i.statusCategory !== 'done');
         if (mine.length || !state.fallback) return mine;

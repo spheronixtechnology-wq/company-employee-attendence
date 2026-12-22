@@ -10,7 +10,7 @@ const User = require('../../models/User');
 const settingsService = require('../opsSettings.service');
 const notify = require('./opsNotify.service');
 const { nowIn, isWorkingDay } = require('./opsTime');
-const { PARTICIPANT_ROLES, roleFor, idStr } = require('./opsPeople.service');
+const { PARTICIPANT_ROLES, roleFor, usesPlan, idStr } = require('./opsPeople.service');
 const { taskCounts } = require('./opsTeam.service');
 
 const activePeople = () =>
@@ -40,12 +40,14 @@ const sendReminders = async (kind, { now = new Date(), only = null } = {}) => {
   const sent = [];
   for (const p of people) {
     if (leave.has(idStr(p._id))) continue;
+    if (!usesPlan(p, s)) continue; // ticket-board-only roles have no plan or EOD to remind about
     const plan = planBy.get(idStr(p._id));
     const missing = kind === 'plan' ? !plan : !(plan && plan.eodSubmittedAt);
     if (!missing) continue;
+    const marketing = roleFor(p, s) === 'marketing';
     const text =
       kind === 'plan'
-        ? `Good morning ${p.name}, your plan for today is not in yet (due ${s['schedule.planDeadline']}). Add 3-6 tasks in the portal.${notify.link(s)}`
+        ? `Good morning ${p.name}, your plan for today is not in yet (due ${s['schedule.planDeadline']}). ${marketing ? "Confirm today's targets" : `Add ${s['plan.minTasks']}-${s['plan.maxTasks']} tasks`} in the portal.${notify.link(s)}`
         : `Hi ${p.name}, please submit today's EOD report (due ${s['schedule.eodDeadline']}).${notify.link(s)}`;
     const r = await notify.dm(p, text);
     sent.push({ name: p.name, ok: r.ok, reason: r.reason });
@@ -95,8 +97,8 @@ const buildDigest = async ({ now = new Date() } = {}) => {
       demos: sumCalls('demoBookings'),
       payments: tasks.filter((t) => t.type === 'admission' && t.status === 'done' && t.verification && t.verification.result === 'verified').length,
     },
-    planMissing: people.filter((p) => !leave.has(idStr(p._id)) && !planBy.get(idStr(p._id))).map((p) => p.name),
-    eodMissing: people.filter((p) => !leave.has(idStr(p._id)) && !(planBy.get(idStr(p._id)) || {}).eodSubmittedAt).map((p) => p.name),
+    planMissing: people.filter((p) => usesPlan(p, s) && !leave.has(idStr(p._id)) && !planBy.get(idStr(p._id))).map((p) => p.name),
+    eodMissing: people.filter((p) => usesPlan(p, s) && !leave.has(idStr(p._id)) && !(planBy.get(idStr(p._id)) || {}).eodSubmittedAt).map((p) => p.name),
   };
   return { data: d, text: formatDigest(d, s['portal.url']) };
 };

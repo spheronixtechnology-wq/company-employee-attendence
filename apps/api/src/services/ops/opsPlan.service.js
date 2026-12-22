@@ -13,7 +13,7 @@ const OpsTask = require('../../models/OpsTask');
 const settingsService = require('../opsSettings.service');
 const { nowIn, isAfter, isWorkingDay } = require('./opsTime');
 const { OpsError, parseOrThrow } = require('./opsErrors');
-const { roleFor } = require('./opsPeople.service');
+const { roleFor, usesPlan, minTasksFor } = require('./opsPeople.service');
 
 const JIRA_KEY = /^[A-Z][A-Z0-9]{0,9}-\d{1,7}$/;
 const PAYMENT_ID = /^pay_[A-Za-z0-9]{6,40}$/;
@@ -129,8 +129,10 @@ const getToday = async (user, ctx = {}) => {
     isWorkingDay: isWorkingDay(targetDay, s['schedule.workingDays']),
     enabled: s['modules.dailyPlan'],
     role,
+    // My Day shows only the Jira ticket board for this person (plan.boardOnlyRoles)
+    boardOnly: !usesPlan(user, s),
     rules: {
-      minTasks: s['plan.minTasks'],
+      minTasks: minTasksFor(user, s),
       maxTasks: s['plan.maxTasks'],
       planDeadline: s['schedule.planDeadline'],
       eodDeadline: s['schedule.eodDeadline'],
@@ -157,8 +159,10 @@ const submitPlan = async (user, body, ctx = {}) => {
   const input = parseOrThrow(planBody, body);
   const { day, hhmm } = nowIn(s['schedule.timezone'], ctxNow(ctx));
 
-  if (input.tasks.length < s['plan.minTasks'] || input.tasks.length > s['plan.maxTasks']) {
-    throw new OpsError(`Plan ${s['plan.minTasks']} to ${s['plan.maxTasks']} tasks (you have ${input.tasks.length}).`);
+  if (!usesPlan(user, s)) throw new OpsError('Your team does not use daily plans. Your work shows on the ticket board.', 403);
+  const minTasks = minTasksFor(user, s);
+  if (input.tasks.length < minTasks || input.tasks.length > s['plan.maxTasks']) {
+    throw new OpsError(`Plan ${minTasks} to ${s['plan.maxTasks']} tasks (you have ${input.tasks.length}).`);
   }
   input.tasks.forEach((t, i) => {
     assertType(s, t.type, `Task ${i + 1}`);

@@ -571,6 +571,8 @@ const createTeamMember = async (req, res) => {
     });
     
     await user.save();
+    // Ops Portal: link their Jira account by email now, so they can be assigned tickets at once
+    await require('../services/ops/opsJiraLink.service').linkNewPerson(user);
     return success(res, 'Team member created successfully', { user: user.toSafeObject() });
   } catch (error) {
     console.error('createTeamMember error:', error);

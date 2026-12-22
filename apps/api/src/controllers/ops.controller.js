@@ -65,8 +65,33 @@ const me = {
 
   score: wrap(async (req, res) => success(res, 'Score', await scores.myScore(req.user, { period: req.query.period || 'week', key: req.query.key || null }))),
 
+  callsToday: wrap(async (req, res) => success(res, "Today's numbers", await require('../services/ops/opsCallsToday.service').callsToday(req.user))),
+
+  jiraBoard: wrap(async (req, res) => success(res, 'My tickets', await require('../services/ops/opsMyJira.service').getBoard(req.user))),
+
+  /** POST /me/jira/:key/(start|send-to-testing|pass|fail) */
+  handover: wrap(async (req, res) => {
+    const action = { start: 'start', 'send-to-testing': 'toTesting', pass: 'pass', fail: 'fail' }[req.params.action];
+    if (!action) throw new OpsError('Unknown action.', 404);
+    const out = await require('../services/ops/opsHandover.service').act(req.user, req.params.key, action, req.body || {});
+    success(res, out.message, out);
+  }),
+
+  handoverPeople: wrap(async (req, res) => success(res, 'People', await require('../services/ops/opsHandover.service').peopleFor(req.user, req.query.key))),
+
   jiraIssues: wrap(async (req, res) => {
-    if (!req.user.jiraAccountId) return success(res, 'Jira not linked', { issues: [], note: 'Your Jira account is not linked yet. Ask the admin, or type the ticket key.' });
+    if (!req.user.jiraAccountId) {
+      const { accountId, why } = await require('../services/ops/opsJiraLink.service').linkOneByEmail(req.user);
+      if (!accountId) {
+        const note = {
+          nomatch: 'Your Jira account is not linked yet: no Jira account uses your email. Ask the admin, or type the ticket key.',
+          off: 'Jira is not connected yet; type the ticket key.',
+          error: 'Your Jira account is not linked yet and Jira did not respond; type the ticket key.',
+        }[why];
+        return success(res, 'Jira not linked', { issues: [], note });
+      }
+      req.user.jiraAccountId = accountId;
+    }
     try {
       const jira = await registry.getAdapter('jira');
       return success(res, 'Open tickets', { issues: await jira.listOpenIssuesFor({ accountId: req.user.jiraAccountId }) });
@@ -110,6 +135,13 @@ const lead = {
     const u = await User.findById(req.params.userId).select('name').lean();
     const out = await plan.getHistory(req.params.userId, { from: day || '0000-00-00', to: day || '9999-99-99' });
     return success(res, 'Day', { person: u, days: day ? out : out.slice(0, 14) });
+  }),
+  jiraWork: wrap(async (req, res) => success(res, 'Team Jira work', await require('../services/ops/opsTeamJira.service').teamJiraWork(req.user))),
+  handovers: wrap(async (req, res) => success(res, 'Recent hand-overs', await require('../services/ops/opsHandover.service').teamHandovers(req.user))),
+  testingQueue: wrap(async (req, res) => success(res, 'Waiting for a tester', await require('../services/ops/opsHandover.service').testingQueue(req.user))),
+  assignTester: wrap(async (req, res) => {
+    const out = await require('../services/ops/opsHandover.service').assignTester(req.user, req.params.key, req.body || {});
+    success(res, out.message, out);
   }),
   scorecard: wrap(async (req, res) => success(res, 'Scorecard', await scores.scorecard(req.user, { period: req.query.period || 'week', key: req.query.key || null }))),
   weeklyChecks: wrap(async (req, res) => success(res, 'Weekly checks', { rows: await scores.getWeeklyChecks(req.user, req.query.week) })),

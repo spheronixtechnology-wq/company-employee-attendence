@@ -30,7 +30,7 @@ const attendancePart = (days) => {
   if (!work.length) return null;
   const perDay = work.map((d) => {
     if (!d.present) return 0;
-    const eod = d.eod === 'ontime' ? 1 : d.eod === 'late' ? 0.5 : 0;
+    const eod = d.eod === null || d.eod === undefined ? null : d.eod === 'ontime' ? 1 : d.eod === 'late' ? 0.5 : 0;
     return mean([d.onTime === null || d.onTime === undefined ? null : d.onTime ? 1 : 0, d.fullDay ? 1 : 0, eod]);
   });
   return pct(mean(perDay));

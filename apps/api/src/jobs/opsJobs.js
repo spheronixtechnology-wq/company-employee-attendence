@@ -9,6 +9,7 @@
  *   EOD reminder  (18:45)   DM to people with no EOD report      modules.slackReminders
  *   digest        (19:00)   message to the manager channel       modules.digest
  *   sync (every 15 min)     re-check unreviewed Done tasks        modules.verification
+ *   jira link (same minute) link unlinked people to Jira by email modules.dailyPlan or modules.verification
  *   scores 23:40 daily, Monday 06:30 (last week + 1-on-1 check), 1st 06:45 (last month)   modules.scoring
  */
 const cron = require('node-cron');
@@ -17,6 +18,7 @@ const settingsService = require('../services/opsSettings.service');
 const { nowIn, addDays, weekKeyOf, monthKeyOf, toMinutes } = require('../services/ops/opsTime');
 
 let syncRunning = false;
+let linkRunning = false;
 
 const claim = async (job, date) => {
   try {
@@ -58,7 +60,21 @@ const tick = async (now = new Date()) => {
   if (weekday === 1) await at('06:30', 'scores-week', s['modules.scoring'], () => JOBS['scores-week'](day));
   if (day.endsWith('-01')) await at('06:45', 'scores-month', s['modules.scoring'], () => JOBS['scores-month'](day));
 
-  if (s['modules.verification'] && toMinutes(hhmm) % s['integrations.syncIntervalMinutes'] === 0 && !syncRunning) {
+  const syncMinute = toMinutes(hhmm) % s['integrations.syncIntervalMinutes'] === 0;
+  // Jira links: every minute a cheap "any new Jira account?" check (links within a minute of an
+  // invite), plus a full email pass on the sync interval as a safety net.
+  if ((s['modules.dailyPlan'] || s['modules.verification']) && !linkRunning) {
+    linkRunning = true;
+    try {
+      const link = require('../services/ops/opsJiraLink.service');
+      const out = syncMinute ? await link.linkUnlinkedByEmail() : await link.linkIfJiraChanged();
+      if (out.linked.length) ran.push('jira-link');
+    } finally {
+      linkRunning = false;
+    }
+  }
+
+  if (s['modules.verification'] && syncMinute && !syncRunning) {
     syncRunning = true;
     try {
       await JOBS.sync();

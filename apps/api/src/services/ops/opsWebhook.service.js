@@ -69,4 +69,37 @@ const handleRazorpay = async (rawBody, { signature, eventId }, { verifyMany }) =
   return { stored: payment.id, rechecked: tasks.length };
 };
 
-module.exports = { handleRazorpay, isValidSignature };
+/** Jira events that can mean a person now has tickets: a ticket created or reassigned, a Jira user added or changed. */
+const jiraWantsLink = (body) => {
+  const event = body && body.webhookEvent;
+  if (event === 'user_created' || event === 'user_updated') return true;
+  const fields = (body && body.issue && body.issue.fields) || {};
+  if (event === 'jira:issue_created') return !!fields.assignee;
+  if (event === 'jira:issue_updated') return ((body.changelog && body.changelog.items) || []).some((i) => i.field === 'assignee');
+  return false;
+};
+
+/**
+ * Jira webhook: verify the secret (Jira sends X-Hub-Signature: sha256=<hex>), then link unlinked
+ * people by email. The account ID always comes from Jira's user search, never from this body.
+ */
+const handleJira = async (rawBody, { signature }) => {
+  const secret = process.env.JIRA_WEBHOOK_SECRET;
+  if (!secret) throw new OpsError('Jira webhook secret is not configured.', 503);
+  if (!isValidSignature(rawBody, String(signature || '').replace(/^sha256=/, ''), secret)) {
+    await opsLog.record('jira', 'webhook', { status: 'error', error: 'Bad signature (rejected)' });
+    throw new OpsError('Invalid signature.', 400);
+  }
+  let body;
+  try {
+    body = JSON.parse(rawBody.toString('utf8'));
+  } catch (e) {
+    throw new OpsError('Body is not JSON.', 400);
+  }
+  if (!jiraWantsLink(body)) return { ignored: (body && body.webhookEvent) || 'unknown' };
+  const { linkUnlinkedByEmail } = require('./opsJiraLink.service');
+  const out = await linkUnlinkedByEmail({ source: 'webhook' });
+  return { linked: out.linked, checked: out.checked };
+};
+
+module.exports = { handleRazorpay, handleJira, isValidSignature };

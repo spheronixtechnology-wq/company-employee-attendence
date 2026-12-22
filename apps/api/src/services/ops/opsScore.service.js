@@ -7,6 +7,7 @@ const User = require('../../models/User');
 const OpsDailyPlan = require('../../models/OpsDailyPlan');
 const OpsTask = require('../../models/OpsTask');
 const OpsEvidence = require('../../models/OpsEvidence');
+const OpsHandover = require('../../models/OpsHandover');
 const OpsScore = require('../../models/OpsScore');
 const OpsWeeklyCheck = require('../../models/OpsWeeklyCheck');
 const OpsReminder = require('../../models/OpsReminder');
@@ -14,7 +15,7 @@ const registry = require('../../integrations/registry');
 const settingsService = require('../opsSettings.service');
 const { writeAuditLog } = require('../audit.service');
 const engine = require('./scoring/engine');
-const { visibleUsers, roleFor, assertCanSee, idStr, PARTICIPANT_ROLES } = require('./opsPeople.service');
+const { visibleUsers, roleFor, usesPlan, assertCanSee, idStr, PARTICIPANT_ROLES } = require('./opsPeople.service');
 const { nowIn, periodRange, periodKeyOf, workingDaysIn, zonedStart, weekKeyOf, weekRange, addDays, hhmmOf, toMinutes, monthRange } = require('./opsTime');
 const { OpsError } = require('./opsErrors');
 const notify = require('./opsNotify.service');
@@ -45,6 +46,7 @@ const collect = async (user, { from, to }, s, { now = new Date() } = {}) => {
   const today = nowIn(tz, now).day;
   const end = to < today ? to : today;
   const role = roleFor(user, s);
+  const hasEod = usesPlan(user, s);
   if (end < from) return { role, input: { days: [], tasks: [], calls: [], admissions: 0, weekly: {}, targets: {}, reviewCredit: s['scoring.reviewCredit'] } };
 
   const workDays = workingDaysIn(from, end, s['schedule.workingDays']);
@@ -72,20 +74,31 @@ const collect = async (user, { from, to }, s, { now = new Date() } = {}) => {
       present: present || (!dayOver && !!(a && a.checkInTime)),
       onTime,
       fullDay: dayOver ? !!(a && (a.actualWorkMinutes || 0) >= s['attendance.fullDayMinutes']) : true,
-      eod: p && p.eodSubmittedAt ? (p.eodLate ? 'late' : 'ontime') : dayOver ? 'none' : 'ontime',
+      // null = this role has no EOD report (plan.boardOnlyRoles), so it is left out of the score
+      eod: !hasEod ? null : p && p.eodSubmittedAt ? (p.eodLate ? 'late' : 'ontime') : dayOver ? 'none' : 'ontime',
     };
   });
 
   const jiraEv = await OpsEvidence.find({ taskId: { $in: tasks.map((t) => t._id) }, source: 'jira' }).select('taskId payload').lean();
   const reopenBy = new Map(jiraEv.map((e) => [idStr(e.taskId), e.payload && e.payload.reopenCount]));
-  const taskInput = tasks.map((t) => ({
-    type: t.type,
-    unplanned: t.unplanned,
-    status: t.status,
-    result: t.verification && t.verification.result,
-    leadApproval: t.leadApproval && t.leadApproval.status,
-    reopenCount: reopenBy.has(idStr(t._id)) ? Number(reopenBy.get(idStr(t._id)) || 0) : undefined,
-  }));
+  // A test that failed after this person built the ticket counts against Quality, like a reopen.
+  const keys = [...new Set(tasks.map((t) => t.jiraKey).filter(Boolean))];
+  const failRows = keys.length
+    ? await OpsHandover.aggregate([{ $match: { action: 'fail', developerUserId: new OpsHandover.base.Types.ObjectId(String(user._id)), jiraKey: { $in: keys } } }, { $group: { _id: '$jiraKey', n: { $sum: 1 } } }])
+    : [];
+  const failsBy = new Map(failRows.map((r) => [r._id, r.n]));
+  const taskInput = tasks.map((t) => {
+    const reopen = reopenBy.has(idStr(t._id)) ? Number(reopenBy.get(idStr(t._id)) || 0) : undefined;
+    const fails = (t.jiraKey && failsBy.get(t.jiraKey)) || 0;
+    return {
+      type: t.type,
+      unplanned: t.unplanned,
+      status: t.status,
+      result: t.verification && t.verification.result,
+      leadApproval: t.leadApproval && t.leadApproval.status,
+      reopenCount: reopen === undefined && !fails ? undefined : (reopen || 0) + fails,
+    };
+  });
 
   let calls = [];
   let admissions = 0;

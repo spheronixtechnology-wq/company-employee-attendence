@@ -19,6 +19,37 @@ LMS). You only look at what it could not verify: about 15 minutes a day.
 
 Team leads see the teams they lead (Teams page: "lead") and can never review their own work.
 
+**Ops Today → Jira work now** lists each linked person's open Jira tickets (KAN and SC), read live from Jira whether or
+not they are in a plan. It refreshes every 2 minutes while the page is open; Jira is asked at most once a minute.
+
+**My Day → My tickets** (employees and team leads) shows the person's own Jira tickets in four columns: To Do,
+In Progress, Testing and Done (last 7 days, `handover.doneDays`). Stages named in `handover.testingStatuses` get the
+Testing column. "Add to plan" fills a plan row with the ticket. The card buttons hand the ticket on:
+
+| Button | Column | What it does in Jira |
+|---|---|---|
+| Start | To Do | Moves it to the first stage in `handover.inProgressStatuses` |
+| Send to testing | In Progress | Moves it to a testing stage, assigns the chosen tester, comments the note (required) |
+| Passed | Testing | Moves it to Done |
+| Failed | Testing | Moves it back to In Progress, assigns the developer, comments what failed (required) |
+
+Rules: only the assignee, their team lead or the admin can press them; nobody tests their own work; the ticket must be
+in the button's column right now; only projects in `JIRA_PROJECT_KEYS`. The portal checks the stage and the new
+assignee with Jira before writing. If Jira refuses the move nothing changes; if the move works but the reassign or the
+comment fails, the record is kept as "partial" and the message says what to finish in Jira. Jira's own History shows
+the portal's account for every change; the comment says who pressed the button. Switch: `modules.handover`.
+
+Scoring: a developer's task counts once they send it to testing (plus the GitHub proof as before); a tester's test task
+counts once they press Passed or Failed, with no commit needed. Each Failed counts against the developer's Quality,
+like a reopened ticket. **Ops Today → Recent hand-overs** lists the last 7 days.
+
+**Testing team queue.** Send to testing also offers "<team> team (a lead assigns the tester)". The ticket moves to
+Testing with nobody assigned in Jira and appears in **Ops Today → Waiting for a tester** for the admin and the
+developer's team lead. They pick a tester and press Assign: Jira gets the assignee and a comment, the tester gets a
+Slack message and sees it on My Day. The team is `handover.testingTeam`, or else the team whose name contains test or
+QA; create it on the Teams page first. While it has no members, any linked person except the developer can be picked.
+A ticket someone assigns by hand in Jira leaves the queue on the next refresh.
+
 ## 2. Turning it on (first time)
 
 1. Deploy the code (`git pull`, `npm run install:all`, `npm run build:all`, restart PM2).
@@ -31,7 +62,8 @@ Team leads see the teams they lead (Teams page: "lead") and can never review the
    It only adds things. Running it again does nothing new.
 3. Admin portal → **Teams**: make sure there are Technical, Content and Marketing teams, with Chandra as the
    Content lead. Put each person in the right team.
-4. **Ops Connections → People and their IDs**: fill in Jira account ID, GitHub username, Calls agent ID.
+4. **Ops Connections → People and their IDs**: fill in GitHub username and Calls agent ID. The Jira account ID fills
+   itself by email (section 3); type it only for someone whose Jira email is different from their portal email.
 5. **Ops Settings**:
    - `attendance.officeStart` (e.g. 09:30) and `attendance.lateGraceMinutes` (e.g. 10). Empty = nobody marked late.
    - `portal.url` (your admin portal address, used in Slack links).
@@ -49,12 +81,30 @@ Use **Test connection** after adding keys.
 
 | Tool | .env keys | Where to get them |
 |---|---|---|
-| Jira | `JIRA_BASE_URL` (https://yoursite.atlassian.net), `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEYS` | id.atlassian.com → Security → API tokens. Account IDs: Jira → People → profile URL |
+| Jira | `JIRA_BASE_URL` (https://yoursite.atlassian.net), `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEYS`, optional `JIRA_WEBHOOK_SECRET` | id.atlassian.com → Security → API tokens. Account IDs fill themselves by email (below) |
 | GitHub | `GITHUB_TOKEN`, `GITHUB_REPOS` (spheronix-lms/spheroix-lms) | GitHub → Settings → Developer settings → fine-grained token, read-only Contents + Pull requests |
 | Spheronix Calls | `CALLS_API_BASE_URL`, `CALLS_API_KEY` | Add the two read-only endpoints in `docs/spheronix-calls-api.yaml` to Spheronix Calls first |
 | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Dashboard → Account & Settings → API keys (test keys first). Webhooks → add `https://<your api>/api/ops/webhooks/razorpay`, events `payment.captured` and `payment.failed` |
 | Slack | `SLACK_BOT_TOKEN` (+ optional `SLACK_WEBHOOK_URL`) | api.slack.com/apps → Create app → Bot scopes `chat:write`, `users:read`, `users:read.email` → install. Set `integrations.slack.digestChannel` and invite the bot |
 | LMS | `LMS_API_BASE_URL`, `LMS_API_KEY` | Add the endpoint in `docs/ops-lms-api.md` to the LMS first |
+
+### Jira account IDs fill themselves (email only)
+
+With Jira on `live`, a person is linked to the Jira account that has **the same email** as their portal account.
+Names are never used. It happens when they open **My Day**, every 15 minutes, and (once the webhook below is set up)
+when a ticket is created with an assignee, reassigned, or a Jira user is added or changed.
+
+- An ID that is already saved is never changed, so a typed ID is kept.
+- Deactivated people are skipped. A Jira account already linked to someone else is not given to a second person.
+- If two Jira accounts have the email, or none do, nobody is linked: type the ID by hand.
+- Clearing an ID does not stop it: it is filled again while the emails still match. Change the email instead.
+
+Optional Jira webhook (needs the API at a public address; Jira cannot reach localhost):
+1. Jira → Settings → System → WebHooks → Create. URL `https://<your api>/api/ops/webhooks/jira`.
+2. Press **Generate secret**, copy it into `JIRA_WEBHOOK_SECRET` in `apps/api/.env`, restart the API.
+3. Events: Issue created, Issue updated, User created, User updated. JQL `project in (KAN, SC)`.
+
+The webhook only starts the email lookup; the account ID always comes from Jira's user search, never from the webhook.
 
 ### GitHub webhook (pull requests, reviews, CI and releases)
 
@@ -177,3 +227,15 @@ Changes to existing code: `User` model (3 fields), `updateUser` (3 fields), `app
 the hook still updates `updatedAt`.
 
 The Expo mobile app is unchanged; employees use My Day in the employee website (it is mobile friendly).
+
+## My Day by team
+
+My Day picks its page from the person's team (`scoring.teamRoles`, or a guess from the team name):
+
+| Role | My Day shows |
+|---|---|
+| In `plan.boardOnlyRoles` (set to `technical`) | Only the Jira ticket board. No plan, no EOD, no plan or EOD reminders, "Not used" on Ops Today, and the EOD part is left out of the attendance score. |
+| `marketing` | **Today's targets**: cards for calls, follow-ups, demos booked and admissions, with today's numbers from Spheronix Calls (`GET /api/ops/me/calls-today`, cached 2 minutes). In the morning the person confirms the targets (a one-task plan of type `calls`); in the evening **Finish my day** sends the numbers, any Razorpay payment IDs (one `admission` task each) and a note as the EOD report. |
+| Anyone else | The full daily plan, EOD report and results. |
+
+Marketing numbers are only verified against Spheronix Calls when the person's **Calls agent ID** is set in Ops Connections → People, and when `CALLS_API_BASE_URL` and `CALLS_API_KEY` are set.

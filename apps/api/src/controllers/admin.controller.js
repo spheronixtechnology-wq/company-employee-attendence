@@ -404,6 +404,8 @@ const createUser = async (req, res) => {
     });
     
     await user.save();
+    // Ops Portal: link their Jira account by email now, so they can be assigned tickets at once
+    await require('../services/ops/opsJiraLink.service').linkNewPerson(user);
 
     // If manager is assigned to a team, keep Team.leadUserId in sync
     if (user.role === 'manager' && assignedTeamIds.length > 0) {
@@ -463,7 +465,10 @@ const updateUser = async (req, res) => {
     if (isActive !== undefined) user.isActive = isActive;
     if (password && password.trim() !== '') user.passwordHash = password;
 
+    const emailChanged = user.isModified('email') || user.isModified('companyEmail');
     await user.save();
+    // Ops Portal: a new email may now match a Jira account (an ID that is already saved is kept)
+    if (emailChanged && !user.jiraAccountId) await require('../services/ops/opsJiraLink.service').linkNewPerson(user);
 
     // If manager is assigned to a team, keep Team.leadUserId
     if (teamId !== undefined && (role === 'manager' || user.role === 'manager') && assignedTeamIds.length > 0) {

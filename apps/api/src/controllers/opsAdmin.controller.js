@@ -14,7 +14,7 @@ const { ADAPTER_NAMES } = require('../config/opsDefaults');
 
 // Which .env keys each live connection needs. Only "is it set" is ever returned, never the value.
 const ENV_KEYS = {
-  jira: ['JIRA_BASE_URL', 'JIRA_EMAIL', 'JIRA_API_TOKEN'],
+  jira: ['JIRA_BASE_URL', 'JIRA_EMAIL', 'JIRA_API_TOKEN', 'JIRA_WEBHOOK_SECRET'],
   github: ['GITHUB_TOKEN', 'GITHUB_REPOS', 'GITHUB_WEBHOOK_SECRET', 'GITHUB_RELEASE_TOKEN'],
   calls: ['CALLS_API_BASE_URL', 'CALLS_API_KEY'],
   razorpay: ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'],

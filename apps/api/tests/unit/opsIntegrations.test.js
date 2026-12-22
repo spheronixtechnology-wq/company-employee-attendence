@@ -85,3 +85,73 @@ describe('registry', () => {
     svc.configure();
   });
 });
+
+describe('live Jira findAccountByEmail (email only)', () => {
+  const { createJira } = require('../../src/integrations/live/jira');
+  const realFetch = global.fetch;
+  let calls;
+  const answer = (users) => {
+    global.fetch = async (url) => {
+      calls.push(String(url));
+      return { status: 200, text: async () => JSON.stringify(users) };
+    };
+  };
+  const person = (o) => ({ accountId: 'a1', accountType: 'atlassian', active: true, displayName: 'P', ...o });
+
+  beforeEach(() => {
+    calls = [];
+    Object.assign(process.env, { JIRA_BASE_URL: 'https://site.atlassian.net', JIRA_EMAIL: 'bot@x.com', JIRA_API_TOKEN: 't' });
+  });
+  afterAll(() => {
+    global.fetch = realFetch;
+    ['JIRA_BASE_URL', 'JIRA_EMAIL', 'JIRA_API_TOKEN'].forEach((k) => delete process.env[k]);
+  });
+
+  test('searches Jira with the trimmed, lowercased email', async () => {
+    answer([person({})]);
+    expect(await createJira().findAccountByEmail(' V@X.com ')).toBe('a1');
+    expect(calls[0]).toContain('/rest/api/3/user/search?query=v%40x.com');
+  });
+
+  test('accepts a hidden email, but not a shown email that differs', async () => {
+    answer([person({ emailAddress: 'other@x.com' })]);
+    expect(await createJira().findAccountByEmail('v@x.com')).toBeNull();
+    answer([person({ emailAddress: 'V@x.com' })]);
+    expect(await createJira().findAccountByEmail('v@x.com')).toBe('a1');
+  });
+
+  test('ignores apps and deactivated accounts, and refuses two matches', async () => {
+    answer([person({ accountType: 'app', accountId: 'bot' }), person({ active: false, accountId: 'old' })]);
+    expect(await createJira().findAccountByEmail('v@x.com')).toBeNull();
+    answer([person({ accountId: 'a1' }), person({ accountId: 'a2' })]);
+    expect(await createJira().findAccountByEmail('v@x.com')).toBeNull();
+  });
+
+  test('listOpenIssuesForMany: one search for everyone, open tickets only, all pages', async () => {
+    const bodies = [];
+    const pages = [
+      { issues: [{ key: 'KAN-1', fields: { summary: 'a', status: { name: 'To Do', statusCategory: { key: 'new' } }, assignee: { accountId: 'a1' }, updated: '2026-12-22T10:00:00.000+0530' } }], nextPageToken: 'p2' },
+      { issues: [{ key: 'KAN-2', fields: { summary: 'b', status: { name: 'Testing', statusCategory: { key: 'indeterminate' } }, assignee: { accountId: 'a2' } } }], isLast: true },
+    ];
+    global.fetch = async (url, opts) => {
+      bodies.push(JSON.parse(opts.body));
+      return { status: 200, text: async () => JSON.stringify(pages[bodies.length - 1]) };
+    };
+    process.env.JIRA_PROJECT_KEYS = 'KAN,SC';
+    const out = await createJira().listOpenIssuesForMany({ accountIds: ['a1', 'a"2'] });
+    delete process.env.JIRA_PROJECT_KEYS;
+    expect(bodies[0].jql).toBe('assignee in ("a1","a2") AND statusCategory != Done AND project in ("KAN","SC") ORDER BY updated DESC');
+    expect(bodies[0].fields).toContain('updated');
+    expect(bodies[1].nextPageToken).toBe('p2');
+    expect(out.map((i) => [i.key, i.assigneeAccountId, i.statusCategory])).toEqual([['KAN-1', 'a1', 'todo'], ['KAN-2', 'a2', 'inprogress']]);
+    expect(out[0].updatedAt).toBe('2026-12-22T10:00:00.000+0530');
+    expect(await createJira().listOpenIssuesForMany({ accountIds: [] })).toEqual([]);
+  });
+
+  test('does not call Jira for an empty or malformed email', async () => {
+    answer([person({})]);
+    expect(await createJira().findAccountByEmail('')).toBeNull();
+    expect(await createJira().findAccountByEmail('not-an-email')).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+});

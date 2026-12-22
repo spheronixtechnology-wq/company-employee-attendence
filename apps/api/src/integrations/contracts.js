@@ -20,7 +20,9 @@
  */
 
 const CONTRACTS = {
-  jira: ['getIssue', 'listOpenIssuesFor', 'createBug'], // getIssue(key); listOpenIssuesFor({ accountId }); createBug({ projectKey, summary, lines, relatesTo }) -> { key }
+  // Hand-over: listMoves(key) -> [{ id, to, category }]; moveIssue(key, moveId); assignIssue(key, accountId);
+  // addComment(key, text); canAssign(key, accountId) -> boolean. Board: listBoardIssuesFor({ accountId, keys, doneDays }).
+  jira: ['getIssue', 'listOpenIssuesFor', 'listOpenIssuesForMany', 'listBoardIssuesFor', 'createBug', 'findAccountByEmail', 'listAccountIds', 'listMoves', 'moveIssue', 'assignIssue', 'addComment', 'canAssign'], // getIssue(key); listOpenIssuesFor({ accountId }); listOpenIssuesForMany({ accountIds }) -> open JiraIssue[] in one search; createBug({ projectKey, summary, lines, relatesTo }) -> { key }; findAccountByEmail(email) -> accountId|null (exactly one match, else null)
   github: ['findLinkedWork', 'getPullRequests', 'startWorkflow'], // startWorkflow({ repo, workflow, ref, inputs }); findLinkedWork({ issueKey, username }); getPullRequests({ issueKey, username })
   calls: ['getDailySummary', 'listLeadChanges'], // getDailySummary({ agentId, day }); listLeadChanges({ since })
   razorpay: ['getPayment', 'listCaptured'], // getPayment(id); listCaptured({ from, to }) ISO instants

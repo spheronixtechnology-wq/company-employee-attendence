@@ -187,7 +187,8 @@ describe('Ops Portal end-to-end', () => {
     expect(res.status).toBe(200);
     const byTitle = Object.fromEntries(res.body.data.tasks.map((t) => [t.title, t.verification]));
     expect(byTitle['Fix login bug'].result).toBe('verified');
-    expect(byTitle['Test payments page']).toMatchObject({ result: 'flagged', reason: expect.stringMatching(/SPX-14 is "In Progress"/) });
+    // Testing tasks are proven by a test result, not by the ticket being Done.
+    expect(byTitle['Test payments page']).toMatchObject({ result: 'flagged', reason: expect.stringMatching(/No finished test run is recorded for SPX-14/) });
     expect(byTitle['Sprint planning meeting'].result).toBe('flagged'); // no proof uploaded
     expect(res.body.data.tasks.find((t) => t.title === 'Helped Bhagya with git').unplanned).toBe(true);
     expect(res.body.data.tasks.find((t) => t.title === 'Test payments page').blocker.status).toBe('resolved');

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, Plus, Trash2, Send, Upload, Paperclip, Pencil, History, Gauge, Save, MessageSquare } from 'lucide-react';
 import api from '../lib/api';
 import { useLoad, errText, Spinner, Notice, ResultBadge, StatusBadge, BandBadge, CheckList, claimText, fmtDay, fmtTime, fmtPart, openProof } from './opsUi';
+import MyTicketsBoard from './MyTicketsBoard';
 
 const blankTask = (type = 'dev') => ({ title: '', type, source: 'manual', jiraKey: '', estimateHours: '', target: {} });
 
@@ -17,8 +18,8 @@ const toPlanRow = (t) => ({
 
 const numOrNull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 
-/** Morning: 3-6 tasks. */
-const PlanEditor = ({ today, initial, onSaved, onCancel }) => {
+/** Morning: 3-6 tasks. `incoming` is a ticket sent from the board's "Add to plan" button. */
+const PlanEditor = ({ today, initial, onSaved, onCancel, incoming }) => {
   const { rules } = today;
   const [rows, setRows] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -27,6 +28,23 @@ const PlanEditor = ({ today, initial, onSaved, onCancel }) => {
   const [issueNote, setIssueNote] = useState(null);
   const types = rules.taskTypes;
   const hint = (key) => (types.find((t) => t.key === key) || {}).hint;
+
+  // A ticket from the board fills the first empty row, or a new row while there is room.
+  useEffect(() => {
+    if (!incoming) return;
+    setError(null);
+    setRows((rs) => {
+      if (rs.some((r) => r.jiraKey === incoming.key)) return rs;
+      const type = incoming.column === 'testing' && types.some((t) => t.key === 'test') ? 'test' : null;
+      const fill = (r) => ({ ...r, title: r.title || incoming.summary.slice(0, 200), source: 'jira', jiraKey: incoming.key, ...(type ? { type } : {}) });
+      const empty = rs.findIndex((r) => !r.title.trim() && !r.jiraKey);
+      if (empty >= 0) return rs.map((r, j) => (j === empty ? fill(r) : r));
+      if (rs.length < rules.maxTasks) return [...rs, fill(blankTask(rs[0]?.type || types[0]?.key))];
+      setError(`Your plan already has ${rules.maxTasks} tasks. Remove one to add ${incoming.key}.`);
+      return rs;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
 
   useEffect(() => {
     api
@@ -469,10 +487,261 @@ const RecentDays = () => {
   );
 };
 
+/** My Day with only the My tickets board: no daily plan, EOD report or score. */
+const TicketsOnly = () => (
+  <div className="page-container space-y-4 max-w-none">
+    <div className="flex items-center gap-3">
+      <ClipboardCheck className="text-violet-600" />
+      <div>
+        <h1 className="page-title">My day</h1>
+        <p className="page-subtitle">{new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+      </div>
+    </div>
+    <MyTicketsBoard />
+  </div>
+);
+
+/* ---------- Marketing: today's targets ---------- */
+
+const METRICS = [
+  { key: 'calls', label: 'Calls', hint: 'Calls made today' },
+  { key: 'followUps', label: 'Follow-ups', hint: 'Leads followed up' },
+  { key: 'demoBookings', label: 'Demos booked', hint: 'Demo sessions booked' },
+];
+const countOrNull = (x) => (x === '' || x === null || x === undefined || Number.isNaN(Number(x)) ? null : Math.max(0, Math.round(Number(x))));
+
+const TargetCard = ({ label, hint, target, done, children }) => {
+  const pct = target ? Math.min(100, Math.round(((done || 0) / target) * 100)) : null;
+  const met = target && (done || 0) >= target;
+  return (
+    <div className="card p-4 space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-semibold text-slate-900">{label}</h3>
+        {met && <span className="badge-success">Target met</span>}
+      </div>
+      <p className="text-xs text-slate-500">{hint}</p>
+      <div className="flex items-baseline gap-1">
+        <span className="text-3xl font-bold text-slate-900">{done === null || done === undefined ? '–' : done}</span>
+        <span className="text-sm text-slate-500">/ {target ?? 'no target'}</span>
+      </div>
+      {pct !== null && (
+        <div className="h-2 rounded-full bg-slate-100 overflow-hidden" aria-label={`${pct}% of target`}>
+          <div className={`h-full rounded-full ${met ? 'bg-emerald-500' : 'bg-violet-500'}`} style={{ width: `${pct}%` }} />
+        </div>
+      )}
+      {children}
+    </div>
+  );
+};
+
+/** Morning: confirm (or change) today's targets. Saves a one-task plan of type "calls". */
+const ConfirmTargets = ({ today, task, onSaved, onCancel }) => {
+  const start = task?.target || today.targets || {};
+  const [t, setT] = useState({ calls: start.calls ?? '', followUps: start.followUps ?? '', demoBookings: start.demoBookings ?? '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const save = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const target = { calls: countOrNull(t.calls), followUps: countOrNull(t.followUps), demoBookings: countOrNull(t.demoBookings) };
+      await api.put('/ops/me/plan', { tasks: [{ ...(task ? { id: task._id } : {}), title: "Today's targets", type: 'calls', source: 'manual', expectedProof: 'Spheronix Calls daily summary', target }] });
+      onSaved();
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card space-y-3">
+      <div>
+        <h2 className="font-semibold text-slate-900">{task ? 'Change today’s targets' : 'Confirm today’s targets'}</h2>
+        <p className="text-xs text-slate-500">
+          Filled in from your team’s daily targets. Change a number if today is different, then confirm before {today.rules.planDeadline}.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {METRICS.map((m) => (
+          <label key={m.key} className="text-sm text-slate-700">
+            {m.label}
+            <input className="input mt-1" type="number" min="0" value={t[m.key]} onChange={(e) => setT({ ...t, [m.key]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      {err && <Notice kind="error">{err}</Notice>}
+      <div className="flex gap-2">
+        <button type="button" className="btn-primary" disabled={busy} onClick={save}>
+          <Save size={16} /> {busy ? 'Saving…' : task ? 'Save targets' : 'Confirm my targets'}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn-ghost" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/** Evening: actual numbers (pre-filled from Spheronix Calls) and admission payments. */
+const FinishDay = ({ today, task, live, onDone }) => {
+  const s = live?.summary;
+  const [n, setN] = useState({ calls: s?.calls ?? '', followUps: s?.followUps ?? '', demoBookings: s?.demoBookings ?? '' });
+  const [pays, setPays] = useState(() => (s?.payments || []).map((p) => ({ paymentId: p.paymentId, amount: p.amount })));
+  // Fill in from Spheronix Calls once it answers, but never overwrite what the person typed.
+  useEffect(() => {
+    if (!s) return;
+    setN((cur) => ({ calls: cur.calls === '' ? s.calls : cur.calls, followUps: cur.followUps === '' ? s.followUps : cur.followUps, demoBookings: cur.demoBookings === '' ? s.demoBookings : cur.demoBookings }));
+    setPays((cur) => (cur.length ? cur : (s.payments || []).map((p) => ({ paymentId: p.paymentId, amount: p.amount }))));
+  }, [s]);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const target = task.target || {};
+  const met = METRICS.every((m) => !target[m.key] || (countOrNull(n[m.key]) || 0) >= target[m.key]);
+  const submit = async () => {
+    if (countOrNull(n.calls) === null) return setErr('Enter how many calls you made (0 if none).');
+    setBusy(true);
+    setErr('');
+    try {
+      const claim = { calls: countOrNull(n.calls), followUps: countOrNull(n.followUps), demoBookings: countOrNull(n.demoBookings) };
+      const admissions = pays
+        .filter((p) => p.paymentId.trim())
+        .map((p) => ({ title: `Admission ${p.paymentId.trim()}`, type: 'admission', status: 'done', claim: { paymentId: p.paymentId.trim(), amount: Number(p.amount) || null } }));
+      // Always Done with the real numbers, so they are checked; the score compares them with the targets.
+      await api.post('/ops/me/eod', { tasks: [{ id: task._id, status: 'done', claim }, ...admissions], note: note || null });
+      onDone();
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card space-y-3">
+      <div>
+        <h2 className="font-semibold text-slate-900">Finish my day</h2>
+        <p className="text-xs text-slate-500">
+          {live?.available ? 'Filled in from Spheronix Calls. Correct anything that is off.' : 'Type today’s numbers.'} Due by {today.rules.eodDeadline}. They are checked against Spheronix Calls and Razorpay.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {METRICS.map((m) => (
+          <label key={m.key} className="text-sm text-slate-700">
+            {m.label} {target[m.key] ? <span className="text-xs text-slate-400">(target {target[m.key]})</span> : null}
+            <input className="input mt-1" type="number" min="0" value={n[m.key]} onChange={(e) => setN({ ...n, [m.key]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-slate-700">Admissions or fees collected today</p>
+        {pays.map((p, i) => (
+          <div key={i} className="flex flex-wrap gap-2">
+            <input className="input flex-1 min-w-[12rem]" placeholder="Razorpay payment ID (pay_…)" value={p.paymentId} onChange={(e) => setPays(pays.map((x, j) => (j === i ? { ...x, paymentId: e.target.value } : x)))} />
+            <input className="input w-36" type="number" min="1" placeholder="Amount ₹" value={p.amount ?? ''} onChange={(e) => setPays(pays.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} />
+            <button type="button" className="btn-ghost px-3" aria-label="Remove payment" onClick={() => setPays(pays.filter((_, j) => j !== i))}>
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+        <button type="button" className="btn-ghost text-sm" onClick={() => setPays([...pays, { paymentId: '', amount: '' }])}>
+          <Plus size={16} /> Add a payment
+        </button>
+      </div>
+      <label className="block text-sm text-slate-700">
+        Note for your lead (optional)
+        <textarea className="input mt-1" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything that helped or got in the way today" />
+      </label>
+      <p className="text-xs text-slate-500">{met ? 'All targets met.' : 'Some targets are not met yet. You can still submit: your score compares the numbers with the targets.'}</p>
+      {err && <Notice kind="error">{err}</Notice>}
+      <button type="button" className="btn-primary" disabled={busy} onClick={submit}>
+        <Send size={16} /> {busy ? 'Sending…' : 'Submit my day'}
+      </button>
+    </div>
+  );
+};
+
+const MarketingDay = ({ today, header, refresh }) => {
+  const [editing, setEditing] = useState(false);
+  const { data: live, reload: reloadLive } = useLoad('/ops/me/calls-today');
+  useEffect(() => {
+    const id = setInterval(reloadLive, 3 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [reloadLive]);
+  const task = today.tasks.find((t) => t.type === 'calls' && !t.unplanned) || null;
+  const planned = !!today.plan && !!task;
+  const eodDone = !!today.plan?.eodSubmittedAt;
+  const target = task?.target || today.targets || {};
+  // After the EOD the claimed numbers count; before it, the live numbers from Spheronix Calls.
+  const done = (k) => (eodDone ? task?.claim?.[k] ?? null : live?.summary?.[k] ?? null);
+  const admissions = eodDone ? today.tasks.filter((t) => t.type === 'admission' && t.status === 'done').length : live?.summary ? live.summary.payments.length : null;
+  const saved = () => {
+    setEditing(false);
+    refresh();
+  };
+
+  return (
+    <div className="page-container space-y-4 max-w-none">
+      {header}
+      {!today.isWorkingDay && <Notice kind="info">Today is not a working day. You can still log work if you are working.</Notice>}
+      {live?.note && <Notice kind="info">{live.note}</Notice>}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {METRICS.map((m) => (
+          <TargetCard key={m.key} label={m.label} hint={m.hint} target={target[m.key]} done={done(m.key)} />
+        ))}
+        <TargetCard label="Admissions" hint="Paid admissions or fees today" target={null} done={admissions} />
+      </div>
+      {planned && today.plan.late && !eodDone && <Notice kind="warning">Your targets came in after {today.rules.planDeadline}, so they are marked late.</Notice>}
+      {!eodDone && (!planned || editing) && <ConfirmTargets today={today} task={task} onSaved={saved} onCancel={planned ? () => setEditing(false) : null} />}
+      {planned && !editing && !eodDone && (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <span className="badge-success">Targets confirmed {fmtTime(today.plan.submittedAt)}</span>
+            <button type="button" className="btn-ghost text-xs px-3 py-1.5" onClick={() => setEditing(true)}>
+              <Pencil size={14} /> Change targets
+            </button>
+          </div>
+          <FinishDay today={today} task={task} live={live} onDone={refresh} />
+        </>
+      )}
+      {eodDone && <Results today={today} />}
+      <MyScore key={`s${today.plan?.eodSubmittedAt || ''}`} />
+      <RecentDays />
+    </div>
+  );
+};
+
+/**
+ * My Day picks its page from the person's team (the API's role and plan.boardOnlyRoles):
+ * board-only roles see the ticket board, marketing sees today's targets, everyone else the full plan.
+ */
 export default function MyDayPage() {
   const { data: today, error, loading, reload } = useLoad('/ops/me/today');
+  if (loading && !today) return <Spinner />;
+  if (error) return <Notice kind="error">{error}</Notice>;
+  if (today.boardOnly) return <TicketsOnly />;
+  if (today.role === 'marketing' && today.enabled) {
+    const header = (
+      <div className="flex items-center gap-3">
+        <ClipboardCheck className="text-violet-600" />
+        <div>
+          <h1 className="page-title">My day</h1>
+          <p className="page-subtitle">
+            {fmtDay(today.day)} · targets by {today.rules.planDeadline} · finish by {today.rules.eodDeadline}
+          </p>
+        </div>
+      </div>
+    );
+    return <MarketingDay today={today} header={header} refresh={reload} />;
+  }
+  return <MyDayFull today={today} reload={reload} />;
+}
+
+function MyDayFull({ today, reload }) {
   const [editing, setEditing] = useState(false);
   const [version, setVersion] = useState(0);
+  const [incoming, setIncoming] = useState(null);
 
   const initialRows = useMemo(() => {
     if (!today) return [];
@@ -485,9 +754,6 @@ export default function MyDayPage() {
     const first = today.rules.taskTypes.some((t) => t.key === usual) ? usual : today.rules.taskTypes[0]?.key;
     return Array.from({ length: today.rules.minTasks }, () => blankTask(first));
   }, [today]);
-
-  if (loading && !today) return <Spinner />;
-  if (error) return <Notice kind="error">{error}</Notice>;
 
   const header = (
     <div className="flex items-center gap-3">
@@ -517,13 +783,35 @@ export default function MyDayPage() {
   };
   const planned = !!today.plan;
   const eodDone = !!today.plan?.eodSubmittedAt;
+  const planOpen = (!planned || editing) && !eodDone;
+  const planTasks = today.tasks.filter((t) => t.jiraKey);
 
   return (
-    <div className="page-container space-y-4 max-w-3xl">
+    <div className="page-container space-y-4 max-w-none">
       {header}
       {!today.isWorkingDay && <Notice kind="info">Today is not a working day. You can still log work if you are working.</Notice>}
+      <MyTicketsBoard planTasks={planTasks} onAddToPlan={planOpen ? (issue) => setIncoming({ ...issue, n: Date.now() }) : null} onEditPlan={planned && !eodDone && !editing ? () => setEditing(true) : null} />
       {planned && today.plan.late && !eodDone && <Notice kind="warning">Your plan came in after {today.rules.planDeadline}, so it is marked late.</Notice>}
-      {(!planned || editing) && !eodDone && <PlanEditor key={`p${version}`} today={today} initial={initialRows} onSaved={refresh} onCancel={planned ? () => setEditing(false) : null} />}
+      {planOpen && (
+        <PlanEditor
+          key={`p${version}`}
+          today={today}
+          initial={initialRows}
+          incoming={incoming}
+          onSaved={() => {
+            setIncoming(null);
+            refresh();
+          }}
+          onCancel={
+            planned
+              ? () => {
+                  setIncoming(null);
+                  setEditing(false);
+                }
+              : null
+          }
+        />
+      )}
       {planned && !editing && !eodDone && <WorkLog key={`w${version}`} today={today} onChanged={(done) => (done ? refresh() : reload())} onEditPlan={() => setEditing(true)} />}
       {eodDone && <Results today={today} />}
       <MyScore key={`s${version}`} />

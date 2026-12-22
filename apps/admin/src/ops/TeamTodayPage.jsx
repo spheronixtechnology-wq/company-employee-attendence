@@ -1,6 +1,6 @@
 // Generated from apps/ops-ui by scripts/sync-ops-ui.js. Edit the file in apps/ops-ui, then run: npm run sync:ops-ui
-import { useState } from 'react';
-import { Users, BellRing, ChevronDown, ChevronRight, CalendarDays, RefreshCw, HeartHandshake } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Users, BellRing, ChevronDown, ChevronRight, CalendarDays, RefreshCw, HeartHandshake, SquareKanban, ExternalLink, Send, UserPlus } from 'lucide-react';
 import api from '../lib/api';
 import { useLoad, errText, Spinner, Notice, ResultBadge, StatusBadge, claimText, fmtDay, fmtTime, addDays, todayIst } from './opsUi';
 
@@ -19,6 +19,33 @@ const Tile = ({ label, value, tone = 'slate' }) => (
     <div className="text-xs text-slate-500">{label}</div>
   </div>
 );
+
+/** Marketing row: actual against target for calls, follow-ups and demos, plus admissions. */
+const MarketingCell = ({ m }) => {
+  const part = (label, k) => {
+    const t = m.target[k];
+    const a = m.actual[k];
+    if (t === null && a === null) return null;
+    const behind = t !== null && a !== null && a < t;
+    return (
+      <span key={k} className={behind ? 'text-amber-700' : a !== null && t !== null ? 'text-emerald-700' : ''}>
+        {label} <b>{a ?? '–'}</b>/{t ?? '–'}
+      </span>
+    );
+  };
+  const bits = [part('Calls', 'calls'), part('Follow-ups', 'followUps'), part('Demos', 'demoBookings')].filter(Boolean);
+  return (
+    <span className="inline-flex flex-wrap gap-x-2">
+      {bits.map((b, i) => (
+        <span key={i}>
+          {i > 0 && '· '}
+          {b}
+        </span>
+      ))}
+      {m.admissions > 0 && <span>· <b>{m.admissions}</b> admission{m.admissions === 1 ? '' : 's'}</span>}
+    </span>
+  );
+};
 
 const PersonDay = ({ userId, day }) => {
   const { data, loading, error } = useLoad(`/ops/team/people/${userId}/days?day=${day}`);
@@ -40,6 +67,272 @@ const PersonDay = ({ userId, day }) => {
       ))}
       {d.plan.eodNote && <p className="text-xs text-slate-600 italic">EOD note: {d.plan.eodNote}</p>}
     </div>
+  );
+};
+
+// ── Jira work: everyone's open Jira tickets, live, planned or not ──
+const JIRA_REFRESH_MS = 2 * 60 * 1000;
+const JIRA_CLS = { todo: 'badge-gray', inprogress: 'badge-info' };
+const jiraCls = (i) => (/test|review|qa/i.test(i.status) ? 'badge-warning' : JIRA_CLS[i.statusCategory] || 'badge-gray');
+
+const HANDOVER_TEXT = {
+  start: (h) => `${h.byName} started it`,
+  toTesting: (h) => `${h.byName} sent it to ${h.toName} for testing`,
+  pass: (h) => `${h.byName} passed it`,
+  fail: (h) => `${h.byName} failed it, back to ${h.toName}`,
+  assignTester: (h) => `${h.byName} assigned it to ${h.toName} for testing`,
+};
+const HANDOVER_BADGE = { start: 'badge-info', toTesting: 'badge-warning', pass: 'badge-success', fail: 'badge-danger', assignTester: 'badge-info' };
+
+const waited = (iso) => {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 60) return `${mins} min`;
+  const h = Math.round(mins / 60);
+  return h < 24 ? `${h} h` : `${Math.round(h / 24)} d`;
+};
+
+/** One waiting ticket with its Assign dropdown. */
+const QueueRow = ({ item, onAssigned }) => {
+  const [personId, setPersonId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const assign = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.post(`/ops/team/jira/${encodeURIComponent(item.key)}/assign-tester`, { toUserId: personId });
+      onAssigned(r.data.data);
+    } catch (err) {
+      setError(errText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="py-3 space-y-2">
+      <div className="flex flex-wrap items-start gap-2 text-sm">
+        {item.url ? (
+          <a href={item.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-sky-700 hover:underline inline-flex items-center gap-0.5">
+            {item.key} <ExternalLink size={11} />
+          </a>
+        ) : (
+          <span className="font-semibold text-sky-700">{item.key}</span>
+        )}
+        <span className="text-slate-800 flex-1 min-w-[12rem]">{item.summary}</span>
+        <span className="badge-warning">waiting {waited(item.sentAt)}</span>
+      </div>
+      <p className="text-xs text-slate-500">
+        Sent by {item.sentBy}
+        {item.developerName && item.developerName !== item.sentBy ? ` (built by ${item.developerName})` : ''}
+        {item.note && <>: “{item.note}”</>}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <select className="input py-1.5 text-sm max-w-xs" value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label={`Tester for ${item.key}`}>
+          <option value="">Choose the tester</option>
+          {item.candidates.map((p) => (
+            <option key={p._id} value={p._id}>
+              {p.name}
+              {p.team ? ` · ${p.team}` : ''}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="btn-primary text-sm px-3 py-1.5" onClick={assign} disabled={!personId || busy}>
+          {busy ? 'Assigning in Jira…' : 'Assign'}
+        </button>
+      </div>
+      {error && <Notice kind="error">{error}</Notice>}
+    </li>
+  );
+};
+
+/** Ops Today: tickets sent to the Testing team, waiting for the admin or a manager to pick a tester. */
+const TestingQueue = () => {
+  const { data, error, loading, reload } = useLoad('/ops/team/testing-queue');
+  const [msg, setMsg] = useState(null);
+  useEffect(() => {
+    const tick = () => document.visibilityState === 'visible' && reload();
+    const id = setInterval(tick, 2 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [reload]);
+  const items = data?.items || [];
+  return (
+    <section className="card space-y-3" aria-label="Waiting for a tester">
+      <div className="flex items-center gap-2">
+        <UserPlus size={18} className="text-amber-600" />
+        <div className="flex-1">
+          <h2 className="font-semibold text-slate-900">
+            Waiting for a tester {!!items.length && <span className="badge-warning ml-1">{items.length}</span>}
+          </h2>
+          <p className="text-xs text-slate-500">Tickets sent to the {data?.team?.name || 'Testing'} team. Pick a tester: Jira gets them as the assignee.</p>
+        </div>
+        <button type="button" className="btn-ghost px-3" onClick={reload} disabled={loading} aria-label="Refresh the testing queue">
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+      {loading && !data && <Spinner />}
+      {error && <Notice kind="error">{error}</Notice>}
+      {data?.note && <Notice kind="warning">{data.note}</Notice>}
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+      {data && !data.team && <Notice kind="info">There is no Testing team yet. Create one on the Teams page, so developers can send tickets to it.</Notice>}
+      {data?.team && data.team.members === 0 && (
+        <Notice kind="info">The {data.team.name} team has no members yet. Add people on the Teams page; until then you can pick anyone linked to Jira.</Notice>
+      )}
+      {data && !items.length && <p className="text-sm text-slate-500">Nothing is waiting.</p>}
+      {!!items.length && (
+        <ul className="divide-y divide-slate-100">
+          {items.map((it) => (
+            <QueueRow
+              key={it.key}
+              item={it}
+              onAssigned={(out) => {
+                setMsg({ kind: out.outcome === 'partial' ? 'warning' : 'success', text: out.message });
+                reload();
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
+
+/** Ops Today: ticket hand-overs from the My Day buttons in the last 7 days. */
+const RecentHandovers = () => {
+  const { data, error, loading, reload } = useLoad('/ops/team/handovers');
+  const rows = data?.handovers || [];
+  return (
+    <section className="card space-y-3" aria-label="Recent hand-overs">
+      <div className="flex items-center gap-2">
+        <Send size={18} className="text-sky-600" />
+        <div className="flex-1">
+          <h2 className="font-semibold text-slate-900">Recent hand-overs</h2>
+          <p className="text-xs text-slate-500">Who started, sent to testing, passed or failed a ticket from My Day, in the last 7 days.</p>
+        </div>
+        <button type="button" className="btn-ghost px-3" onClick={reload} disabled={loading} aria-label="Refresh hand-overs">
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+      {loading && !data && <Spinner />}
+      {error && <Notice kind="error">{error}</Notice>}
+      {data && !rows.length && <p className="text-sm text-slate-500">No hand-overs yet.</p>}
+      {!!rows.length && (
+        <ul className="divide-y divide-slate-100">
+          {rows.map((h) => (
+            <li key={h._id} className="py-2 flex flex-wrap items-start gap-2 text-sm">
+              {h.url ? (
+                <a href={h.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-sky-700 hover:underline inline-flex items-center gap-0.5">
+                  {h.jiraKey} <ExternalLink size={11} />
+                </a>
+              ) : (
+                <span className="font-semibold text-sky-700">{h.jiraKey}</span>
+              )}
+              <span className={HANDOVER_BADGE[h.action]}>{h.toStatus}</span>
+              <span className="text-slate-700 flex-1 min-w-[12rem]">
+                {HANDOVER_TEXT[h.action](h)}
+                {h.note && <span className="text-slate-500">: “{h.note}”</span>}
+                {h.outcome === 'partial' && <span className="block text-xs text-amber-700">Not finished in Jira: {h.problem}.</span>}
+              </span>
+              <span className="text-xs text-slate-400">
+                {fmtDay(String(h.createdAt).slice(0, 10))} {fmtTime(h.createdAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
+
+const JiraWork = () => {
+  const { data, error, loading, reload } = useLoad('/ops/team/jira');
+  const [openAll, setOpenAll] = useState(false);
+
+  // Refresh by itself every 2 minutes while the tab is visible, and when the tab comes back.
+  useEffect(() => {
+    const tick = () => document.visibilityState === 'visible' && reload();
+    const id = setInterval(tick, JIRA_REFRESH_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [reload]);
+
+  const people = data?.people || [];
+  const shown = openAll ? people : people.filter((p) => p.issues.length);
+
+  return (
+    <section className="card space-y-3" aria-label="Jira work">
+      <div className="flex flex-wrap items-center gap-2">
+        <SquareKanban size={18} className="text-sky-600" />
+        <div className="flex-1">
+          <h2 className="font-semibold text-slate-900">Jira work now</h2>
+          <p className="text-xs text-slate-500">
+            Open tickets assigned in Jira, planned or not. Refreshes every 2 minutes
+            {data?.checkedAt && <> · checked {fmtTime(data.checkedAt)}</>}.
+          </p>
+        </div>
+        {data?.available && (
+          <div className="flex gap-2 text-xs">
+            <span className="badge-gray">{data.totals.todo} to do</span>
+            <span className="badge-info">{data.totals.inprogress} in progress</span>
+          </div>
+        )}
+        <button type="button" className="btn-ghost px-3" onClick={reload} disabled={loading} aria-label="Refresh Jira work">
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+
+      {loading && !data && <Spinner label="Asking Jira…" />}
+      {error && <Notice kind="error">{error}</Notice>}
+      {data?.note && <Notice kind={data.available ? 'info' : 'warning'}>{data.note}</Notice>}
+
+      {data && shown.length > 0 && (
+        <div className="divide-y divide-slate-100">
+          {shown.map((p) => (
+            <div key={p._id} className="py-2 flex flex-wrap gap-x-4 gap-y-1">
+              <div className="w-44 shrink-0">
+                <div className="font-medium text-slate-900 text-sm">{p.name}</div>
+                <div className="text-xs text-slate-500">
+                  {p.team || 'No team'} · {p.issues.length} open
+                </div>
+              </div>
+              <ul className="flex-1 min-w-[16rem] space-y-1">
+                {p.issues.map((i) => (
+                  <li key={i.key} className="flex flex-wrap items-center gap-2 text-xs">
+                    {i.url ? (
+                      <a href={i.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-sky-700 hover:underline inline-flex items-center gap-0.5">
+                        {i.key} <ExternalLink size={11} />
+                      </a>
+                    ) : (
+                      <span className="font-semibold text-sky-700">{i.key}</span>
+                    )}
+                    <span className="flex-1 min-w-[8rem] text-slate-700">{i.summary}</span>
+                    <span className={jiraCls(i)}>{i.status}</span>
+                  </li>
+                ))}
+                {!p.issues.length && <li className="text-xs text-slate-400">No open tickets.</li>}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {data?.available && people.length > 0 && !shown.length && <p className="text-sm text-slate-500">Nobody has open Jira tickets.</p>}
+
+      {data && (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+          {people.some((p) => !p.issues.length) && (
+            <button type="button" className="text-sky-700 hover:underline" onClick={() => setOpenAll(!openAll)}>
+              {openAll ? 'Hide people with no tickets' : 'Show people with no tickets too'}
+            </button>
+          )}
+          {data.unlinked?.length > 0 && (
+            <span>
+              Not linked to Jira ({data.unlinked.length}): {data.unlinked.join(', ')}. They link by themselves when their portal email matches their Jira email.
+            </span>
+          )}
+        </div>
+      )}
+    </section>
   );
 };
 
@@ -168,6 +461,8 @@ export default function TeamTodayPage() {
                             <span className={r.plan.late ? 'badge-warning' : 'badge-success'}>
                               {r.plan.late ? 'Submitted late' : 'On time'} {fmtTime(r.plan.submittedAt)}
                             </span>
+                          ) : r.plan.notUsed ? (
+                            <span className="badge-gray" title="This team works from the ticket board">Not used</span>
                           ) : r.plan.missing ? (
                             <span className="badge-danger">Missing</span>
                           ) : (
@@ -179,6 +474,8 @@ export default function TeamTodayPage() {
                             <span className={r.eod.late ? 'badge-warning' : 'badge-success'}>
                               {r.eod.late ? 'Submitted late' : 'On time'} {fmtTime(r.eod.submittedAt)}
                             </span>
+                          ) : r.eod.notUsed ? (
+                            <span className="badge-gray" title="This team works from the ticket board">Not used</span>
                           ) : r.eod.missing ? (
                             <span className="badge-danger">Missing</span>
                           ) : (
@@ -186,7 +483,9 @@ export default function TeamTodayPage() {
                           )}
                         </td>
                         <td className="p-3 text-xs text-slate-600 whitespace-nowrap">
-                          {r.tasks.total ? (
+                          {r.marketing && r.plan.submitted ? (
+                            <MarketingCell m={r.marketing} />
+                          ) : r.tasks.total ? (
                             <>
                               <span className="text-emerald-700 font-semibold">{r.tasks.verified}</span> ✓ · <span className="text-amber-700 font-semibold">{r.tasks.review}</span> review ·{' '}
                               <span className="text-rose-700 font-semibold">{r.tasks.flagged}</span> flagged
@@ -226,6 +525,10 @@ export default function TeamTodayPage() {
           </div>
         </>
       )}
+
+      <TestingQueue />
+      <JiraWork />
+      <RecentHandovers />
     </div>
   );
 }

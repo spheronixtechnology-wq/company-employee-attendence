@@ -22,11 +22,19 @@ router.post('/me/eod', anyone, c.me.submitEod);
 router.get('/me/history', anyone, c.me.history);
 router.get('/me/score', anyone, c.me.score);
 router.get('/me/jira-issues', anyone, c.me.jiraIssues);
+router.get('/me/jira-board', anyone, c.me.jiraBoard);
+router.get('/me/calls-today', anyone, c.me.callsToday);
+router.get('/me/handover/people', anyone, c.me.handoverPeople);
+router.post('/me/jira/:key/:action', anyone, c.me.handover);
 router.get('/tasks/:id/proof', anyone, c.proofUrl);
 
 // Team view (admin: everyone; team lead: own team only)
 router.get('/team/today', leadOrAdmin, c.lead.today);
 router.get('/team/inbox', leadOrAdmin, c.lead.inbox);
+router.get('/team/jira', leadOrAdmin, c.lead.jiraWork);
+router.get('/team/handovers', leadOrAdmin, c.lead.handovers);
+router.get('/team/testing-queue', leadOrAdmin, c.lead.testingQueue);
+router.post('/team/jira/:key/assign-tester', leadOrAdmin, c.lead.assignTester);
 router.get('/team/people/:userId/days', leadOrAdmin, c.lead.personDay);
 router.post('/team/tasks/:id/review', leadOrAdmin, c.lead.review);
 router.post('/team/tasks/:id/lead-approval', leadOrAdmin, c.lead.leadApproval);
