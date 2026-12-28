@@ -10,6 +10,11 @@
     "test": "jest --runInBand",
     "test:manual": "node scripts/local_test_server.js"
   },
+  "nodemonConfig": {
+    "watch": ["server.js", "src", ".env"],
+    "ext": "js,json",
+    "ignore": ["src/scripts/", "src/migrations/"]
+  },
   "dependencies": {
     "@simplewebauthn/server": "^10.0.1",
     "@supabase/supabase-js": "^2.117.1",
