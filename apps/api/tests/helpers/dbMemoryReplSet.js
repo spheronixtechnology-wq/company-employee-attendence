@@ -15,7 +15,9 @@ const startReplSet = async () => {
     url.pathname = `/test_${crypto.randomBytes(6).toString('hex')}`;
     uri = url.toString();
   }
-  if (mongoose.connection.readyState === 0) await mongoose.connect(uri);
+  // MongoDB driver 7 loads `os` with a dynamic import(), which Jest's sandbox refuses; it then sends an
+  // empty hello and the server closes the connection. Handing it `os` directly avoids the import.
+  if (mongoose.connection.readyState === 0) await mongoose.connect(uri, { runtimeAdapters: { os: require('os') } });
   // Build the indexes first, so uniqueness rules apply from the first test on.
   await Promise.all(Object.values(mongoose.models).map((m) => m.init().catch(() => {})));
   return uri;
